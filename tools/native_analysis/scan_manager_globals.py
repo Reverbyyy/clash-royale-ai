@@ -20,10 +20,18 @@ def main():
    if not mapped(root): continue
    tested += 1
    if tested > a.max_roots: break
-   def ptr(addr):
-    try: return struct.unpack('<Q',subprocess.check_output([*pre,'exec-out',f'dd if=/proc/{pid}/mem iflag=skip_bytes,count_bytes skip={addr} count=8 status=none'],timeout=3))[0]
-    except Exception: return 0
-   context=ptr(root+0x248); battle=ptr(context+0x90) if context and mapped(context+0x90) else 0; hp=ptr(battle+0xa8) if battle and mapped(battle+0xa8) else 0
+   chain=[root+0x248]
+   if not mapped(chain[0]): continue
+   command=';'.join(f'dd if=/proc/{pid}/mem iflag=skip_bytes,count_bytes skip={addr} count=8 status=none' for addr in chain)
+   try: context=struct.unpack('<Q',subprocess.check_output([*pre,'exec-out',command],timeout=8)[:8])[0]
+   except Exception: context=0
+   battle=0; hp=0
+   if context and mapped(context+0x90):
+    try: battle=struct.unpack('<Q',subprocess.check_output([*pre,'exec-out',f'dd if=/proc/{pid}/mem iflag=skip_bytes,count_bytes skip={context+0x90} count=8 status=none'],timeout=8))[0]
+    except Exception: battle=0
+   if battle and mapped(battle+0xa8):
+    try: hp=struct.unpack('<Q',subprocess.check_output([*pre,'exec-out',f'dd if=/proc/{pid}/mem iflag=skip_bytes,count_bytes skip={battle+0xa8} count=8 status=none'],timeout=8))[0]
+    except Exception: hp=0
    if context and battle and hp: candidates.append({'offset':hex(start+i+off-base),'global':hex(start+i+off),'root':hex(root),'context':hex(context),'battle':hex(battle),'hp_state':hex(hp)})
  result={'pid':pid,'libg_base':hex(base),'tested_roots':tested,'candidate_count':len(candidates),'candidates':candidates[:200]}; a.output.parent.mkdir(parents=True,exist_ok=True); a.output.write_text(json.dumps(result,indent=2)+'\n'); print(json.dumps(result)); return 0
 if __name__=='__main__': raise SystemExit(main())
