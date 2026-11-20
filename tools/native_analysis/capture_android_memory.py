@@ -60,6 +60,10 @@ def main() -> int:
     parser.add_argument("--pid", type=int)
     parser.add_argument("--package", default="com.supercell.clashroyale")
     parser.add_argument("--module", default="libg.so")
+    parser.add_argument(
+        "--scudo-classes",
+        help="comma-separated relative Scudo primary classes to capture (for example 1,2,15,16)",
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--segments-dir",
@@ -75,6 +79,17 @@ def main() -> int:
             raise RuntimeError(f"no live PID for {args.package}: {value!r}")
         pid = int(value)
     maps = parse_maps(adb(args.adb, args.serial, "shell", "cat", f"/proc/{pid}/maps"), args.module)
+    if args.scudo_classes:
+        wanted = {int(value.strip(), 0) for value in args.scudo_classes.split(",") if value.strip()}
+        primary = [row for row in maps if row["path"] == "[anon:scudo:primary]"]
+        if not primary:
+            raise ValueError("--scudo-classes requires [anon:scudo:primary] mappings")
+        anchor = min(int(row["start"]) // 0x10000000 for row in primary)
+        maps = [
+            row for row in maps
+            if row["path"] != "[anon:scudo:primary]"
+            or int(row["start"]) // 0x10000000 - anchor in wanted
+        ]
     args.output.parent.mkdir(parents=True, exist_ok=True)
     if args.segments_dir:
         args.segments_dir.mkdir(parents=True, exist_ok=True)

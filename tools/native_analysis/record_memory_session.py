@@ -25,6 +25,7 @@ def main() -> int:
     ap.add_argument("--serial", required=True)
     ap.add_argument("--package", default="com.supercell.clashroyale")
     ap.add_argument("--module", default="scudo:secondary")
+    ap.add_argument("--scudo-classes", default="")
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--interval", type=float, default=30.0)
     ap.add_argument("--duration", type=float, default=0.0)
@@ -46,6 +47,8 @@ def main() -> int:
                 "--module", args.module, "--output", str(folder / "snapshot.bin"),
                 "--segments-dir", str(folder / "segments"),
             ]
+            if args.scudo_classes:
+                command += ["--scudo-classes", args.scudo_classes]
             result = subprocess.run(command, check=False)
             row = {"index": index, "t_ms": stamp, "returncode": result.returncode,
                    "folder": str(folder)}
