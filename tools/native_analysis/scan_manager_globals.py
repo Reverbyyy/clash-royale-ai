@@ -10,7 +10,7 @@ def main():
  for line in raw.decode(errors='replace').splitlines():
   m=MAP.match(line.strip())
   if m: rows.append((int(m.group(1),16),int(m.group(2),16),m.group(3),int(m.group(4),16),m.group(5)))
- maps=[(s,e) for s,e,_,_,_ in rows]; libs=[(s,e,o) for s,e,p,o,_ in rows if p.endswith('/libg.so') and 'r' in p]; base=min(s-o for s,e,o in libs)
+ maps=[(s,e) for s,e,_,_,_ in rows]; libs=[(s,e,o) for s,e,p,o,path in rows if path.endswith('/libg.so') and 'r' in p]; base=min(s-o for s,e,o in libs)
  def mapped(x): return any(s<=x<e for s,e in maps)
  candidates=[]; tested=0
  for start,end,off in libs:
