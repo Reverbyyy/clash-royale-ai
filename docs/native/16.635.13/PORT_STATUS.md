@@ -1,5 +1,19 @@
 # 16.635.13 port status
 
+## Live MuMu validation (2026-11-20)
+
+The exact 16.635.13 package was relaunched on rooted MuMu Android 15 at
+`127.0.0.1:16384`. A controlled screenshot confirmed a real match in progress
+(battle clock, elixir, hand cards, and a deployed Knight were visible). Rooted
+`/proc/<pid>/mem` reads completed and a fresh live `libg.so` image was captured.
+
+The upstream x86_64 reader was run against that same live match. It produced
+399 snapshots, but reported `battle_active=false` and no entities throughout.
+This is a calibration failure: its historical manager-global/holder offsets
+are not valid for 16.635.13. It must not be used as bot state until the
+manager/holder chain is recovered with controlled elixir, hand-rotation, and
+tower-damage canaries.
+
 ## Verified target identity
 
 - Supplied input is the standard package `com.supercell.clashroyale`, version code `160635013`, with `base`, `arm64_v8a`, `en`, `mdpi`, and install-time asset-pack splits.
