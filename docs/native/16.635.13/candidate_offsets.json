@@ -1,0 +1,17 @@
+{
+  "profile": "cr-160635013",
+  "status": "historical_candidates_only",
+  "source": "work/third_party/cr-memory-reader/My Own Findings.md",
+  "candidates": {
+    "hp_component_accessor": "0xf2db90",
+    "hand_deck_index": "0xf3dca0",
+    "hand_card_object": "0xf37da0",
+    "card_object_helper": "0xfef788",
+    "next_card": "0xf3e1a8",
+    "next_card_helper": "0xf3f998",
+    "hp_state_factory": "0xbb05ac",
+    "hp_state_global": "0xbb6508",
+    "tower_hp_getter": "0xcf719c"
+  },
+  "rejection": "The source notes identify Null's Royale 13.300.6/private-server research, not the supplied standard 16.635.13 binary. The exact ARM64 file is packed/sectionless at these offsets and does not expose the documented instruction sequences, so none are promoted to verified offsets."
+}

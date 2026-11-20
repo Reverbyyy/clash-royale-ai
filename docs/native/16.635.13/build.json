@@ -1,0 +1,22 @@
+{
+  "schema": "firstlight-target-build.v1",
+  "client": "16.635.13",
+  "apk_version": "16.635.13",
+  "runtime_content_version": "16.635.8",
+  "runtime_content_status": "incomplete",
+  "package": "com.supercell.clashroyale",
+  "abi": "arm64-v8a",
+  "apk_version_name": "160635013",
+  "apk_version_code": 160635013,
+  "bundle": "Clash+Royale_160635013_APKPure.xapk",
+  "bundle_sha256": "11d5656337889ec3340dd504254279d3099b83dc3e44c49b7eb86262a38a909a",
+  "libg_sha256": "29520171817babf1d5394932c8d4248515c86afd5285b8b146924c8724550c6d",
+  "libg_size": 29395328,
+  "apk_base_content_version": "16.635.1",
+  "apk_base_fingerprint_sha256": "a2589f09a8194d424255384ecf1d987d624e23801bb36fcb9fed8672fd0f8a60",
+  "observed_updated_content_version": "16.635.8",
+  "observed_updated_fingerprint_sha": "062a11e0500c03cc041f123413b1ef1846b539a4",
+  "fingerprint_sha": "ccd3a776db8f4f70870ec5c34b5acaa581c1ce12",
+  "hook_port_status": "incomplete",
+  "note": "Target discovery manifest only. This ARM64 libg is encrypted on disk; hook offsets and fingerprints remain unported. MuMu's 16.635.8 update fingerprint lists 11,469 files; 11,468 match the supplied install-time asset pack plus device overlay, while assets.scdb is still the 16.635.1 base file. Neither runtime content nor hook compatibility is verified, so do not promote this entry to supported_engine.json."
+}

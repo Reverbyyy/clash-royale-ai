@@ -1,0 +1,20 @@
+{
+  "profile_id": "cr-160635013-x86_64-29520171817babf1",
+  "package": "com.supercell.clashroyale",
+  "version_code": 160635013,
+  "abi": "x86_64",
+  "libg_sha256": "29520171817babf1d5394932c8d4248515c86afd5285b8b146924c8724550c6d",
+  "elf_build_id": "1b0197946123c7b4a4e3f4a5d4154a9da18dddb7",
+  "status": "calibration_in_progress",
+  "offsets": {
+    "manager_global": null,
+    "hp_component_accessor": null,
+    "mana_getter": null,
+    "hand_helper": null
+  },
+  "evidence": {
+    "primary_scudo_classes_seen": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+    "public_profile_offsets_rejected": true,
+    "reason": "The public 150535022 machine-code signatures do not match this 160635013 binary."
+  }
+}

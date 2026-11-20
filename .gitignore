@@ -1,0 +1,14 @@
+# Local environments and emulator/runtime captures
+.venv/
+work/
+captures/
+*.pyc
+__pycache__/
+
+# Local secrets and generated build outputs
+.env
+*.apk
+*.aab
+*.xapk
+native_runner/build/
+native_runner/out/
