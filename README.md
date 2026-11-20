@@ -113,9 +113,33 @@ python -m venv .venv
 Copy-Item .env.example .env
 ```
 
-Fill the Python, VM, and build-tool settings in `.env` using the [installation guide](docs/getting_started.md). The supported engine is **Null’s Royale 15.535.13 / arm64-v8a with content update 15.535.86**.
+Fill the Python, VM, and build-tool settings in `.env` using the [installation guide](docs/getting_started.md). The legacy production profile is **Null’s Royale 15.535.13 / arm64-v8a**. The current standard-game port is tracked separately as **Clash Royale 16.635.13 / x86_64 MuMu runtime plus an ARM64 verification profile**; it is not marked production-ready until its native offsets and content fingerprint pass validation. See [the 16.635.13 port status](docs/native/16.635.13/PORT_STATUS.md).
 
-**First, install and open the unmodified original APK in the selected MuMu instance so it writes its `update/` folder, then exit.** The pinned `15.535.86` update is no longer served, so the client only writes `update/fingerprint.json` for the base `15.535.3` pack and never reaches the lobby; that base pack is enough to play matches but not to satisfy `production_ready`. Keep the original APK as `user-provided/nulls-royale.apk`. Check the original APK and downloaded resources before building or injecting the probe:
+### Windows x86_64 memory reader
+
+On Windows, MuMu may run the ARM64 game through translation, which makes Frida
+unreliable. The read-only fallback uses rooted `/proc/<pid>/mem` snapshots and
+an x86_64 native stream. The upstream reader is available at
+[`Jason-XII/cr-memory-reader`](https://github.com/Jason-XII/cr-memory-reader).
+After cloning it, run the wrapper from this repository:
+
+```powershell
+.\tools\native_analysis\run_memory_reader.ps1 `
+  -ReaderRoot C:\path\to\cr-memory-reader `
+  -AdbPath "C:\Program Files\Netease\MuMuPlayer\nx_device\15.0\shell\adb.exe" `
+  -Serial emulator-5554 `
+  -Package com.supercell.clashroyale `
+  -Duration 60 `
+  -Log captures\native_entity_stream.jsonl
+```
+
+MuMu must be rooted (`adb shell id -u` must return `0`). The reader profile
+must match the package, version, ABI, `libg.so` hash, and machine-code
+signatures; historical offsets are rejected as calibration evidence. Use
+controlled card deployments and tower damage to validate elixir, hand, clock,
+entity, and HP fields before attempting an offline build.
+
+**First, install and open the unmodified original APK in the selected MuMu instance so it writes its `update/` folder, then exit.** Keep the original APK as `user-provided/nulls-royale.apk`. Check the original APK and downloaded resources before building or injecting the probe:
 
 ```powershell
 ./check_original_game.ps1 -InputApk ./user-provided/nulls-royale.apk
