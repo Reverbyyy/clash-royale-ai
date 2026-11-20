@@ -2,6 +2,10 @@
 
 Source: `work/third_party/cr-memory-reader` (Jason-XII, cloned from the public repository).
 
+Upstream: `https://github.com/Jason-XII/cr-memory-reader`. The published
+Windows entry point is `tools/native_analysis/run_memory_reader.ps1`; pass it
+the local upstream checkout, MuMu serial, package name, and ADB path.
+
 The project supplies the Windows/MuMu design needed here: a read-only native
 stream over `/proc/<pid>/mem`, a Scudo size-class locator, `holder + 0x290`
 relationship, and a Python reducer for elixir, clock, hand cards, entities,
