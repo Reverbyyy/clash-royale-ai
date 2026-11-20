@@ -1,7 +1,7 @@
 {
   "profile": "cr-160635013",
   "status": "historical_candidates_only",
-  "source": "work/third_party/cr-memory-reader/My Own Findings.md",
+  "source": "user-supplied anchor list (2026-11-20), cross-referenced with cr-memory-reader notes",
   "candidates": {
     "hp_component_accessor": "0xf2db90",
     "hand_deck_index": "0xf3dca0",
@@ -13,5 +13,29 @@
     "hp_state_global": "0xbb6508",
     "tower_hp_getter": "0xcf719c"
   },
-  "rejection": "The source notes identify Null's Royale 13.300.6/private-server research, not the supplied standard 16.635.13 binary. The exact ARM64 file is packed/sectionless at these offsets and does not expose the documented instruction sequences, so none are promoted to verified offsets."
+  "user_supplied_anchors": {
+    "deploy_message_id": 18411,
+    "outbound_message_handoff": "0x1386514",
+    "outbound_protection": "0x1237aa0",
+    "inbound_decrypt": "0x1237ac8",
+    "inbound_plaintext_dispatch": "0x1386fc8",
+    "holder_model_offset": "0x290",
+    "model_hand_indices": "0x220",
+    "data_card_id": "0x40",
+    "model_next_card_queue": "0x210",
+    "next_card_object_helper": "0xf3e1a8",
+    "holder_ui_state": "0xa8",
+    "ui_elixir": "0x1e0",
+    "ui_battle_clock": "0x220",
+    "hp_state_factory": "0xbb05ac",
+    "hp_state_global": "0xbb6508",
+    "tower_hp_getter": "0xcf719c",
+    "entity_hp_vtable": "0x120",
+    "entity_kind": "0x30",
+    "entity_side": "0x78",
+    "entity_position": "0x7c",
+    "entity_card_id": "0xac",
+    "entity_level": "0x120"
+  },
+  "rejection": "These anchors are recorded for verification only. They must not be used as current-build offsets until their module architecture, exact libg hash, instruction signatures, and live pointer-chain behavior are verified. The supplied standard 16.635.13 process currently runs x86_64 translated code, while several anchors are ARM64/private-server research offsets."
 }
