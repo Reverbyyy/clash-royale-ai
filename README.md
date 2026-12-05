@@ -1,8 +1,21 @@
 # ClashMaster
 
+![CI](https://github.com/Reverbyyy/clash-royale-ai/actions/workflows/source.yml/badge.svg)
+![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)
+![Top language: Python](https://img.shields.io/badge/top_language-python-blue.svg)
+
 Clash Royale AI research workspace targeting **top ladder on Null's Royale
 16.635.1** (`nullsroyale.rel.free`) with **any opponent/deck**, not a mirror
 matchup.
+
+## 🎮 Demo
+
+![ClashMaster battle montage](docs/assets/battle-montage.gif)
+
+> Headless self-play through the 16.635.1 native engine — the model plays
+> X-Bow 3.0 against varied opponents while the engine runs the real game
+> logic. Training, evaluation, and inference all run on the same V4 model.
 
 **Model:** **FirstLight V4 General** (12.68M parameters, trained across decks) is
 the baseline, the PPO initialization and a frozen league opponent. IL, Active IL
