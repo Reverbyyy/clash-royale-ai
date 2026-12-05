@@ -259,8 +259,9 @@ class UniversalCardPolicyV4(nn.Module):
         # call and makes an in-place refresh dtype-stable.  The tables are also
         # created as ordinary tensors, so a later refresh can copy into them
         # from either an inference-mode or a no-grad caller.
-        with torch.inference_mode(False), torch.autocast(
-            device_type=next(self.parameters()).device.type, enabled=False
+        with (
+            torch.inference_mode(False),
+            torch.autocast(device_type=next(self.parameters()).device.type, enabled=False),
         ):
             effect_memory = self.effect_encoder.all_effects()
             profile_memory = self.mechanic_profile_encoder(effect_memory)

@@ -10,10 +10,10 @@ from __future__ import annotations
 import pickle
 import socket
 import struct
-from typing import Mapping
+from collections.abc import Mapping
+
 import torch
 from torch import Tensor
-
 
 _PREFIX = struct.Struct("!cQ")
 _PICKLE = b"P"
@@ -109,14 +109,14 @@ class ReceivedRowPackedTensorRecord:
         result.record = result._restore()
         return result
 
-    def narrow_rows(self, start: int, length: int) -> "ReceivedRowPackedTensorRecord":
+    def narrow_rows(self, start: int, length: int) -> ReceivedRowPackedTensorRecord:
         if start < 0 or length <= 0 or start + length > self.batch_size:
             raise ValueError("row-packed narrow is outside the batch")
         return self._from_buffers(
             self, {dtype: buffer.narrow(0, start, length) for dtype, buffer in self.buffers.items()}
         )
 
-    def index_select(self, indices: Tensor) -> "ReceivedRowPackedTensorRecord":
+    def index_select(self, indices: Tensor) -> ReceivedRowPackedTensorRecord:
         if indices.device.type != "cpu" or indices.dtype != torch.long:
             raise TypeError("row-packed indices must be CPU int64")
         return self._from_buffers(
@@ -140,7 +140,7 @@ class RemoteWorkerConnection:
         self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024 * 1024)
 
     @classmethod
-    def connect(cls, host: str, port: int, timeout: float) -> "RemoteWorkerConnection":
+    def connect(cls, host: str, port: int, timeout: float) -> RemoteWorkerConnection:
         sock = socket.create_connection((host, int(port)), timeout=timeout)
         sock.settimeout(None)
         return cls(sock)

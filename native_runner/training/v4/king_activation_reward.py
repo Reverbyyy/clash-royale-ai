@@ -8,7 +8,8 @@ status, and both Princess Towers still standing.
 from __future__ import annotations
 
 import math
-from typing import Any, Callable, Sequence
+from collections.abc import Callable, Sequence
+from typing import Any
 
 FIREBALL_CARD_ID = 28_000_000
 

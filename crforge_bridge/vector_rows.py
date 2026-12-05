@@ -702,9 +702,7 @@ class VectorGroupBuilder:
         velocity_y = np.add(0.0, g_velocity[..., 1])
         group_features[..., _G_VELOCITY_X] = np.where(g_velocity_valid, velocity_x / 10.0, 0.0)
         group_features[..., _G_VELOCITY_Y] = np.where(g_velocity_valid, velocity_y / 10.0, 0.0)
-        group_features[..., _G_SPEED] = np.where(
-            g_velocity_valid, np.hypot(velocity_x, velocity_y) / 10.0, 0.0
-        )
+        group_features[..., _G_SPEED] = np.where(g_velocity_valid, np.hypot(velocity_x, velocity_y) / 10.0, 0.0)
         group_position[..., 0] = g_x
         group_position[..., 1] = g_y
         group_extent[...] = g_extent
@@ -1078,9 +1076,7 @@ class VectorTowerSection:
                 extent=self.towers.extent[index : index + 1].clone(),
                 mask=self.towers.mask[index : index + 1].clone(),
             ),
-            {
-                entity_id: int(rows[entity_id]) for entity_id in np.flatnonzero(rows >= 0)
-            },
+            {entity_id: int(rows[entity_id]) for entity_id in np.flatnonzero(rows >= 0)},
         )
 
 
@@ -1177,8 +1173,7 @@ class VectorTowerBuilder:
         half_extent = np.where(row_type == self.tower_type["king"], 2.0, 1.5)
         position = np.stack([tile_x, tile_y], axis=-1)
         extent = np.stack(
-            [tile_x - half_extent, tile_y - half_extent, tile_x + half_extent, tile_y + half_extent],
-            axis=-1,
+            [tile_x - half_extent, tile_y - half_extent, tile_x + half_extent, tile_y + half_extent], axis=-1
         )
 
         features = np.zeros((lanes, g, len(TOWER_FEATURE_NAMES)), dtype=np.float32)
@@ -1428,10 +1423,7 @@ class VectorEmptySectionBuilder:
         )
         zeros = np.zeros(lanes, dtype=np.int64)
         return VectorEmptySection(
-            active_effects=active_effects,
-            events=events,
-            event_count=zeros,
-            event_overflow=zeros.copy(),
+            active_effects=active_effects, events=events, event_count=zeros, event_overflow=zeros.copy()
         )
 
 
@@ -1470,9 +1462,7 @@ class VectorScalarBuilder:
                 "the batched scalar build needs the bridge's no-event envelope; a tracker would invent a belief"
             )
         if int(self.config.generic_scalar_dim) != len(MATCH_SCALAR_NAMES):
-            raise ValueError(
-                f"scalar schema of {int(self.config.generic_scalar_dim)} columns is not a V4 profile"
-            )
+            raise ValueError(f"scalar schema of {int(self.config.generic_scalar_dim)} columns is not a V4 profile")
         self.timeline = timeline
         self.native_tick_offset = int(native_tick_offset)
         self.max_tick = int(timeline.maximum_tick)
@@ -1483,11 +1473,7 @@ class VectorScalarBuilder:
         self.multiplier = np.asarray([value for _, value in phases], dtype=np.float64)
 
     def build(
-        self,
-        batch: VectorObservationBatch,
-        *,
-        groups: VectorGroupSection,
-        candidates: VectorCandidateSection,
+        self, batch: VectorObservationBatch, *, groups: VectorGroupSection, candidates: VectorCandidateSection
     ) -> VectorScalarSection:
         lanes = int(batch.count)
         scalars = np.zeros((lanes, len(MATCH_SCALAR_NAMES)), dtype=np.float32)
@@ -1611,9 +1597,7 @@ class VectorCandidateBuilder:
         self.max_candidates = int(self.config.max_action_candidates)
         self.rows_shape = (int(self.config.board_height), int(self.config.board_width))
         if self.rows_shape != (GRID_HEIGHT, GRID_WIDTH):
-            raise ValueError(
-                f"candidate placement is {GRID_HEIGHT}x{GRID_WIDTH}, config is {self.rows_shape}"
-            )
+            raise ValueError(f"candidate placement is {GRID_HEIGHT}x{GRID_WIDTH}, config is {self.rows_shape}")
         # The same layout the card section rows use, so ``own_card_row`` cannot
         # address a different column than the one the model reads.
         _own_order, card_to_row, _roles, _vocab = tensorizer._actor_card_layout()
@@ -1623,10 +1607,7 @@ class VectorCandidateBuilder:
         self.deck_ids = np.asarray(deck, dtype=np.int64)
         self.deck_rows = np.asarray([int(card_to_row[card_id]) for card_id in deck], dtype=np.int64)
         self.deck_vocab = np.asarray(
-            [
-                int(tensorizer.catalog.require_vocab_id(card_id, context="legal deployment card"))
-                for card_id in deck
-            ],
+            [int(tensorizer.catalog.require_vocab_id(card_id, context="legal deployment card")) for card_id in deck],
             dtype=np.int64,
         )
         geometry = [candidate_geometry(tensorizer, card_id) for card_id in deck]
@@ -1769,21 +1750,15 @@ class VectorCandidateBuilder:
         if placement.shape[0]:
             # ``float(placement_array.mean())`` over the 32x18 grid, in the same
             # float64 arithmetic, then narrowed once.
-            template.runtime_features[lane_rows, target, 1] = placement.reshape(
-                int(placement.shape[0]), -1
-            ).mean(axis=1)
+            template.runtime_features[lane_rows, target, 1] = placement.reshape(int(placement.shape[0]), -1).mean(
+                axis=1
+            )
         template.uid[rows] = self.deck_uid[geometry_index, slot_rows]
         candidates = ActionCandidatesV4(
-            **{
-                name: torch.from_numpy(getattr(template, name))
-                for name in _CANDIDATE_FIELDS
-            }
+            **{name: torch.from_numpy(getattr(template, name)) for name in _CANDIDATE_FIELDS}
         )
         return VectorCandidateSection(
-            candidates=candidates,
-            count=count,
-            hand_slots=legal,
-            effective_elixir=effective_elixir.astype(np.float32),
+            candidates=candidates, count=count, hand_slots=legal, effective_elixir=effective_elixir.astype(np.float32)
         )
 
 
@@ -1895,9 +1870,7 @@ class VectorRelationBuilder:
         tower_valid = (tower_slot >= 0) & (tower_row_target >= 0)
         tower_source = tower_index
         tower_resolved = resolve(np.where(tower_valid, tower_row_target, -1))
-        tower_edges = (
-            tower_valid & (tower_source >= 0) & (tower_resolved >= 0) & (tower_resolved != tower_source)
-        )
+        tower_edges = tower_valid & (tower_source >= 0) & (tower_resolved >= 0) & (tower_resolved != tower_source)
         tower_lanes = np.broadcast_to(np.arange(lanes, dtype=np.int64)[:, None], tower_valid.shape)
         edges.append(
             (
@@ -2424,14 +2397,7 @@ def compare_empty_section(
             observation, group_index_by_entity=group_index, tower_token_by_entity=tower_index
         )
         actual_effects, actual_events, actual_count, actual_overflow = section.lane(lane)
-        for name in (
-            "effect_vocab_id",
-            "parent_type",
-            "parent_index",
-            "source_owner_type",
-            "runtime_features",
-            "mask",
-        ):
+        for name in ("effect_vocab_id", "parent_type", "parent_index", "source_owner_type", "runtime_features", "mask"):
             if not torch.equal(getattr(actual_effects, name), getattr(expected_effects, name)):
                 mismatches.append(f"active_effects.{name} lane={lane}")
         for name in (
@@ -2490,10 +2456,7 @@ def compare_scalar_section(
             tensorizer, observation.entities
         )
         _candidates, candidate_count = tensorizer._candidates(
-            observation,
-            card_to_row=card_to_row,
-            group_index_by_entity=group_index,
-            child_index_by_entity=child_index,
+            observation, card_to_row=card_to_row, group_index_by_entity=group_index, child_index_by_entity=child_index
         )
         expected = tensorizer._scalars(
             observation,
@@ -2511,12 +2474,7 @@ def compare_scalar_section(
 
 
 def reference_action_mask(
-    batch: VectorObservationBatch,
-    lane: int,
-    *,
-    tensorizer: Any,
-    seat: int = 0,
-    model_frame: bool = True,
+    batch: VectorObservationBatch, lane: int, *, tensorizer: Any, seat: int = 0, model_frame: bool = True
 ) -> _MaskView:
     """The per-lane ``action_mask`` projection ``_candidates`` reads.
 
@@ -2621,10 +2579,7 @@ def compare_candidate_section(
             tensorizer, observation.entities
         )
         expected, expected_count = tensorizer._candidates(
-            observation,
-            card_to_row=card_to_row,
-            group_index_by_entity=group_index,
-            child_index_by_entity=child_index,
+            observation, card_to_row=card_to_row, group_index_by_entity=group_index, child_index_by_entity=child_index
         )
         if int(section.count[lane]) != int(expected_count):
             mismatches.append(f"candidate_count lane={lane}")
@@ -2734,15 +2689,7 @@ def compare_tower_section(
         )
         expected, index_by_entity = tensorizer._towers(observation)
         actual, actual_index = section.lane(lane)
-        for name in (
-            "tower_type",
-            "tower_troop_type",
-            "owner_type",
-            "features",
-            "position",
-            "extent",
-            "mask",
-        ):
+        for name in ("tower_type", "tower_troop_type", "owner_type", "features", "position", "extent", "mask"):
             if not torch.equal(getattr(actual, name), getattr(expected, name)):
                 mismatches.append(f"towers.{name} lane={lane}")
         for entity_id in range(int(batch.tower_rows)):
@@ -2800,9 +2747,7 @@ def reference_entities(
     if seat not in (0, 1):
         raise ValueError(f"facts seat {seat} is not a seat")
     if int(tensorizer.actor_owner) != seat:
-        raise ValueError(
-            f"tensorizer actor {int(tensorizer.actor_owner)} does not match facts seat {seat}"
-        )
+        raise ValueError(f"tensorizer actor {int(tensorizer.actor_owner)} does not match facts seat {seat}")
     lane = int(lane)
     entities: list[EntityStateV1] = []
     for slot in np.flatnonzero(batch.entity_valid[lane] & ~batch.entity_is_tower[lane]):
@@ -2907,7 +2852,6 @@ class _MaskView:
         self.placement_masks = dict(self.placement_masks)
         self.ability_sources = tuple(int(value) for value in self.ability_sources)
         self.reasons = dict(self.reasons)
-
 
 
 def oracle_groups(

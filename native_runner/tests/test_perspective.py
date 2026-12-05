@@ -29,11 +29,7 @@ def _observation() -> ObservationV1:
         kinds={"wait": True, "play_card": True},
         hand_slots=(True, False, True, False),
         placement_masks={
-            str(slot): {
-                "card_id": 11 + slot,
-                "shape": [32, 18],
-                "row_major": _rows(slot, 31 - slot),
-            }
+            str(slot): {"card_id": 11 + slot, "shape": [32, 18], "row_major": _rows(slot, 31 - slot)}
             for slot in range(4)
         },
         reasons={"slots": {str(slot): f"slot-{slot}" for slot in range(4)}},
@@ -45,10 +41,7 @@ def _observation() -> ObservationV1:
         players=(
             PlayerStateV1(owner=0),
             PlayerStateV1(
-                owner=1,
-                hand=(11, 12, 13, 14),
-                deck=(11, 12, 13, 14, 15, 16, 17, 18),
-                private_state_visible=True,
+                owner=1, hand=(11, 12, 13, 14), deck=(11, 12, 13, 14, 15, 16, 17, 18), private_state_visible=True
             ),
         ),
         towers=(
@@ -73,25 +66,15 @@ def _observation() -> ObservationV1:
                 movement_target=(2_500.0, 29_500.0),
             ),
         ),
-        events=(
-            EventV1(
-                tick=9,
-                event_type="spawn",
-                owner=1,
-                position=(500.0, 31_500.0),
-            ),
-        ),
+        events=(EventV1(tick=9, event_type="spawn", owner=1, position=(500.0, 31_500.0)),),
         action_mask=action_mask,
-
     )
 
 
 class PerspectiveTransformTests(unittest.TestCase):
     def test_owner_one_is_rotated_to_own_side_bottom_with_all_masks(self) -> None:
         transform = PerspectiveTransformV1(
-            actor_owner=1,
-            hand_slot_permutation=(2, 0, 3, 1),
-            deck_permutation=(7, 6, 5, 4, 3, 2, 1, 0),
+            actor_owner=1, hand_slot_permutation=(2, 0, 3, 1), deck_permutation=(7, 6, 5, 4, 3, 2, 1, 0)
         )
         model = transform.observation_policy_metadata_to_model(_observation())
         own = model.players[0]
@@ -112,10 +95,7 @@ class PerspectiveTransformTests(unittest.TestCase):
         self.assertIsNone(model.raster)
 
     def test_action_spatial_and_slot_transform_is_reversible(self) -> None:
-        transform = PerspectiveTransformV1(
-            actor_owner=1,
-            hand_slot_permutation=(2, 0, 3, 1),
-        )
+        transform = PerspectiveTransformV1(actor_owner=1, hand_slot_permutation=(2, 0, 3, 1))
         model_action = ActionV1(
             owner=1,
             kind=ActionKind.PLAY_CARD,
@@ -135,26 +115,26 @@ class PerspectiveTransformTests(unittest.TestCase):
 
     def test_partial_native_hand_preserves_exact_slot_mapping(self) -> None:
         observation = _observation()
-        observation = replace(observation, players=tuple(
-            replace(player, hand=(11, 13, 14), metadata={
-                "hand_slot_by_card": {"11": 0, "13": 2, "14": 3},
-                "native_hand_capacity": 4,
-            }) if player.owner == 1 else player
-            for player in observation.players
-        ))
-        transform = PerspectiveTransformV1(
-            actor_owner=1,
-            hand_slot_permutation=(2, 0, 3, 1),
+        observation = replace(
+            observation,
+            players=tuple(
+                replace(
+                    player,
+                    hand=(11, 13, 14),
+                    metadata={"hand_slot_by_card": {"11": 0, "13": 2, "14": 3}, "native_hand_capacity": 4},
+                )
+                if player.owner == 1
+                else player
+                for player in observation.players
+            ),
         )
+        transform = PerspectiveTransformV1(actor_owner=1, hand_slot_permutation=(2, 0, 3, 1))
 
         model = transform.observation_policy_metadata_to_model(observation)
         own = model.players[0]
 
         self.assertEqual(own.hand, (13, 11, 14))
-        self.assertEqual(
-            dict(own.metadata["hand_slot_by_card"]),
-            {"11": 1, "13": 0, "14": 2},
-        )
+        self.assertEqual(dict(own.metadata["hand_slot_by_card"]), {"11": 1, "13": 0, "14": 2})
 
     def test_horizontal_mirror_is_composed_after_owner_normalization(self) -> None:
         transform = PerspectiveTransformV1(actor_owner=1, horizontal_mirror=True)

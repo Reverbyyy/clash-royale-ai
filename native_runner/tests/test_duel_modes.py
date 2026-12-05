@@ -35,10 +35,11 @@ def test_extended_deck_roles_report_the_model_projection():
 @pytest.mark.parametrize("error", ["active object graph is not ready", "native battle result is invalid"])
 def test_initial_observation_retries_only_a_transient_graph(monkeypatch, error):
     match = MatchConfig()
-    observation = {"players": [
-        {"owner": o, "deck": [{"cardId": c} for c in deck]}
-        for o, deck in enumerate((match.deck0, match.deck1))
-    ]}
+    observation = {
+        "players": [
+            {"owner": o, "deck": [{"cardId": c} for c in deck]} for o, deck in enumerate((match.deck0, match.deck1))
+        ]
+    }
     calls = []
 
     def observe():

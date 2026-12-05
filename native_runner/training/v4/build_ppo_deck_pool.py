@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Iterator, Mapping
 from pathlib import Path
-from typing import Any, Iterator, Mapping
+from typing import Any
 
 import orjson
 import pyarrow.parquet as pq
 
 from .deck_pool import build_deck_pool_manifest_from_counts, deck_counts_from_payloads, mark_focus_decks
-
 
 DEFAULT_DATASET_ROOT = Path(__file__).resolve().parents[3] / "datasets"
 

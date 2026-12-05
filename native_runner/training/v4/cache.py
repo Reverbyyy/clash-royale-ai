@@ -2,20 +2,21 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, fields, is_dataclass, replace
 import hashlib
 import json
 import os
-from pathlib import Path
 import struct
-from typing import TYPE_CHECKING, Mapping, Sequence, TypeVar, get_type_hints
+from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass, fields, is_dataclass, replace
+from pathlib import Path
+from typing import TYPE_CHECKING, TypeVar, get_type_hints
 
 import torch
 from torch import Tensor
 
-from .imitation import ILSequenceV4, IL_TIME_FIELDS, collate_il_sequences
-from .tensors import ActionSequenceV4, TARGET_GRID, TensorRecordV4, UniversalSemanticBatchV4, concatenate_tensor_records
+from .imitation import IL_TIME_FIELDS, ILSequenceV4, collate_il_sequences
+from .tensors import TARGET_GRID, ActionSequenceV4, TensorRecordV4, UniversalSemanticBatchV4, concatenate_tensor_records
 
 if TYPE_CHECKING:
     from .producer import ReplayProductionResultV4
@@ -772,7 +773,7 @@ def load_il_cache_manifest(summary_path: str | Path) -> dict[str, object]:
         chunks: list[bytes] = []
         remaining = size
         while remaining:
-            chunk = getattr(reader, "read")(remaining)
+            chunk = reader.read(remaining)
             if not chunk:
                 raise ValueError("cache container is truncated before its manifest")
             chunks.append(chunk)
@@ -780,13 +781,12 @@ def load_il_cache_manifest(summary_path: str | Path) -> dict[str, object]:
         return b"".join(chunks)
 
     data_path = summary_file.parent / data_name
-    with data_path.open("rb") as source:
-        with zstandard.ZstdDecompressor().stream_reader(source) as reader:
-            header = read_exact(reader, _CONTAINER_HEADER.size)
-            magic, manifest_length = _CONTAINER_HEADER.unpack(header)
-            if magic != _CONTAINER_MAGIC or manifest_length <= 0:
-                raise ValueError("cache container header is invalid")
-            manifest = json.loads(read_exact(reader, manifest_length))
+    with data_path.open("rb") as source, zstandard.ZstdDecompressor().stream_reader(source) as reader:
+        header = read_exact(reader, _CONTAINER_HEADER.size)
+        magic, manifest_length = _CONTAINER_HEADER.unpack(header)
+        if magic != _CONTAINER_MAGIC or manifest_length <= 0:
+            raise ValueError("cache container header is invalid")
+        manifest = json.loads(read_exact(reader, manifest_length))
     if not isinstance(manifest, dict) or manifest.get("schema") != IL_CACHE_SHARD_SCHEMA:
         raise ValueError("unsupported V4 IL cache shard")
     return manifest

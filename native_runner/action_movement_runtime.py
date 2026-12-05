@@ -7,8 +7,8 @@ native action boundaries only; they are never an ``EffectState.stage``.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Mapping
 
 from .runtime_schema import RuntimeSchema, same_entity_identity, wire_fields
 

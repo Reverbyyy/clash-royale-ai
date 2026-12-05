@@ -6,11 +6,7 @@ import numpy as np
 
 from crforge_bridge.catalog import Catalog
 from crforge_bridge.jvm import DEFAULT_INSTALL, DEFAULT_TABLES
-from crforge_bridge.vector_observation import (
-    TOWER_LAYOUT,
-    VectorObservationEncoder,
-    compare_lane_facts,
-)
+from crforge_bridge.vector_observation import TOWER_LAYOUT, VectorObservationEncoder, compare_lane_facts
 
 DECK = ("Xbow", "Tesla", "Archer", "Knight", "Skeletons", "ElectroSpirit", "Fireball", "Log")
 DECK_SLOTS = (0, 1, 1, 2, 0, 0, 0, 0)
@@ -121,12 +117,8 @@ def test_ability_facts_mirror_the_native_header(crforge_runtime: None) -> None:
                 assert int(batch.ability_champion_vocab[0, seat, slot]) == int(
                     observation[header["ability_champion"][slot]]
                 )
-                assert int(batch.ability_unit[0, seat, slot]) == int(
-                    observation[header["ability_unit"][slot]]
-                )
-                assert int(batch.ability_state[0, seat, slot]) == int(
-                    observation[header["ability_state"][slot]]
-                )
+                assert int(batch.ability_unit[0, seat, slot]) == int(observation[header["ability_unit"][slot]])
+                assert int(batch.ability_state[0, seat, slot]) == int(observation[header["ability_state"][slot]])
                 assert int(batch.ability_ticks[0, seat, slot]) == int(
                     observation[header["ability_command_ticks"][slot]]
                 )
@@ -190,9 +182,10 @@ def test_one_lane_autoreset_restarts_its_clock_and_derived_state(crforge_runtime
         assert not bool(after.entity_velocity_valid[0].any())
         # The surviving lane's scene is untouched by the other lane's reset.
         assert after.entity_valid[1].sum() == before.entity_valid[1].sum()
-        assert after.entity_id[1][before.entity_valid[1]].tolist() == before_lane1_entities[
-            before.entity_valid[1]
-        ].tolist()
+        assert (
+            after.entity_id[1][before.entity_valid[1]].tolist()
+            == before_lane1_entities[before.entity_valid[1]].tolist()
+        )
 
         # The per-lane clock also survives another encode of the reset episode.
         for _ in range(6):

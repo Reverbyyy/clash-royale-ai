@@ -35,40 +35,35 @@ Examples::
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
 import re
 import signal
 import statistics
 import subprocess
 import sys
-import threading
 import time
-from typing import Any, Callable, Mapping, Sequence
-
-import numpy as np
-
+from collections import defaultdict
+from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SANDBOX = PROJECT_ROOT / ".resource" / "cr-native-sandbox"
 DEFAULT_SYSTEM_ROOT = PROJECT_ROOT / "builds" / "rootless" / "system-root"
-DEFAULT_WORKER_SCRIPT = (
-    PROJECT_ROOT / "tools" / "native_bringup" / "run_rootless_worker.sh"
-)
+DEFAULT_WORKER_SCRIPT = PROJECT_ROOT / "tools" / "native_bringup" / "run_rootless_worker.sh"
 DEFAULT_REPLAY = SANDBOX / "examples" / "xbow-3.0.json"
 DEFAULT_OUTPUT_ROOT = PROJECT_ROOT / "builds" / "native"
 if str(SANDBOX) not in sys.path:
     sys.path.insert(0, str(SANDBOX))
 
-from native_core.client import JsonLineClient  # noqa: E402
-from native_core.env import NativeRoyaleEnv  # noqa: E402
-from training.deck_spec import XBOW_DECK  # noqa: E402
-from training.model import RecurrentPolicyValueNet  # noqa: E402
-from training.vector_rollout import VectorNativeSelfPlayCollector  # noqa: E402
+from native_core.client import JsonLineClient
+from native_core.env import NativeRoyaleEnv
+from training.deck_spec import XBOW_DECK
+from training.model import RecurrentPolicyValueNet
+from training.vector_rollout import VectorNativeSelfPlayCollector
 
 NATIVE_TIMING_KEYS = (
     "request_parse_ns",
@@ -98,20 +93,17 @@ LOOP_STAGE_KEYS = (
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def utc_stamp() -> str:
-    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
 
 
 def atomic_json(path: Path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    temporary.write_text(
-        json.dumps(value, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     os.replace(temporary, path)
 
 
@@ -141,10 +133,7 @@ def parse_ports(value: str) -> list[int]:
 
 def listener_pid(port: int) -> int | None:
     try:
-        output = subprocess.check_output(
-            ["ss", "-ltnp", f"sport = :{port}"],
-            text=True, stderr=subprocess.DEVNULL,
-        )
+        output = subprocess.check_output(["ss", "-ltnp", f"sport = :{port}"], text=True, stderr=subprocess.DEVNULL)
     except (OSError, subprocess.CalledProcessError):
         return None
     match = re.search(r"pid=(\d+)", output)
@@ -159,7 +148,7 @@ def process_cpu_seconds(pid: int | None) -> float | None:
         raw = Path(f"/proc/{pid}/stat").read_text()
     except OSError:
         return None
-    fields = raw[raw.rfind(")") + 2:].split()
+    fields = raw[raw.rfind(")") + 2 :].split()
     # After the comm field, field 14 (utime) is index 11 and 15 (stime) index 12.
     try:
         return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
@@ -176,18 +165,9 @@ def read_cpu_times(pids: Sequence[int]) -> dict[str, float]:
     return values
 
 
-def cpu_delta(
-    before: Mapping[str, float], after: Mapping[str, float]
-) -> dict[str, Any]:
-    deltas = {
-        pid: after[pid] - before.get(pid, after[pid])
-        for pid in after
-        if pid in before
-    }
-    return {
-        "cpu_seconds_total": sum(deltas.values()),
-        "cpu_seconds_by_pid": deltas,
-    }
+def cpu_delta(before: Mapping[str, float], after: Mapping[str, float]) -> dict[str, Any]:
+    deltas = {pid: after[pid] - before.get(pid, after[pid]) for pid in after if pid in before}
+    return {"cpu_seconds_total": sum(deltas.values()), "cpu_seconds_by_pid": deltas}
 
 
 def _summary(values: Sequence[float]) -> dict[str, float]:
@@ -205,9 +185,7 @@ def _summary(values: Sequence[float]) -> dict[str, float]:
 
 def instrument_ops(env: NativeRoyaleEnv) -> dict[str, dict[str, float]]:
     """Count and time every RPC op on one env, by op name."""
-    stats: dict[str, dict[str, float]] = defaultdict(
-        lambda: {"calls": 0.0, "seconds": 0.0}
-    )
+    stats: dict[str, dict[str, float]] = defaultdict(lambda: {"calls": 0.0, "seconds": 0.0})
     original: Callable[[dict[str, Any]], dict[str, Any]] = env.client.request
 
     def wrapped(payload: dict[str, Any]) -> dict[str, Any]:
@@ -223,9 +201,7 @@ def instrument_ops(env: NativeRoyaleEnv) -> dict[str, dict[str, float]]:
     return stats
 
 
-def absorb_native_timing(
-    transition: Mapping[str, Any], target: dict[str, float]
-) -> None:
+def absorb_native_timing(transition: Mapping[str, Any], target: dict[str, float]) -> None:
     timing = transition.get("timing_v1")
     if not isinstance(timing, Mapping):
         return
@@ -253,35 +229,33 @@ def wait_for_ports(ports: Sequence[int], *, timeout: float) -> None:
 
 def ensure_slots(workers: int) -> None:
     missing = [
-        slot for slot in range(workers)
-        if not (
-            DEFAULT_SYSTEM_ROOT / "data" / "local" / "tmp"
-            / f"cr-native-direct-{slot}"
-        ).is_dir()
+        slot
+        for slot in range(workers)
+        if not (DEFAULT_SYSTEM_ROOT / "data" / "local" / "tmp" / f"cr-native-direct-{slot}").is_dir()
     ]
     if not missing:
         return
-    bundle = (
-        PROJECT_ROOT / "builds" / "bundles"
-        / "cr-native-linux-bionic-runtime-150535029-local-overlay"
-    )
+    bundle = PROJECT_ROOT / "builds" / "bundles" / "cr-native-linux-bionic-runtime-150535029-local-overlay"
     manifest = bundle / "BUNDLE-MANIFEST.json"
     if not bundle.is_dir() or not manifest.is_file():
-        raise RuntimeError(
-            f"worker slots {missing} are missing and the local overlay bundle "
-            f"was not found at {bundle}"
-        )
+        raise RuntimeError(f"worker slots {missing} are missing and the local overlay bundle was not found at {bundle}")
     environment = dict(os.environ)
-    environment["PYTHONPATH"] = str(
-        PROJECT_ROOT / ".resource" / "cr-native-linux-bionic"
-    )
+    environment["PYTHONPATH"] = str(PROJECT_ROOT / ".resource" / "cr-native-linux-bionic")
     command = [
-        sys.executable, "-m", "cr_native_bionic", "install",
-        "--bundle-dir", str(bundle),
-        "--manifest", str(manifest),
-        "--system-root", str(DEFAULT_SYSTEM_ROOT),
-        "--runtime-root", str(PROJECT_ROOT / "builds" / "rootless" / "runtime"),
-        "--workers", str(workers),
+        sys.executable,
+        "-m",
+        "cr_native_bionic",
+        "install",
+        "--bundle-dir",
+        str(bundle),
+        "--manifest",
+        str(manifest),
+        "--system-root",
+        str(DEFAULT_SYSTEM_ROOT),
+        "--runtime-root",
+        str(PROJECT_ROOT / "builds" / "rootless" / "runtime"),
+        "--workers",
+        str(workers),
         "--apply",
     ]
     subprocess.run(command, check=True, env=environment)
@@ -291,19 +265,23 @@ def start_workers(ports: Sequence[int]) -> list[subprocess.Popen[bytes]]:
     processes: list[subprocess.Popen[bytes]] = []
     for index, port in enumerate(ports):
         environment = dict(os.environ)
-        environment.update({
-            "SLOT": str(index),
-            "PORT": str(port),
-            "SYSTEM_ROOT": str(DEFAULT_SYSTEM_ROOT),
-            "LOG": f"/tmp/opencode/rootless-worker-{index}.log",
-        })
-        processes.append(subprocess.Popen(
-            [str(DEFAULT_WORKER_SCRIPT)],
-            env=environment,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
-        ))
+        environment.update(
+            {
+                "SLOT": str(index),
+                "PORT": str(port),
+                "SYSTEM_ROOT": str(DEFAULT_SYSTEM_ROOT),
+                "LOG": f"/tmp/opencode/rootless-worker-{index}.log",
+            }
+        )
+        processes.append(
+            subprocess.Popen(
+                [str(DEFAULT_WORKER_SCRIPT)],
+                env=environment,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        )
     wait_for_ports(ports, timeout=120.0)
     return processes
 
@@ -329,6 +307,7 @@ def stop_workers(processes: Sequence[subprocess.Popen[bytes]]) -> None:
 # Phase: transport (native tick + RPC + JSON, no policy)
 # ---------------------------------------------------------------------------
 
+
 def transport_episode(
     port: int,
     replay: Mapping[str, Any],
@@ -341,12 +320,7 @@ def transport_episode(
     profile_native: bool,
     steps: int,
 ) -> dict[str, Any]:
-    env = NativeRoyaleEnv(
-        port=port,
-        timeout=timeout,
-        profile_native=profile_native,
-        transition_mode=transition_mode,
-    )
+    env = NativeRoyaleEnv(port=port, timeout=timeout, profile_native=profile_native, transition_mode=transition_mode)
     ops = instrument_ops(env)
     try:
         state = env.reset(seeded_replay(replay, seed), warmup_steps=100)
@@ -357,8 +331,7 @@ def transport_episode(
         latencies: list[float] = []
         while time.perf_counter() - started < warmup_seconds:
             transition = env.joint_training_transition([], steps=steps)
-            if transition["step"]["episode"].get("terminated") or \
-                    transition["step"]["episode"].get("truncated"):
+            if transition["step"]["episode"].get("terminated") or transition["step"]["episode"].get("truncated"):
                 state = env.reset(seeded_replay(replay, seed + 1), warmup_steps=100)
             else:
                 state = transition["state"]
@@ -373,11 +346,7 @@ def transport_episode(
             try:
                 transition = env.joint_training_transition([], steps=steps)
             except Exception as error:  # noqa: BLE001 - reported in evidence
-                return {
-                    "port": port,
-                    "status": "failed",
-                    "error": f"{type(error).__name__}: {error}",
-                }
+                return {"port": port, "status": "failed", "error": f"{type(error).__name__}: {error}"}
             latencies.append(time.perf_counter() - transition_started)
             transitions += 1
             absorb_native_timing(transition, native_timing)
@@ -401,13 +370,8 @@ def transport_episode(
             "transitions": transitions,
             "ticks": ticks,
             "ticks_per_second": ticks / wall if wall else 0.0,
-            "client_timing": {
-                key: profile.get(key, 0.0) for key in CLIENT_TIMING_KEYS
-            },
-            "native_timing_seconds": {
-                key: native_timing.get(key, 0.0) / 1e9
-                for key in NATIVE_TIMING_KEYS
-            },
+            "client_timing": {key: profile.get(key, 0.0) for key in CLIENT_TIMING_KEYS},
+            "native_timing_seconds": {key: native_timing.get(key, 0.0) / 1e9 for key in NATIVE_TIMING_KEYS},
             "rpc_latency_ms": JsonLineClient.latency_summary(
                 samples.get("total", []),
                 samples.get("receive", []),
@@ -441,19 +405,22 @@ def run_transport(
     before = read_cpu_times(pids)
     started = time.perf_counter()
     with ThreadPoolExecutor(max_workers=workers) as executor:
-        episodes = list(executor.map(
-            lambda item: transport_episode(
-                item[1], replay,
-                seed=seed + item[0],
-                warmup_seconds=warmup_seconds,
-                measure_seconds=measure_seconds,
-                timeout=timeout,
-                transition_mode=transition_mode,
-                profile_native=profile_native,
-                steps=steps,
-            ),
-            enumerate(ports[:workers]),
-        ))
+        episodes = list(
+            executor.map(
+                lambda item: transport_episode(
+                    item[1],
+                    replay,
+                    seed=seed + item[0],
+                    warmup_seconds=warmup_seconds,
+                    measure_seconds=measure_seconds,
+                    timeout=timeout,
+                    transition_mode=transition_mode,
+                    profile_native=profile_native,
+                    steps=steps,
+                ),
+                enumerate(ports[:workers]),
+            )
+        )
     wall = time.perf_counter() - started
     cpu = cpu_delta(before, read_cpu_times(pids))
     complete = [row for row in episodes if row.get("status") == "complete"]
@@ -467,21 +434,17 @@ def run_transport(
         "wall_seconds": wall,
         "host_cores": os.cpu_count(),
         "cpu_seconds_total": cpu["cpu_seconds_total"],
-        "cpu_core_fraction": (
-            cpu["cpu_seconds_total"] / (wall * (os.cpu_count() or 1))
-            if wall else 0.0
-        ),
+        "cpu_core_fraction": (cpu["cpu_seconds_total"] / (wall * (os.cpu_count() or 1)) if wall else 0.0),
         "episodes": episodes,
         "transitions": total_transitions,
         "aggregate_ticks_per_second": total_ticks / wall if wall else 0.0,
         "match_ticks_for_equivalence": match_ticks,
-        "equivalent_matches_per_second": (
-            (total_ticks / wall) / match_ticks
-            if wall and match_ticks else 0.0
-        ),
-        "per_worker_p50_transition_ms": float(statistics.median(
-            row["rpc_latency_ms"]["rpc_latency_p50_ms"] for row in complete
-        )) if complete else 0.0,
+        "equivalent_matches_per_second": ((total_ticks / wall) / match_ticks if wall and match_ticks else 0.0),
+        "per_worker_p50_transition_ms": float(
+            statistics.median(row["rpc_latency_ms"]["rpc_latency_p50_ms"] for row in complete)
+        )
+        if complete
+        else 0.0,
     }
     result["aggregate"] = _aggregate_transport(complete)
     return result
@@ -491,26 +454,18 @@ def _aggregate_transport(episodes: Sequence[Mapping[str, Any]]) -> dict[str, Any
     if not episodes:
         return {}
     transitions = sum(row["transitions"] for row in episodes)
-    client = {
-        key: sum(row["client_timing"].get(key, 0.0) for row in episodes)
-        for key in CLIENT_TIMING_KEYS
-    }
-    native = {
-        key: sum(row["native_timing_seconds"].get(key, 0.0) for row in episodes)
-        for key in NATIVE_TIMING_KEYS
-    }
+    client = {key: sum(row["client_timing"].get(key, 0.0) for row in episodes) for key in CLIENT_TIMING_KEYS}
+    native = {key: sum(row["native_timing_seconds"].get(key, 0.0) for row in episodes) for key in NATIVE_TIMING_KEYS}
     response_bytes = sum(row["response_bytes"] for row in episodes)
     request_bytes = sum(row["request_bytes"] for row in episodes)
     # Client-side per-transition means, in milliseconds.
-    client_ms = {
-        key.replace("_seconds", ""): 1000.0 * value / transitions
-        for key, value in client.items()
-    }
-    native_ms = {key.replace("_ns", ""): 1000.0 * value / transitions
-                 for key, value in native.items()}
+    client_ms = {key.replace("_seconds", ""): 1000.0 * value / transitions for key, value in client.items()}
+    native_ms = {key.replace("_ns", ""): 1000.0 * value / transitions for key, value in native.items()}
     addressed = (
-        client["rpc_serialize_seconds"] + client["rpc_send_seconds"]
-        + client["rpc_receive_seconds"] + client["rpc_parse_seconds"]
+        client["rpc_serialize_seconds"]
+        + client["rpc_send_seconds"]
+        + client["rpc_receive_seconds"]
+        + client["rpc_parse_seconds"]
     )
     residual_ms = 1000.0 * (client["rpc_total_seconds"] - addressed) / transitions
     return {
@@ -524,12 +479,8 @@ def _aggregate_transport(episodes: Sequence[Mapping[str, Any]]) -> dict[str, Any
     }
 
 
-def _aggregate_ops(
-    episodes: Sequence[Mapping[str, Any]]
-) -> dict[str, dict[str, float]]:
-    totals: dict[str, dict[str, float]] = defaultdict(
-        lambda: {"calls": 0.0, "seconds": 0.0}
-    )
+def _aggregate_ops(episodes: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, float]]:
+    totals: dict[str, dict[str, float]] = defaultdict(lambda: {"calls": 0.0, "seconds": 0.0})
     for row in episodes:
         for op, values in row.get("ops", {}).items():
             totals[op]["calls"] += values["calls"]
@@ -538,10 +489,7 @@ def _aggregate_ops(
         op: {
             "calls": values["calls"],
             "seconds": values["seconds"],
-            "ms_per_call": (
-                1000.0 * values["seconds"] / values["calls"]
-                if values["calls"] else 0.0
-            ),
+            "ms_per_call": (1000.0 * values["seconds"] / values["calls"] if values["calls"] else 0.0),
         }
         for op, values in sorted(totals.items())
     }
@@ -551,12 +499,8 @@ def _aggregate_ops(
 # Phase: full self-play loop with the sandbox recurrent policy
 # ---------------------------------------------------------------------------
 
-def model_forward_benchmark(
-    *,
-    batch_size: int,
-    iterations: int,
-    torch_threads: int,
-) -> dict[str, Any]:
+
+def model_forward_benchmark(*, batch_size: int, iterations: int, torch_threads: int) -> dict[str, Any]:
     import torch
 
     torch.set_num_threads(torch_threads)
@@ -571,14 +515,10 @@ def model_forward_benchmark(
     timings: list[float] = []
     with torch.no_grad():
         for _ in range(max(1, iterations // 5)):
-            policy.sample_batch(
-                grid, scalars, privileged, card_mask, position_masks, hidden
-            )
+            policy.sample_batch(grid, scalars, privileged, card_mask, position_masks, hidden)
         for _ in range(iterations):
             started = time.perf_counter()
-            policy.sample_batch(
-                grid, scalars, privileged, card_mask, position_masks, hidden
-            )
+            policy.sample_batch(grid, scalars, privileged, card_mask, position_masks, hidden)
             timings.append(time.perf_counter() - started)
     return {
         "model": "sandbox-recurrent-v1",
@@ -588,14 +528,8 @@ def model_forward_benchmark(
     }
 
 
-def r0_forward_benchmark(
-    *,
-    batch_size: int,
-    iterations: int,
-    torch_threads: int,
-) -> dict[str, Any]:
+def r0_forward_benchmark(*, batch_size: int, iterations: int, torch_threads: int) -> dict[str, Any]:
     import torch
-
     from training_r0.catalog import CardVocabulary
     from training_r0.config import ModelConfig
     from training_r0.model import R0Policy
@@ -608,10 +542,7 @@ def r0_forward_benchmark(
     config = ModelConfig(allow_incomplete_capture=True)
     policy = R0Policy(vocabulary, config).eval().cpu()
     builder = ObservationBuilder(vocabulary, config)
-    frames = [
-        public_frame(builder, tick=100 + index, side=index % 2)
-        for index in range(batch_size)
-    ]
+    frames = [public_frame(builder, tick=100 + index, side=index % 2) for index in range(batch_size)]
     batch = builder.batch(frames)
     state = policy.initial_state(batch_size)
     timings: list[float] = []
@@ -631,23 +562,15 @@ def r0_forward_benchmark(
     }
 
 
-def run_model_benchmarks(
-    *, batch_size: int, iterations: int, torch_threads: int
-) -> dict[str, Any]:
+def run_model_benchmarks(*, batch_size: int, iterations: int, torch_threads: int) -> dict[str, Any]:
     return {
         "batch_size": batch_size,
         "iterations": iterations,
         "torch_threads": torch_threads,
         "sandbox_recurrent": model_forward_benchmark(
-            batch_size=batch_size,
-            iterations=iterations,
-            torch_threads=torch_threads,
+            batch_size=batch_size, iterations=iterations, torch_threads=torch_threads
         ),
-        "r0_elite_v3": r0_forward_benchmark(
-            batch_size=batch_size,
-            iterations=iterations,
-            torch_threads=torch_threads,
-        ),
+        "r0_elite_v3": r0_forward_benchmark(batch_size=batch_size, iterations=iterations, torch_threads=torch_threads),
     }
 
 
@@ -672,18 +595,15 @@ def run_loop(
     chosen = list(ports[:workers])
     pids = [pid for pid in (listener_pid(port) for port in chosen) if pid]
     envs = [
-        NativeRoyaleEnv(
-            port=port,
-            timeout=timeout,
-            profile_native=profile_native,
-            transition_mode=transition_mode,
-        )
+        NativeRoyaleEnv(port=port, timeout=timeout, profile_native=profile_native, transition_mode=transition_mode)
         for port in chosen
     ]
     ops = [instrument_ops(env) for env in envs]
     policy = RecurrentPolicyValueNet().eval().cpu()
     collector = VectorNativeSelfPlayCollector(
-        envs, policy, replay,
+        envs,
+        policy,
+        replay,
         device=torch.device("cpu"),
         reward_mode=reward_mode,
         max_ticks=max_ticks,
@@ -696,8 +616,7 @@ def run_loop(
     round_walls: list[float] = []
     try:
         for round_index in range(rounds):
-            seeds = [seed + round_index * workers + index
-                     for index in range(workers)]
+            seeds = [seed + round_index * workers + index for index in range(workers)]
             round_started = time.perf_counter()
             results.extend(collector.collect(seeds))
             round_walls.append(time.perf_counter() - round_started)
@@ -712,56 +631,37 @@ def run_loop(
     for result in results:
         for key, value in result.profile.items():
             profile[key] += float(value)
-    stages = {
-        key: profile.get(key, 0.0) / matches
-        for key in LOOP_STAGE_KEYS
-        if matches
-    }
+    stages = {key: profile.get(key, 0.0) / matches for key in LOOP_STAGE_KEYS if matches}
     native = {
-        key.replace("host_", "").replace("_seconds", ""):
-            profile.get(f"host_{key[:-3]}_seconds", 0.0) / matches
+        key.replace("host_", "").replace("_seconds", ""): profile.get(f"host_{key[:-3]}_seconds", 0.0) / matches
         for key in NATIVE_TIMING_KEYS
         if matches
     }
     rpc = {
-        "calls_per_match": profile.get("rpc_calls", 0.0) / matches
-        if matches else 0.0,
+        "calls_per_match": profile.get("rpc_calls", 0.0) / matches if matches else 0.0,
         **{
-            key.replace("_seconds", "") + "_seconds_per_match":
-                profile.get(key, 0.0) / matches
+            key.replace("_seconds", "") + "_seconds_per_match": profile.get(key, 0.0) / matches
             for key in CLIENT_TIMING_KEYS
             if matches
         },
     }
-    main_thread = sum(
-        value for key, value in stages.items() if key != "transition_seconds"
-    ) + profile.get("vector_inference_seconds", 0.0) / matches
-    decision_ticks = sum(
-        int(result.tick) for result in results
-    ) / max(1, int(profile.get("decision_steps", 0.0)))
+    main_thread = (
+        sum(value for key, value in stages.items() if key != "transition_seconds")
+        + profile.get("vector_inference_seconds", 0.0) / matches
+    )
+    decision_ticks = sum(int(result.tick) for result in results) / max(1, int(profile.get("decision_steps", 0.0)))
     round_wall_total = sum(round_walls)
     inference_total = profile.get("vector_inference_seconds", 0.0)
     transition_wall_total = profile.get("vector_transition_wall_seconds", 0.0)
-    python_stage_total = sum(
-        value
-        for key, value in stages.items()
-        if key != "transition_seconds"
-    ) * matches
+    python_stage_total = sum(value for key, value in stages.items() if key != "transition_seconds") * matches
     round_attribution = {
         "round_wall_seconds": round_wall_total,
         "inference_seconds": inference_total,
         "transition_wall_seconds": transition_wall_total,
         "python_stage_seconds": max(0.0, python_stage_total),
-        "inference_share": (
-            inference_total / round_wall_total if round_wall_total else 0.0
-        ),
-        "transition_wait_share": (
-            transition_wall_total / round_wall_total if round_wall_total else 0.0
-        ),
-        "python_stage_share": (
-            max(0.0, python_stage_total) / round_wall_total
-            if round_wall_total else 0.0
-        ),
+        "inference_share": (inference_total / round_wall_total if round_wall_total else 0.0),
+        "transition_wait_share": (transition_wall_total / round_wall_total if round_wall_total else 0.0),
+        "python_stage_share": (max(0.0, python_stage_total) / round_wall_total if round_wall_total else 0.0),
     }
     return {
         "workers": workers,
@@ -777,19 +677,13 @@ def run_loop(
         "ticks_per_second": ticks / wall if wall else 0.0,
         "seconds_per_match": wall / matches if matches else 0.0,
         "ticks_per_match": ticks / matches if matches else 0.0,
-        "decisions_per_match": profile.get("decision_steps", 0.0) / matches
-        if matches else 0.0,
+        "decisions_per_match": profile.get("decision_steps", 0.0) / matches if matches else 0.0,
         "ticks_per_decision": decision_ticks,
         "cpu_seconds_total": cpu["cpu_seconds_total"],
-        "cpu_core_fraction": (
-            cpu["cpu_seconds_total"] / (wall * (os.cpu_count() or 1))
-            if wall else 0.0
-        ),
+        "cpu_core_fraction": (cpu["cpu_seconds_total"] / (wall * (os.cpu_count() or 1)) if wall else 0.0),
         "stages_seconds_per_match": stages,
         "main_thread_seconds_per_match": main_thread,
-        "main_thread_share_of_wall": (
-            main_thread * matches / wall if wall else 0.0
-        ),
+        "main_thread_share_of_wall": (main_thread * matches / wall if wall else 0.0),
         "round_attribution": round_attribution,
         "stage_share_of_main_thread": {
             key: (value / main_thread if main_thread else 0.0)
@@ -797,18 +691,16 @@ def run_loop(
             if key != "transition_seconds"
         },
         "vector_inference_seconds_per_match": (
-            profile.get("vector_inference_seconds", 0.0) / matches
-            if matches else 0.0
+            profile.get("vector_inference_seconds", 0.0) / matches if matches else 0.0
         ),
         "native_seconds_per_match": native,
         "rpc_per_match": rpc,
         "barrier": {
-            key: value for key, value in profile.items()
+            key: value
+            for key, value in profile.items()
             if key.startswith("worker_transition_") or key.startswith("vector_")
         },
-        "ops": _aggregate_ops([
-            {"ops": values} for values in ops
-        ]),
+        "ops": _aggregate_ops([{"ops": values} for values in ops]),
         "episodes": [
             {
                 "seed": result.seed,
@@ -826,6 +718,7 @@ def run_loop(
 # Reporting
 # ---------------------------------------------------------------------------
 
+
 def print_report(report: Mapping[str, Any]) -> None:
     print()
     print("Phase 2 native loop profile")
@@ -835,77 +728,63 @@ def print_report(report: Mapping[str, Any]) -> None:
         if not isinstance(phase, Mapping):
             continue
         print()
-        print(f"[{name}] workers={phase.get('workers')} "
-              f"mode={phase.get('transition_mode')} "
-              f"profiled={phase.get('profile_native')} "
-              f"steps={phase.get('loop_steps', phase.get('steps_per_transition', 1))} "
-              f"wall={phase.get('wall_seconds', 0.0):.2f}s")
+        print(
+            f"[{name}] workers={phase.get('workers')} "
+            f"mode={phase.get('transition_mode')} "
+            f"profiled={phase.get('profile_native')} "
+            f"steps={phase.get('loop_steps', phase.get('steps_per_transition', 1))} "
+            f"wall={phase.get('wall_seconds', 0.0):.2f}s"
+        )
         if name == "transport":
-            print(f"  steps per RPC          : "
-                  f"{phase.get('steps_per_transition', 1)}")
-            print(f"  aggregate ticks/s      : "
-                  f"{phase.get('aggregate_ticks_per_second', 0.0):.1f}")
-            print(f"  aggregate RPC/s        : "
-                  f"{phase.get('transitions', 0) / phase.get('wall_seconds', 1.0):.1f}")
-            print(f"  equivalent matches/s   : "
-                  f"{phase.get('equivalent_matches_per_second', 0.0):.2f} "
-                  f"(at {phase.get('match_ticks_for_equivalence', 0):.0f} ticks/match)")
+            print(f"  steps per RPC          : {phase.get('steps_per_transition', 1)}")
+            print(f"  aggregate ticks/s      : {phase.get('aggregate_ticks_per_second', 0.0):.1f}")
+            print(f"  aggregate RPC/s        : {phase.get('transitions', 0) / phase.get('wall_seconds', 1.0):.1f}")
+            print(
+                f"  equivalent matches/s   : "
+                f"{phase.get('equivalent_matches_per_second', 0.0):.2f} "
+                f"(at {phase.get('match_ticks_for_equivalence', 0):.0f} ticks/match)"
+            )
             aggregate = phase.get("aggregate", {})
             client = aggregate.get("client_ms_per_transition", {})
             native = aggregate.get("native_ms_per_transition", {})
-            print("  client ms/transition   : "
-                  + ", ".join(f"{k}={v:.3f}" for k, v in client.items()))
+            print("  client ms/transition   : " + ", ".join(f"{k}={v:.3f}" for k, v in client.items()))
             nonzero_native = {k: v for k, v in native.items() if v > 0}
             if nonzero_native:
-                print("  native ms/transition   : "
-                      + ", ".join(
-                          f"{k}={v:.3f}" for k, v in nonzero_native.items()
-                      ))
-            print(f"  response bytes/tick    : "
-                  f"{aggregate.get('response_bytes_per_transition', 0.0):.0f}")
+                print("  native ms/transition   : " + ", ".join(f"{k}={v:.3f}" for k, v in nonzero_native.items()))
+            print(f"  response bytes/tick    : {aggregate.get('response_bytes_per_transition', 0.0):.0f}")
         else:
-            print(f"  matches/s              : "
-                  f"{phase.get('matches_per_second', 0.0):.3f}")
-            print(f"  ticks/s                : "
-                  f"{phase.get('ticks_per_second', 0.0):.1f}")
-            print(f"  seconds/match          : "
-                  f"{phase.get('seconds_per_match', 0.0):.2f}")
-            print(f"  main-thread s/match    : "
-                  f"{phase.get('main_thread_seconds_per_match', 0.0):.3f}")
+            print(f"  matches/s              : {phase.get('matches_per_second', 0.0):.3f}")
+            print(f"  ticks/s                : {phase.get('ticks_per_second', 0.0):.1f}")
+            print(f"  seconds/match          : {phase.get('seconds_per_match', 0.0):.2f}")
+            print(f"  main-thread s/match    : {phase.get('main_thread_seconds_per_match', 0.0):.3f}")
             for key, value in phase.get("stages_seconds_per_match", {}).items():
                 print(f"    {key:24s}: {value:.4f} s/match")
-            print(f"    vector_inference        : "
-                  f"{phase.get('vector_inference_seconds_per_match', 0.0):.4f}"
-                  " s/match")
-            nonzero_native = {
-                k: v for k, v in
-                phase.get("native_seconds_per_match", {}).items() if v > 0
-            }
+            print(f"    vector_inference        : {phase.get('vector_inference_seconds_per_match', 0.0):.4f} s/match")
+            nonzero_native = {k: v for k, v in phase.get("native_seconds_per_match", {}).items() if v > 0}
             if nonzero_native:
-                print("  native s/match         : "
-                      + ", ".join(
-                          f"{k}={v:.3f}" for k, v in nonzero_native.items()
-                      ))
-            print(f"  worker CPU / host      : "
-                  f"{phase.get('cpu_core_fraction', 0.0):.2f}")
+                print("  native s/match         : " + ", ".join(f"{k}={v:.3f}" for k, v in nonzero_native.items()))
+            print(f"  worker CPU / host      : {phase.get('cpu_core_fraction', 0.0):.2f}")
             attribution = phase.get("round_attribution", {})
             if attribution:
-                print("  round attribution      : "
-                      f"inference={attribution.get('inference_share', 0.0):.1%}, "
-                      f"transition_wait="
-                      f"{attribution.get('transition_wait_share', 0.0):.1%}, "
-                      f"python="
-                      f"{attribution.get('python_stage_share', 0.0):.1%}")
+                print(
+                    "  round attribution      : "
+                    f"inference={attribution.get('inference_share', 0.0):.1%}, "
+                    f"transition_wait="
+                    f"{attribution.get('transition_wait_share', 0.0):.1%}, "
+                    f"python="
+                    f"{attribution.get('python_stage_share', 0.0):.1%}"
+                )
     model = report.get("model")
     if isinstance(model, Mapping):
         print()
-        print(f"[model] batch={model.get('batch_size')} "
-              f"threads={model.get('torch_threads')}")
+        print(f"[model] batch={model.get('batch_size')} threads={model.get('torch_threads')}")
         for key in ("sandbox_recurrent", "r0_elite_v3"):
             row = model.get(key, {})
             milliseconds = row.get("milliseconds", {})
-            print(f"  {row.get('model')}: p50={milliseconds.get('p50', 0.0):.2f} ms "
-                  f"p95={milliseconds.get('p95', 0.0):.2f} ms")
+            print(
+                f"  {row.get('model')}: p50={milliseconds.get('p50', 0.0):.2f} ms "
+                f"p95={milliseconds.get('p95', 0.0):.2f} ms"
+            )
     print()
 
 
@@ -913,45 +792,38 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--ports", help="comma/range list, e.g. 39031-39034")
-    source.add_argument("--workers", type=int,
-                        help="start N rootless workers on 39031..39030+N")
-    parser.add_argument("--skip-start", action="store_true",
-                        help="attach to already-listening workers")
-    parser.add_argument("--keep-workers", action="store_true",
-                        help="leave started workers running after the run")
+    source.add_argument("--workers", type=int, help="start N rootless workers on 39031..39030+N")
+    parser.add_argument("--skip-start", action="store_true", help="attach to already-listening workers")
+    parser.add_argument("--keep-workers", action="store_true", help="leave started workers running after the run")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port-base", type=int, default=39031)
     parser.add_argument("--replay", type=Path, default=DEFAULT_REPLAY)
-    parser.add_argument("--output-dir", type=Path,
-                        default=DEFAULT_OUTPUT_ROOT / f"phase2-{utc_stamp()}")
-    parser.add_argument(
-        "--phases", default="transport,loop,model",
-        help="comma list of transport,loop,model",
-    )
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_ROOT / f"phase2-{utc_stamp()}")
+    parser.add_argument("--phases", default="transport,loop,model", help="comma list of transport,loop,model")
     parser.add_argument("--transport-warmup-seconds", type=float, default=3.0)
     parser.add_argument("--transport-measure-seconds", type=float, default=20.0)
-    parser.add_argument("--transport-steps", type=int, default=1,
-                        help="native ticks per transport RPC (decision interval)")
-    parser.add_argument("--match-ticks", type=float, default=3790.0,
-                        help="ticks per match used only for matches/s equivalence")
+    parser.add_argument(
+        "--transport-steps", type=int, default=1, help="native ticks per transport RPC (decision interval)"
+    )
+    parser.add_argument(
+        "--match-ticks", type=float, default=3790.0, help="ticks per match used only for matches/s equivalence"
+    )
     parser.add_argument("--rounds", type=int, default=1)
-    parser.add_argument("--loop-steps", type=int, default=1,
-                        help="native ticks advanced per policy decision")
+    parser.add_argument("--loop-steps", type=int, default=1, help="native ticks advanced per policy decision")
     parser.add_argument("--max-ticks", type=int, default=7200)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--timeout", type=float, default=30.0)
-    parser.add_argument("--reward", default="terminal",
-                        choices=("terminal", "potential", "tower_hp_potential_v1"))
+    parser.add_argument("--reward", default="terminal", choices=("terminal", "potential", "tower_hp_potential_v1"))
     parser.add_argument("--torch-threads", type=int, default=2)
     parser.add_argument("--model-batch-size", type=int, default=8)
     parser.add_argument("--model-iterations", type=int, default=50)
-    parser.add_argument("--transition-mode", default="legacy",
-                        choices=("legacy", "fast-json"))
-    parser.add_argument("--profile-native", action="store_true",
-                        help="inline worker timing_v1 (legacy mode only; "
-                             "adds one extra response serialization pass)")
-    parser.add_argument("--label", default="",
-                        help="suffix for the evidence file, e.g. fast-json")
+    parser.add_argument("--transition-mode", default="legacy", choices=("legacy", "fast-json"))
+    parser.add_argument(
+        "--profile-native",
+        action="store_true",
+        help="inline worker timing_v1 (legacy mode only; adds one extra response serialization pass)",
+    )
+    parser.add_argument("--label", default="", help="suffix for the evidence file, e.g. fast-json")
     args = parser.parse_args(argv)
 
     phases = [value.strip() for value in args.phases.split(",") if value.strip()]
@@ -960,13 +832,8 @@ def main(argv: list[str] | None = None) -> int:
         raise ValueError(f"unknown phases: {sorted(unknown)}")
 
     if args.profile_native and args.transition_mode == "fast-json":
-        raise ValueError(
-            "fast-json does not support inline native profiling; "
-            "run it without --profile-native"
-        )
-    evidence_name = (
-        f"profile-{args.label}.json" if args.label else "profile.json"
-    )
+        raise ValueError("fast-json does not support inline native profiling; run it without --profile-native")
+    evidence_name = f"profile-{args.label}.json" if args.label else "profile.json"
     replay = json.loads(args.replay.read_text(encoding="utf-8-sig"))
     if args.workers is not None:
         workers = args.workers
@@ -1011,7 +878,8 @@ def main(argv: list[str] | None = None) -> int:
         if "transport" in phases:
             print("transport phase: native tick + RPC only", flush=True)
             report["transport"] = run_transport(
-                ports, replay,
+                ports,
+                replay,
                 seed=args.seed,
                 warmup_seconds=args.transport_warmup_seconds,
                 measure_seconds=args.transport_measure_seconds,
@@ -1026,7 +894,8 @@ def main(argv: list[str] | None = None) -> int:
         if "loop" in phases:
             print("loop phase: full native self-play", flush=True)
             report["loop"] = run_loop(
-                ports, replay,
+                ports,
+                replay,
                 workers=workers,
                 seed=args.seed,
                 rounds=args.rounds,
@@ -1042,14 +911,12 @@ def main(argv: list[str] | None = None) -> int:
         if "model" in phases:
             print("model phase: forward-pass microbenchmarks", flush=True)
             report["model"] = run_model_benchmarks(
-                batch_size=args.model_batch_size,
-                iterations=args.model_iterations,
-                torch_threads=args.torch_threads,
+                batch_size=args.model_batch_size, iterations=args.model_iterations, torch_threads=args.torch_threads
             )
             atomic_json(evidence_path, report)
         report["status"] = "complete"
         report["finished_utc"] = utc_now()
-    except Exception as error:  # noqa: BLE001 - always leave evidence
+    except Exception as error:
         report["status"] = "failed"
         report["error"] = f"{type(error).__name__}: {error}"
         report["finished_utc"] = utc_now()

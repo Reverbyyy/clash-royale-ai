@@ -8,20 +8,20 @@ of the identity.
 
 from __future__ import annotations
 
+import json
+import re
 from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache
-import json
 from pathlib import Path
-import re
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any
 
 from ...card_specs import build_card_catalog
 from ...contracts import content_hash
 from ...normal_form_evidence import NATIVE_CHAMPION_ABILITY_BINDINGS
-from ...royaleapi_replay import ROYALAPI_TOWER_TROOP_IDS, ROYALAPI_CARD_KEY_IDS, base_card_key, resolve_native_card
+from ...royaleapi_replay import ROYALAPI_CARD_KEY_IDS, ROYALAPI_TOWER_TROOP_IDS, base_card_key, resolve_native_card
 from .catalog import normal_mode_card_specs
-
 
 DECK_POOL_SCHEMA_V4 = "v4-ppo-deck-pool.v1"
 DECK_IDENTITY_SCHEMA_V4 = "v4-exact-deck-with-tower.v1"
@@ -167,7 +167,7 @@ class DeckIdentityV4:
         }
 
     @classmethod
-    def from_dict(cls, value: Mapping[str, Any]) -> "DeckIdentityV4":
+    def from_dict(cls, value: Mapping[str, Any]) -> DeckIdentityV4:
         return cls(
             deck_id=str(value["deck_id"]),
             card_keys=tuple(str(item) for item in value["card_keys"]),
@@ -250,7 +250,7 @@ class DeckPoolManifestV4:
         destination.write_text(json.dumps(self.to_dict(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     @classmethod
-    def load(cls, path: str | Path) -> "DeckPoolManifestV4":
+    def load(cls, path: str | Path) -> DeckPoolManifestV4:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(raw, Mapping):
             raise ValueError("deck-pool manifest root must be a mapping")

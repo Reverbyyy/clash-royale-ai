@@ -29,6 +29,7 @@ Usage::
         --compare /tmp/opencode/parity/manifest.json \
         --output /tmp/opencode/x86-parity/compare.json
 """
+
 from __future__ import annotations
 
 import argparse
@@ -220,9 +221,7 @@ def corpus_key(kind: str, name: str, report: dict[str, Any]) -> str:
     ids = [checkpoint.get("checkpoint_id") for checkpoint in report.get("checkpoints", [])]
     match = report.get("match") or {}
     return "evaluator-{}-seed{}-games{}".format(
-        "-".join(str(value) for value in ids) or name,
-        match.get("seed"),
-        report.get("games"),
+        "-".join(str(value) for value in ids) or name, match.get("seed"), report.get("games")
     )
 
 
@@ -321,10 +320,7 @@ def build(corpus: Path) -> dict[str, Any]:
     for relative in artifact_paths:
         path = repo_root / relative
         if path.is_file():
-            artifacts[relative] = {
-                "sha256": sha256_file(path),
-                "bytes": path.stat().st_size,
-            }
+            artifacts[relative] = {"sha256": sha256_file(path), "bytes": path.stat().st_size}
 
     return {
         "schema": SCHEMA,
@@ -362,17 +358,14 @@ def compare(reference: dict[str, Any], candidate: dict[str, Any]) -> dict[str, A
             continue
         if kind == "evaluator":
             difference = first_difference(
-                evaluator_definition(reference_payload[1]),
-                evaluator_definition(candidate_payload[1]),
+                evaluator_definition(reference_payload[1]), evaluator_definition(candidate_payload[1])
             )
             if difference is None:
                 difference = first_difference(
                     normalise(ref_entry.get("games", [])), normalise(cand_entry.get("games", []))
                 )
         else:
-            difference = first_difference(
-                normalise(reference_payload[1]), normalise(candidate_payload[1])
-            )
+            difference = first_difference(normalise(reference_payload[1]), normalise(candidate_payload[1]))
         results.append(
             {
                 "kind": kind,
@@ -394,11 +387,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument(
-        "--compare",
-        type=Path,
-        help="reference manifest; report whether this corpus reproduces it",
-    )
+    parser.add_argument("--compare", type=Path, help="reference manifest; report whether this corpus reproduces it")
     args = parser.parse_args(argv)
 
     if not args.corpus.is_dir():

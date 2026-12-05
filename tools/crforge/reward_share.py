@@ -149,12 +149,7 @@ def _run(command: list[str], log_path: Path) -> float:
     started = time.perf_counter()
     with log_path.open("w", encoding="utf-8") as handle:
         completed = subprocess.run(
-            command,
-            cwd=REPO_ROOT,
-            stdout=handle,
-            stderr=subprocess.STDOUT,
-            check=False,
-            env=dict(os.environ),
+            command, cwd=REPO_ROOT, stdout=handle, stderr=subprocess.STDOUT, check=False, env=dict(os.environ)
         )
     if completed.returncode != 0:
         raise SystemExit(f"producer failed ({completed.returncode}); see {log_path}")
@@ -169,11 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--count", type=int, default=4, help="lanes per VectorBattle")
     parser.add_argument(
-        "--decisions",
-        type=int,
-        nargs="+",
-        default=[24, 60, 120],
-        help="decisions per segment to measure",
+        "--decisions", type=int, nargs="+", default=[24, 60, 120], help="decisions per segment to measure"
     )
     parser.add_argument("--updates", type=int, default=16, help="segments = updates per run")
     parser.add_argument("--seeds", type=int, nargs="+", default=[1, 2])
@@ -214,9 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     missing: list[dict[str, Any]] = []
     for decisions in args.decisions:
         for seed in args.seeds:
-            artifact_path = _artifact_path(
-                run_dir=args.run_dir, policy=args.policy, seed=seed, decisions=decisions
-            )
+            artifact_path = _artifact_path(run_dir=args.run_dir, policy=args.policy, seed=seed, decisions=decisions)
             log_path = args.run_dir / f"{args.policy}-seed{seed}-d{decisions}.log"
             print(f"{args.policy} seed {seed} @ {decisions} decisions: {artifact_path.name}", file=sys.stderr)
             if args.aggregate_only and not artifact_path.is_file():
@@ -258,8 +247,7 @@ def main(argv: list[str] | None = None) -> int:
             summary = learning_horizon._summarize(artifact, policy=args.policy, seed=seed)
             if summary["state_policy"] != args.policy:
                 raise SystemExit(
-                    f"{artifact_path} records state policy {summary['state_policy']!r}, "
-                    f"expected {args.policy!r}"
+                    f"{artifact_path} records state policy {summary['state_policy']!r}, expected {args.policy!r}"
                 )
             summary["decisions_per_segment"] = int(decisions)
             summary["artifact"] = str(artifact_path)
@@ -322,11 +310,7 @@ def main(argv: list[str] | None = None) -> int:
         "summary": summary_by_shape,
         "comparison": comparison,
         "gate": gate,
-        "requests": {
-            "policy": args.policy,
-            "decisions": list(args.decisions),
-            "seeds": list(args.seeds),
-        },
+        "requests": {"policy": args.policy, "decisions": list(args.decisions), "seeds": list(args.seeds)},
         "missing_runs": missing,
         "runs": runs,
     }

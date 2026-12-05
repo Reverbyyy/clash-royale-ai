@@ -175,9 +175,7 @@ def _aggregate(runs: list[dict[str, Any]], policy: str) -> dict[str, Any]:
         "collection_wall_s_mean": _mean([run["collection_wall_s"] for run in rows]),
         "update_wall_s_mean": _mean([run["update_wall_s"] for run in rows]),
         "wall_s_mean": _mean([run["wall_s"] for run in rows]),
-        "collection_lane_decisions_per_s_mean": _mean(
-            [run["collection_lane_decisions_per_s"] for run in rows]
-        ),
+        "collection_lane_decisions_per_s_mean": _mean([run["collection_lane_decisions_per_s"] for run in rows]),
         "return_mean_trace_mean": _mean([_mean(run["return_mean_trace"]) for run in rows]),
         "training_pass_all": all(bool(run["training_pass"]) for run in rows),
     }
@@ -215,13 +213,7 @@ def _run_command(command: list[str], log_path: Path) -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter()
     with log_path.open("w", encoding="utf-8") as handle:
-        completed = subprocess.run(
-            command,
-            cwd=REPO_ROOT,
-            stdout=handle,
-            stderr=subprocess.STDOUT,
-            check=False,
-        )
+        completed = subprocess.run(command, cwd=REPO_ROOT, stdout=handle, stderr=subprocess.STDOUT, check=False)
     if completed.returncode != 0:
         raise SystemExit(f"producer failed ({completed.returncode}); see {log_path}")
     print(f"    {time.perf_counter() - started:.1f}s -> {log_path.name}", file=sys.stderr)
@@ -246,12 +238,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--checkpoint", type=Path, default=Path(".resource/RoyaleFish/models/B-general-v275.pt"))
     parser.add_argument(
-        "--run-dir",
-        type=Path,
-        default=Path("runs/crforge-c4/cadence"),
-        help="per-run producer artifacts and logs",
+        "--run-dir", type=Path, default=Path("runs/crforge-c4/cadence"), help="per-run producer artifacts and logs"
     )
-    parser.add_argument("--reuse", action="store_true", help="load an existing per-run artifact instead of re-collecting")
+    parser.add_argument(
+        "--reuse", action="store_true", help="load an existing per-run artifact instead of re-collecting"
+    )
     parser.add_argument("--output", type=Path, default=Path("runs/crforge-c4/cadence-compare.json"))
     args = parser.parse_args(argv)
 

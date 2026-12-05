@@ -5,6 +5,7 @@ This intentionally reports candidates only. Absolute addresses are ASLR
 dependent; promote a candidate to a profile only after it survives repeated
 canaries and a process restart.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -78,10 +79,17 @@ def main() -> int:
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"shared_segments": report["shared_segments"],
-                      "changed_segments": report["changed_segments"],
-                      "candidate_count": report["candidate_count"],
-                      "output": str(args.output)}, indent=2))
+    print(
+        json.dumps(
+            {
+                "shared_segments": report["shared_segments"],
+                "changed_segments": report["changed_segments"],
+                "candidate_count": report["candidate_count"],
+                "output": str(args.output),
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

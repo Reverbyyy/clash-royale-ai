@@ -26,6 +26,7 @@ Forward the probe control port first::
     .venv/bin/python tools/native_analysis/ability_action_probe.py \
         --output /tmp/opencode/ability_action_probe.json
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,21 +39,13 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from native_runner.cr_native_env import (  # noqa: E402
-    AbilityAction,
-    HandAction,
-    HandActionRejected,
-    NativeClashEnv,
-    RunnerError,
-)
-from native_runner.match_factory import MatchConfig  # noqa: E402
-from native_runner.normal_form_evidence import NORMAL_MODE_HERO_FORM_TO_BASE_CARD  # noqa: E402
-from native_runner.user_interface import SPEED_XBOW_DECK, SPEED_XBOW_FORMS  # noqa: E402
+from native_runner.cr_native_env import AbilityAction, HandAction, HandActionRejected, NativeClashEnv, RunnerError
+from native_runner.match_factory import MatchConfig
+from native_runner.normal_form_evidence import NORMAL_MODE_HERO_FORM_TO_BASE_CARD
+from native_runner.user_interface import SPEED_XBOW_DECK, SPEED_XBOW_FORMS
 
 KNIGHT = 26000000
-KNIGHT_HERO_ID = next(
-    runtime for runtime, base in NORMAL_MODE_HERO_FORM_TO_BASE_CARD.items() if base == KNIGHT
-)
+KNIGHT_HERO_ID = next(runtime for runtime, base in NORMAL_MODE_HERO_FORM_TO_BASE_CARD.items() if base == KNIGHT)
 KNIGHT_ABILITY_NAME = "Knight_hero_Ability"
 KNIGHT_ABILITY_MANA_COST = 2
 # One decision advances 20 ticks (~1 s) of single elixir; use the upper regen
@@ -63,9 +56,7 @@ ALL_CHARGES_CONSUMED = 6
 
 
 def find_knight_controller(diagnostics: dict[str, Any], owner: int) -> dict[str, Any] | None:
-    player = next(
-        (item for item in diagnostics.get("players", []) if int(item.get("owner", -1)) == owner), None
-    )
+    player = next((item for item in diagnostics.get("players", []) if int(item.get("owner", -1)) == owner), None)
     if player is None:
         return None
     for controller in player.get("controllerSlots", []):
@@ -177,9 +168,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         if int(before_controller.get("charges") or 0) <= 0:
             report["problems"].append("ability had no charges before activation")
         if int(before_controller.get("championCount") or 0) != 1:
-            report["problems"].append(
-                f"expected one live Knight carrier, saw {before_controller.get('championCount')}"
-            )
+            report["problems"].append(f"expected one live Knight carrier, saw {before_controller.get('championCount')}")
 
     if hero is None or before_controller is None:
         report["seconds"] = round(time.monotonic() - started, 3)
@@ -188,9 +177,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     elixir_before_ability = float(observation["players"][0]["elixir"])
     report["tickBeforeAbility"] = observation.get("tick")
     report["elixirBeforeAbility"] = elixir_before_ability
-    activation = env.activate_ability(
-        AbilityAction(0, int(hero["objectIndex"]), int(hero["secondaryIndex"]))
-    )
+    activation = env.activate_ability(AbilityAction(0, int(hero["objectIndex"]), int(hero["secondaryIndex"])))
     report["activation"] = activation
     if activation.get("injected") is False:
         report["problems"].append("probe reported the ability was not injected")
@@ -223,9 +210,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     paid = elixir_before_ability - float(observation["players"][0]["elixir"])
     report["abilityElixirPaid"] = round(paid, 3)
     if paid < KNIGHT_ABILITY_MANA_COST - MAX_REGEN_PER_TICK * elapsed - 0.05:
-        report["problems"].append(
-            f"ability paid {paid:.3f} elixir, expected {KNIGHT_ABILITY_MANA_COST} within regen"
-        )
+        report["problems"].append(f"ability paid {paid:.3f} elixir, expected {KNIGHT_ABILITY_MANA_COST} within regen")
     if paid > KNIGHT_ABILITY_MANA_COST + 0.05:
         report["problems"].append(
             f"ability paid {paid:.3f} elixir, more than the {KNIGHT_ABILITY_MANA_COST} printed cost"
@@ -234,9 +219,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     # Negative receipt: no charge remains, so the same carrier must not resolve.
     second: dict[str, Any] = {}
     try:
-        result = env.activate_ability(
-            AbilityAction(0, int(hero["objectIndex"]), int(hero["secondaryIndex"]))
-        )
+        result = env.activate_ability(AbilityAction(0, int(hero["objectIndex"]), int(hero["secondaryIndex"])))
         second = {"injected": result.get("injected"), "ok": result.get("ok"), "raw": result}
     except (HandActionRejected, RunnerError) as error:
         second = {"refused": True, "error": str(error)}
@@ -265,10 +248,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 2
 
-    print(
-        f"client {report['clientVersion']}: hero {report['heroCardId']}, "
-        f"{len(report['problems'])} problems"
-    )
+    print(f"client {report['clientVersion']}: hero {report['heroCardId']}, {len(report['problems'])} problems")
     print(f"controller before {report.get('controllerBefore')}")
     print(f"controller after  {report.get('controllerAfter')}")
     print(f"ability paid {report.get('abilityElixirPaid')} elixir; second {report.get('secondActivation')}")

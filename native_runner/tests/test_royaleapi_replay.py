@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import sqlite3
+from pathlib import Path
 
 import pytest
 
-import native_runner.royaleapi_replay as royaleapi_replay
+from native_runner import royaleapi_replay
 from native_runner.contracts import ActionKind
 from native_runner.cr_native_env import RunnerError
 from native_runner.royaleapi_replay import (
@@ -15,43 +15,24 @@ from native_runner.royaleapi_replay import (
     CLASSIC_CHALLENGE_LOCATION_ID,
     CONTROL_DATABASE_RELATIVE,
     NATIVE_DEAL_LAYOUTS,
-    NativeRenderConfigurationLoadError,
     POLICY_DEAL_INVARIANCE_VERSION,
     POLICY_EPISODE_CONFIG_VERSION,
     ROYALAPI_CARD_KEY_IDS,
     ROYALAPI_COMMAND_TO_NATIVE_OBSERVABLE_TICKS,
     ROYALAPI_TOWER_TROOP_IDS,
+    NativeRenderConfigurationLoadError,
     RoyaleAPIReplayError,
     _episode_match_config,
     calibrate_collected_replay_deal,
     list_collected_replays,
     load_collected_replay_payload,
-    prepare_collected_replay,
     policy_episode_config_id,
+    prepare_collected_replay,
     resolve_native_card,
 )
 
-
-TEAM_KEYS = (
-    "giant-hero",
-    "skeletons",
-    "mini-pekka",
-    "fireball",
-    "zap-ev1",
-    "musketeer",
-    "cannon",
-    "ice-spirit",
-)
-OPPONENT_KEYS = (
-    "knight",
-    "archers",
-    "hog-rider",
-    "rocket",
-    "the-log",
-    "tesla",
-    "goblins",
-    "fire-spirit",
-)
+TEAM_KEYS = ("giant-hero", "skeletons", "mini-pekka", "fireball", "zap-ev1", "musketeer", "cannon", "ice-spirit")
+OPPONENT_KEYS = ("knight", "archers", "hog-rider", "rocket", "the-log", "tesla", "goblins", "fire-spirit")
 
 
 def test_anonymized_replay_id_requires_marker_and_remains_playable() -> None:
@@ -98,14 +79,7 @@ def _deck_card(card_key: str) -> royaleapi_replay._DeckCard:
     )
 
 
-def _event(
-    index: int,
-    *,
-    tick: int,
-    side: str,
-    card_key: str,
-    data_i: int,
-) -> dict[str, object]:
+def _event(index: int, *, tick: int, side: str, card_key: str, data_i: int) -> dict[str, object]:
     y = 10 if side == "team" else 21
     return {
         "source_index": index,
@@ -122,40 +96,17 @@ def _event(
     }
 
 
-def _payload(
-    replay_tag: str = "02PYPPJGVQ80",
-    *,
-    data_i: int = 1,
-) -> dict[str, object]:
+def _payload(replay_tag: str = "02PYPPJGVQ80", *, data_i: int = 1) -> dict[str, object]:
     events: list[dict[str, object]] = []
     tick = 140
     for index in range(8):
-        events.append(
-            _event(
-                index * 2,
-                tick=tick,
-                side="team",
-                card_key=TEAM_KEYS[index],
-                data_i=data_i,
-            )
-        )
+        events.append(_event(index * 2, tick=tick, side="team", card_key=TEAM_KEYS[index], data_i=data_i))
         tick += 35
-        events.append(
-            _event(
-                index * 2 + 1,
-                tick=tick,
-                side="opponent",
-                card_key=OPPONENT_KEYS[index],
-                data_i=data_i,
-            )
-        )
+        events.append(_event(index * 2 + 1, tick=tick, side="opponent", card_key=OPPONENT_KEYS[index], data_i=data_i))
         tick += 35
     return {
         "schema_version": "royaleapi-battle-replay.v1",
-        "source": {
-            "replay_tag": replay_tag,
-            "fetched_at": "2026-07-30T12:00:00+00:00",
-        },
+        "source": {"replay_tag": replay_tag, "fetched_at": "2026-07-30T12:00:00+00:00"},
         "battle": {
             "requested_player_tag": "JUC2UJC",
             "played_at_utc": "2026-07-29T01:02:03+00:00",
@@ -167,18 +118,8 @@ def _payload(
                     {
                         "name": "Team",
                         "tag": "JUC2UJC",
-                        "deck": [
-                            {
-                                "card_key": key,
-                                "name": _display_name(key),
-                                "level": 16,
-                            }
-                            for key in TEAM_KEYS
-                        ],
-                        "tower_card": {
-                            "card_key": "tower-princess",
-                            "level": 16,
-                        },
+                        "deck": [{"card_key": key, "name": _display_name(key), "level": 16} for key in TEAM_KEYS],
+                        "tower_card": {"card_key": "tower-princess", "level": 16},
                     }
                 ],
             },
@@ -188,18 +129,8 @@ def _payload(
                     {
                         "name": "Opponent",
                         "tag": "YG0PCL80L",
-                        "deck": [
-                            {
-                                "card_key": key,
-                                "name": _display_name(key),
-                                "level": 16,
-                            }
-                            for key in OPPONENT_KEYS
-                        ],
-                        "tower_card": {
-                            "card_key": "tower-princess",
-                            "level": 16,
-                        },
+                        "deck": [{"card_key": key, "name": _display_name(key), "level": 16} for key in OPPONENT_KEYS],
+                        "tower_card": {"card_key": "tower-princess", "level": 16},
                     }
                 ],
             },
@@ -208,16 +139,9 @@ def _payload(
     }
 
 
-def _assert_recorded_slots_follow_cycle(
-    deck: tuple[int, ...],
-    owner: int,
-    actions: list[object],
-) -> None:
+def _assert_recorded_slots_follow_cycle(deck: tuple[int, ...], owner: int, actions: list[object]) -> None:
     opening_slots, queue_slots = NATIVE_DEAL_LAYOUTS[owner]
-    hand = {
-        deck[deck_slot]: hand_index
-        for hand_index, deck_slot in enumerate(opening_slots)
-    }
+    hand = {deck[deck_slot]: hand_index for hand_index, deck_slot in enumerate(opening_slots)}
     queue = [deck[deck_slot] for deck_slot in queue_slots]
     for action in actions:
         card_id = action.card_id
@@ -244,16 +168,8 @@ def test_prepare_replay_selects_deterministic_compatible_native_orders() -> None
         for action in operation.actions:
             if action.kind is ActionKind.PLAY_CARD:
                 actions_by_owner[action.owner].append(action)
-    _assert_recorded_slots_follow_cycle(
-        first.replay.episode_config.deck0,
-        0,
-        actions_by_owner[0],
-    )
-    _assert_recorded_slots_follow_cycle(
-        first.replay.episode_config.deck1,
-        1,
-        actions_by_owner[1],
-    )
+    _assert_recorded_slots_follow_cycle(first.replay.episode_config.deck0, 0, actions_by_owner[0])
+    _assert_recorded_slots_follow_cycle(first.replay.episode_config.deck1, 1, actions_by_owner[1])
 
 
 def test_prepare_replay_attests_selected_deal_from_opening_boundary() -> None:
@@ -275,9 +191,7 @@ def test_prepare_replay_attests_selected_deal_from_opening_boundary() -> None:
     for evidence in (owner0, owner1):
         assert len(evidence.first_invariant_hand) == 4
         assert len(evidence.first_invariant_cycle) == 4
-        assert set(
-            (*evidence.first_invariant_hand, *evidence.first_invariant_cycle)
-        ) == set(evidence.source_deck)
+        assert set((*evidence.first_invariant_hand, *evidence.first_invariant_cycle)) == set(evidence.source_deck)
         assert evidence.first_output_hand == evidence.first_invariant_hand
         assert evidence.first_output_cycle == evidence.first_invariant_cycle
 
@@ -358,10 +272,7 @@ def test_native_card_index_exposes_omit_from_starting_hand(card_key: str) -> Non
 
 def _payload_with_team_elixir_collector() -> dict[str, object]:
     payload = _payload("09C9JLPL8PVU")
-    payload["battle"]["team"]["players"][0]["deck"][7].update(
-        card_key="elixir-collector",
-        name="Elixir Collector",
-    )
+    payload["battle"]["team"]["players"][0]["deck"][7].update(card_key="elixir-collector", name="Elixir Collector")
     for event in payload["events"]:
         if event["side"] == "team" and event["card_key"] == "ice-spirit":
             event["card_key"] = "elixir-collector"
@@ -370,10 +281,7 @@ def _payload_with_team_elixir_collector() -> dict[str, object]:
 
 def _payload_with_team_multi_omitted() -> dict[str, object]:
     payload = _payload("09C9JLPL8PVV")
-    replacements = {
-        "cannon": ("mirror", "Mirror"),
-        "ice-spirit": ("elixir-collector", "Elixir Collector"),
-    }
+    replacements = {"cannon": ("mirror", "Mirror"), "ice-spirit": ("elixir-collector", "Elixir Collector")}
     for card in payload["battle"]["team"]["players"][0]["deck"]:
         replacement = replacements.get(card["card_key"])
         if replacement is not None:
@@ -393,13 +301,8 @@ def test_prepare_replay_excludes_elixir_collector_from_opening_candidates() -> N
 
     assert collector_id not in prepared.opening_cards[0]
     assert collector_id in prepared.queue_cards[0]
-    assert prepared.replay.episode_config.tags["deck0_omit_from_starting_hand_ids"] == (
-        collector_id,
-    )
-    assert any(
-        "Elixir Collector 不会出现在初始手牌" in warning
-        for warning in prepared.warnings
-    )
+    assert prepared.replay.episode_config.tags["deck0_omit_from_starting_hand_ids"] == (collector_id,)
+    assert any("Elixir Collector 不会出现在初始手牌" in warning for warning in prepared.warnings)
 
 
 def test_prepare_replay_accepts_two_omitted_starting_hand_cards() -> None:
@@ -410,10 +313,7 @@ def test_prepare_replay_accepts_two_omitted_starting_hand_cards() -> None:
 
     assert not set(omitted).intersection(prepared.opening_cards[0])
     assert set(omitted).issubset(prepared.queue_cards[0])
-    assert (
-        prepared.replay.episode_config.tags["deck0_omit_from_starting_hand_ids"]
-        == omitted
-    )
+    assert prepared.replay.episode_config.tags["deck0_omit_from_starting_hand_ids"] == omitted
 
 
 def test_multi_omit_slot_probe_is_deterministic_unique_and_stable() -> None:
@@ -426,18 +326,14 @@ def test_multi_omit_slot_probe_is_deterministic_unique_and_stable() -> None:
         outputs: list[tuple[int, ...]] = []
         for _ in range(12):
             relocated = royaleapi_replay._relocate_omitted_card_for_probe(
-                replay_tag="09C9JLPL8PVV",
-                owner=0,
-                deck=deck,
-                omitted_ids=omitted,
-                tested_positions=tested,
+                replay_tag="09C9JLPL8PVV", owner=0, deck=deck, omitted_ids=omitted, tested_positions=tested
             )
             positions = tuple(relocated.index(card_id) for card_id in omitted)
             assert positions not in tested
             assert set(relocated) == set(deck)
-            assert tuple(
-                card_id for card_id in relocated if card_id not in omitted
-            ) == tuple(card_id for card_id in deck if card_id not in omitted)
+            assert tuple(card_id for card_id in relocated if card_id not in omitted) == tuple(
+                card_id for card_id in deck if card_id not in omitted
+            )
             tested.add(positions)
             outputs.append(relocated)
         return tuple(outputs)
@@ -445,26 +341,15 @@ def test_multi_omit_slot_probe_is_deterministic_unique_and_stable() -> None:
     assert enumerate_prefix() == enumerate_prefix()
 
     all_two_card_positions = {
-        (first, second)
-        for first in range(len(deck))
-        for second in range(len(deck))
-        if first != second
+        (first, second) for first in range(len(deck)) for second in range(len(deck)) if first != second
     }
     with pytest.raises(RoyaleAPIReplayError, match="全部多禁止初手牌"):
         royaleapi_replay._relocate_omitted_card_for_probe(
-            replay_tag="09C9JLPL8PVV",
-            owner=0,
-            deck=deck,
-            omitted_ids=omitted,
-            tested_positions=all_two_card_positions,
+            replay_tag="09C9JLPL8PVV", owner=0, deck=deck, omitted_ids=omitted, tested_positions=all_two_card_positions
         )
 
     relocated_all = royaleapi_replay._relocate_omitted_card_for_probe(
-        replay_tag="09C9JLPL8PVV",
-        owner=0,
-        deck=deck,
-        omitted_ids=deck,
-        tested_positions={tuple(range(len(deck)))},
+        replay_tag="09C9JLPL8PVV", owner=0, deck=deck, omitted_ids=deck, tested_positions={tuple(range(len(deck)))}
     )
     assert len(relocated_all) == len(deck)
     assert set(relocated_all) == set(deck)
@@ -494,19 +379,11 @@ def test_prepare_replay_uses_legendary_arena_for_classic_challenge() -> None:
 def test_prepare_replay_preserves_data_i_zero_true_blue_team_at_bottom() -> None:
     payload = _payload(data_i=0)
     payload["battle"]["team"]["players"][0]["tower_card"]["card_key"] = "royal-chef"
-    payload["battle"]["opponent"]["players"][0]["tower_card"]["card_key"] = (
-        "dagger-duchess"
-    )
-    payload["events"][0]["coordinates"]["subcell_offset_from_floor_center"] = {
-        "x": 0.25,
-        "y": -0.125,
-    }
+    payload["battle"]["opponent"]["players"][0]["tower_card"]["card_key"] = "dagger-duchess"
+    payload["events"][0]["coordinates"]["subcell_offset_from_floor_center"] = {"x": 0.25, "y": -0.125}
     payload["events"][0]["coordinates"]["grid_cell_floor"] = {"x": 2, "y": 10}
 
-    prepared = prepare_collected_replay(
-        payload,
-        bottom_player_tag="#JUC2UJC",
-    )
+    prepared = prepare_collected_replay(payload, bottom_player_tag="#JUC2UJC")
     episode = prepared.replay.episode_config
     actions = {
         int(action.metadata["source_index"]): action
@@ -533,20 +410,14 @@ def test_prepare_replay_preserves_data_i_zero_true_blue_team_at_bottom() -> None
     assert actions[1].owner == 0
     assert actions[1].target_grid == (8, 10)
     assert prepared.replay.terminal["winner"] == 1
-    assert prepared.replay.terminal["players"] == [
-        {"owner": 0, "crowns": 0},
-        {"owner": 1, "crowns": 3},
-    ]
+    assert prepared.replay.terminal["players"] == [{"owner": 0, "crowns": 0}, {"owner": 1, "crowns": 3}]
     assert any("data_i=0" in warning for warning in prepared.warnings)
 
 
 def test_prepare_replay_preserves_data_i_one_true_red_team_at_top() -> None:
     payload = _payload(data_i=1)
     payload["events"][0]["coordinates"]["grid_cell_floor"] = {"x": 2, "y": 10}
-    payload["events"][0]["coordinates"]["subcell_offset_from_floor_center"] = {
-        "x": 0.25,
-        "y": -0.125,
-    }
+    payload["events"][0]["coordinates"]["subcell_offset_from_floor_center"] = {"x": 0.25, "y": -0.125}
 
     prepared = prepare_collected_replay(payload)
     episode = prepared.replay.episode_config
@@ -554,8 +425,7 @@ def test_prepare_replay_preserves_data_i_one_true_red_team_at_top() -> None:
         action
         for operation in prepared.replay.operations
         for action in operation.actions
-        if action.kind is ActionKind.PLAY_CARD
-        and int(action.metadata["source_index"]) == 0
+        if action.kind is ActionKind.PLAY_CARD and int(action.metadata["source_index"]) == 0
     )
 
     assert episode.tags["owner0_name"] == "Team"
@@ -593,30 +463,18 @@ def test_prepare_replay_rejects_missing_true_side_marker() -> None:
 
 def test_prepare_replay_rejects_bottom_override_that_swaps_true_sides() -> None:
     with pytest.raises(RoyaleAPIReplayError, match="conflicts with replay"):
-        prepare_collected_replay(
-            _payload(data_i=1),
-            bottom_player_tag="JUC2UJC",
-        )
+        prepare_collected_replay(_payload(data_i=1), bottom_player_tag="JUC2UJC")
 
 
 def test_prepare_replay_rejects_bottom_player_not_in_battle() -> None:
     with pytest.raises(RoyaleAPIReplayError, match="在对局双方中出现 0 次"):
-        prepare_collected_replay(
-            _payload(),
-            bottom_player_tag="P89P2JYUP",
-        )
+        prepare_collected_replay(_payload(), bottom_player_tag="P89P2JYUP")
 
 
 def test_prepare_replay_keeps_selected_hero_and_evolution_masks() -> None:
     prepared = prepare_collected_replay(_payload())
     episode = prepared.replay.episode_config
-    masks = dict(
-        zip(
-            episode.deck0,
-            episode.tags["deck0_form_availability"],
-            strict=True,
-        )
-    )
+    masks = dict(zip(episode.deck0, episode.tags["deck0_form_availability"], strict=True))
 
     assert masks[resolve_native_card("giant").card_id] == 2
     assert masks[resolve_native_card("zap").card_id] == 1
@@ -624,21 +482,12 @@ def test_prepare_replay_keeps_selected_hero_and_evolution_masks() -> None:
 
 
 @pytest.mark.parametrize(
-    ("team_tower", "opponent_tower"),
-    (
-        ("royal-chef", "dagger-duchess"),
-        ("cannoneer", "tower-princess"),
-    ),
+    ("team_tower", "opponent_tower"), (("royal-chef", "dagger-duchess"), ("cannoneer", "tower-princess"))
 )
-def test_prepare_replay_configures_collected_tower_troops(
-    team_tower: str,
-    opponent_tower: str,
-) -> None:
+def test_prepare_replay_configures_collected_tower_troops(team_tower: str, opponent_tower: str) -> None:
     payload = _payload()
     payload["battle"]["team"]["players"][0]["tower_card"]["card_key"] = team_tower
-    payload["battle"]["opponent"]["players"][0]["tower_card"]["card_key"] = (
-        opponent_tower
-    )
+    payload["battle"]["opponent"]["players"][0]["tower_card"]["card_key"] = opponent_tower
 
     prepared = prepare_collected_replay(payload)
     tags = prepared.replay.episode_config.tags
@@ -674,13 +523,7 @@ def test_prepare_replay_binds_hero_events_and_keeps_source_duration() -> None:
             "coordinates": None,
         }
     )
-    payload["replay"] = {
-        "duration": {
-            "display_label": "0:40",
-            "display_seconds": 40,
-            "timeline_seconds": 40.0,
-        }
-    }
+    payload["replay"] = {"duration": {"display_label": "0:40", "display_seconds": 40, "timeline_seconds": 40.0}}
 
     prepared = prepare_collected_replay(payload)
     abilities = [
@@ -695,14 +538,8 @@ def test_prepare_replay_binds_hero_events_and_keeps_source_duration() -> None:
     assert prepared.replay.terminal["last_native_event_tick"] == 701
     assert prepared.replay.terminal["source_end_tick"] == 800
     assert len(abilities) == 1
-    ability_operation = next(
-        operation
-        for operation in prepared.replay.operations
-        if abilities[0] in operation.actions
-    )
-    assert (
-        ability_operation.start_native_tick + abilities[0].execute_offset_ticks == 701
-    )
+    ability_operation = next(operation for operation in prepared.replay.operations if abilities[0] in operation.actions)
+    assert ability_operation.start_native_tick + abilities[0].execute_offset_ticks == 701
     assert abilities[0].metadata["source_command_tick"] == 700
     assert abilities[0].metadata["native_observable_tick"] == 701
     assert abilities[0].metadata["ability_source_keys"] == ("giant-hero",)
@@ -735,10 +572,7 @@ def test_prepare_replay_adds_verified_mini_pekka_native_ability_alias() -> None:
         if action.kind is ActionKind.ACTIVATE_ABILITY
     )
 
-    assert ability.metadata["ability_runtime_hints"] == (
-        "minipekk",
-        "minipekka",
-    )
+    assert ability.metadata["ability_runtime_hints"] == ("minipekk", "minipekka")
 
 
 def test_all_playable_hero_forms_have_a_first_try_native_runtime_hint() -> None:
@@ -762,13 +596,8 @@ def test_all_playable_hero_forms_have_a_first_try_native_runtime_hint() -> None:
     }
 
     assert set(royaleapi_replay.NATIVE_HERO_FORM_ABILITY_BINDINGS) == expected_keys
-    for card_key, (
-        runtime_name,
-        expected_hint,
-    ) in royaleapi_replay.NATIVE_HERO_FORM_ABILITY_BINDINGS.items():
-        hints = royaleapi_replay._ability_runtime_hints(
-            (_deck_card(f"{card_key}-hero"),)
-        )
+    for card_key, (runtime_name, expected_hint) in royaleapi_replay.NATIVE_HERO_FORM_ABILITY_BINDINGS.items():
+        hints = royaleapi_replay._ability_runtime_hints((_deck_card(f"{card_key}-hero"),))
 
         assert expected_hint.casefold() in runtime_name.casefold()
         assert hints[0] == expected_hint
@@ -788,9 +617,7 @@ def test_all_playable_champions_have_a_first_try_native_runtime_hint() -> None:
 
     assert set(royaleapi_replay.NATIVE_CHAMPION_ABILITY_BINDINGS) == set(champion_keys)
     for card_id, card_key in champion_keys.items():
-        runtime_name, expected_hint = royaleapi_replay.NATIVE_CHAMPION_ABILITY_BINDINGS[
-            card_id
-        ]
+        runtime_name, expected_hint = royaleapi_replay.NATIVE_CHAMPION_ABILITY_BINDINGS[card_id]
         card = _deck_card(card_key)
         hints = royaleapi_replay._ability_runtime_hints((card,))
 
@@ -803,10 +630,7 @@ def test_all_playable_champions_have_a_first_try_native_runtime_hint() -> None:
 def test_ability_source_fallback_includes_goblinstein_not_rune_giant() -> None:
     deck = (_deck_card("rune-giant"), _deck_card("goblinstein"))
 
-    sources = royaleapi_replay._ability_source_cards(
-        {"ability_source_candidates": []},
-        deck,
-    )
+    sources = royaleapi_replay._ability_source_cards({"ability_source_candidates": []}, deck)
 
     assert tuple(card.key for card in sources) == ("goblinstein",)
 
@@ -817,18 +641,10 @@ def test_non_authoritative_legacy_candidates_do_not_hide_a_champion() -> None:
     deck = (hero, champion)
 
     inferred = royaleapi_replay._ability_source_cards(
-        {
-            "ability_source_candidates": ["mini-pekka-hero"],
-            "ability_source_authoritative": False,
-        },
-        deck,
+        {"ability_source_candidates": ["mini-pekka-hero"], "ability_source_authoritative": False}, deck
     )
     authoritative = royaleapi_replay._ability_source_cards(
-        {
-            "ability_source_candidates": ["mini-pekka-hero"],
-            "ability_source_authoritative": True,
-        },
-        deck,
+        {"ability_source_candidates": ["mini-pekka-hero"], "ability_source_authoritative": True}, deck
     )
 
     assert inferred == deck
@@ -837,10 +653,7 @@ def test_non_authoritative_legacy_candidates_do_not_hide_a_champion() -> None:
 
 def test_native_render_deal_is_probed_remapped_and_verified() -> None:
     prepared = prepare_collected_replay(_payload())
-    render_layouts = {
-        0: ((7, 2, 0, 5), (6, 1, 3, 4)),
-        1: ((7, 1, 4, 3), (6, 0, 2, 5)),
-    }
+    render_layouts = {0: ((7, 2, 0, 5), (6, 1, 3, 4)), 1: ((7, 1, 4, 3), (6, 0, 2, 5))}
 
     class FakeNative:
         def __init__(self) -> None:
@@ -856,19 +669,11 @@ def test_native_render_deal_is_probed_remapped_and_verified() -> None:
                     {
                         "owner": owner,
                         "hand": [
-                            {
-                                "handIndex": hand_index,
-                                "deckSlot": deck_slot,
-                                "cardId": deck[deck_slot],
-                            }
+                            {"handIndex": hand_index, "deckSlot": deck_slot, "cardId": deck[deck_slot]}
                             for hand_index, deck_slot in enumerate(opening_slots)
                         ],
                         "cycle": [
-                            {
-                                "cycleIndex": cycle_index,
-                                "deckSlot": deck_slot,
-                                "cardId": deck[deck_slot],
-                            }
+                            {"cycleIndex": cycle_index, "deckSlot": deck_slot, "cardId": deck[deck_slot]}
                             for cycle_index, deck_slot in enumerate(queue_slots)
                         ],
                     }
@@ -883,26 +688,13 @@ def test_native_render_deal_is_probed_remapped_and_verified() -> None:
 
     assert 1 <= native.calls <= 2
     episode = calibrated.replay.episode_config
-    assert calibrated.policy_episode_config_id == policy_episode_config_id(
-        calibrated.replay_tag,
-        episode,
-    )
-    assert episode.tags["policy_episode_config_version"] == (
-        POLICY_EPISODE_CONFIG_VERSION
-    )
-    assert episode.tags["policy_episode_config_id"] == (
-        calibrated.policy_episode_config_id
-    )
+    assert calibrated.policy_episode_config_id == policy_episode_config_id(calibrated.replay_tag, episode)
+    assert episode.tags["policy_episode_config_version"] == (POLICY_EPISODE_CONFIG_VERSION)
+    assert episode.tags["policy_episode_config_id"] == (calibrated.policy_episode_config_id)
     for owner, deck in enumerate((episode.deck0, episode.deck1)):
         opening_slots, queue_slots = render_layouts[owner]
-        assert (
-            tuple(deck[index] for index in opening_slots)
-            == (calibrated.opening_cards[owner])
-        )
-        assert (
-            tuple(deck[index] for index in queue_slots)
-            == (calibrated.queue_cards[owner])
-        )
+        assert tuple(deck[index] for index in opening_slots) == (calibrated.opening_cards[owner])
+        assert tuple(deck[index] for index in queue_slots) == (calibrated.queue_cards[owner])
     assert f"{native.calls} 次配置" in calibrated.warnings[-1]
 
 
@@ -925,16 +717,8 @@ def test_native_render_calibration_bubbles_non_load_runner_failure() -> None:
             self.pause_calls += 1
 
     native = TransientNative()
-    with pytest.raises(
-        RunnerError,
-        match="temporary native control connection failure",
-    ):
-        calibrate_collected_replay_deal(
-            prepared,
-            native,
-            max_attempts=10,
-            on_attempt=attempt_messages.append,
-        )
+    with pytest.raises(RunnerError, match="temporary native control connection failure"):
+        calibrate_collected_replay_deal(prepared, native, max_attempts=10, on_attempt=attempt_messages.append)
 
     assert native.calls == 1
     assert native.pause_calls == 0
@@ -972,12 +756,7 @@ def test_native_render_load_timeout_surfaces_immediately_with_status() -> None:
 
     native = TimedOutNative()
     with pytest.raises(NativeRenderConfigurationLoadError) as raised:
-        calibrate_collected_replay_deal(
-            prepared,
-            native,
-            max_attempts=10,
-            on_attempt=attempt_messages.append,
-        )
+        calibrate_collected_replay_deal(prepared, native, max_attempts=10, on_attempt=attempt_messages.append)
 
     error = raised.value
     assert native.calls == 1
@@ -1001,16 +780,7 @@ def test_native_render_calibration_does_not_remap_without_complete_4_plus_4() ->
         def create_native_match(self, config, *, wait_timeout):
             assert wait_timeout == 30.0
             self.configured_decks.append((config.deck0, config.deck1))
-            return {
-                "players": [
-                    {
-                        "owner": owner,
-                        "hand": [],
-                        "cycle": [],
-                    }
-                    for owner in (0, 1)
-                ]
-            }
+            return {"players": [{"owner": owner, "hand": [], "cycle": []} for owner in (0, 1)]}
 
         def pause(self) -> None:
             return None
@@ -1019,17 +789,10 @@ def test_native_render_calibration_does_not_remap_without_complete_4_plus_4() ->
     with pytest.raises(RoyaleAPIReplayError, match=r"4\+4"):
         calibrate_collected_replay_deal(prepared, native, max_attempts=10)
 
-    assert native.configured_decks == [
-        (
-            prepared.replay.episode_config.deck0,
-            prepared.replay.episode_config.deck1,
-        )
-    ]
+    assert native.configured_decks == [(prepared.replay.episode_config.deck0, prepared.replay.episode_config.deck1)]
 
 
-def test_native_render_calibration_relocates_two_omitted_cards(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_native_render_calibration_relocates_two_omitted_cards(monkeypatch: pytest.MonkeyPatch) -> None:
     prepared = prepare_collected_replay(_payload_with_team_multi_omitted())
     mirror_id = resolve_native_card("mirror").card_id
     collector_id = resolve_native_card("elixir-collector").card_id
@@ -1054,40 +817,24 @@ def test_native_render_calibration_relocates_two_omitted_cards(
                     omitted_slots = {deck.index(card_id) for card_id in omitted}
                     first_play_slot = deck.index(plays[owner][0])
                     stable_candidates = tuple(
-                        slot
-                        for slot in range(len(deck))
-                        if slot not in omitted_slots and slot != first_play_slot
+                        slot for slot in range(len(deck)) if slot not in omitted_slots and slot != first_play_slot
                     )
                     opening_slots = stable_candidates[:4]
-                    queue_slots = tuple(
-                        slot for slot in range(len(deck)) if slot not in opening_slots
-                    )
+                    queue_slots = tuple(slot for slot in range(len(deck)) if slot not in opening_slots)
                     assert first_play_slot in queue_slots
                     assert omitted_slots.issubset(queue_slots)
                 else:
-                    opening_slots = tuple(
-                        deck.index(card_id) for card_id in prepared.opening_cards[owner]
-                    )
-                    queue_slots = tuple(
-                        deck.index(card_id) for card_id in prepared.queue_cards[owner]
-                    )
+                    opening_slots = tuple(deck.index(card_id) for card_id in prepared.opening_cards[owner])
+                    queue_slots = tuple(deck.index(card_id) for card_id in prepared.queue_cards[owner])
                 players.append(
                     {
                         "owner": owner,
                         "hand": [
-                            {
-                                "handIndex": hand_index,
-                                "deckSlot": deck_slot,
-                                "cardId": deck[deck_slot],
-                            }
+                            {"handIndex": hand_index, "deckSlot": deck_slot, "cardId": deck[deck_slot]}
                             for hand_index, deck_slot in enumerate(opening_slots)
                         ],
                         "cycle": [
-                            {
-                                "cycleIndex": cycle_index,
-                                "deckSlot": deck_slot,
-                                "cardId": deck[deck_slot],
-                            }
+                            {"cycleIndex": cycle_index, "deckSlot": deck_slot, "cardId": deck[deck_slot]}
                             for cycle_index, deck_slot in enumerate(queue_slots)
                         ],
                     }
@@ -1097,11 +844,7 @@ def test_native_render_calibration_relocates_two_omitted_cards(
         def pause(self) -> None:
             return None
 
-    monkeypatch.setattr(
-        royaleapi_replay,
-        "_special_deal_target",
-        lambda **_kwargs: None,
-    )
+    monkeypatch.setattr(royaleapi_replay, "_special_deal_target", lambda **_kwargs: None)
     native = FakeMultiOmittedNative()
     calibrated = calibrate_collected_replay_deal(prepared, native)
 
@@ -1109,18 +852,15 @@ def test_native_render_calibration_relocates_two_omitted_cards(
     assert tuple(native.decks[0].index(card_id) for card_id in omitted) != tuple(
         native.decks[1].index(card_id) for card_id in omitted
     )
-    assert tuple(
-        card_id for card_id in native.decks[0] if card_id not in omitted
-    ) == tuple(card_id for card_id in native.decks[1] if card_id not in omitted)
+    assert tuple(card_id for card_id in native.decks[0] if card_id not in omitted) == tuple(
+        card_id for card_id in native.decks[1] if card_id not in omitted
+    )
     assert dict(zip(native.decks[0], native.forms[0], strict=True)) == dict(
         zip(native.decks[1], native.forms[1], strict=True)
     )
     assert not set(omitted).intersection(calibrated.opening_cards[0])
     assert set(omitted).issubset(calibrated.queue_cards[0])
-    assert (
-        calibrated.replay.episode_config.tags["deck0_omit_from_starting_hand_ids"]
-        == omitted
-    )
+    assert calibrated.replay.episode_config.tags["deck0_omit_from_starting_hand_ids"] == omitted
 
 
 def test_native_render_calibration_pins_omitted_card_and_retargets_actions() -> None:
@@ -1132,10 +872,7 @@ def test_native_render_calibration_pins_omitted_card_and_retargets_actions() -> 
         def __init__(self) -> None:
             self.calls = 0
             self.decks: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
-            self.layouts: dict[
-                tuple[int, int],
-                tuple[tuple[int, ...], tuple[int, ...]],
-            ] = {}
+            self.layouts: dict[tuple[int, int], tuple[tuple[int, ...], tuple[int, ...]]] = {}
 
         def create_native_match(self, config, *, wait_timeout):
             assert wait_timeout == 30.0
@@ -1151,45 +888,24 @@ def test_native_render_calibration_pins_omitted_card_and_retargets_actions() -> 
                     key = (owner, omitted_slot)
                     if key not in self.layouts:
                         first_play_slot = deck.index(plays[owner][0])
-                        opening_slots = tuple(
-                            slot
-                            for slot in range(8)
-                            if slot not in {omitted_slot, first_play_slot}
-                        )[:4]
+                        opening_slots = tuple(slot for slot in range(8) if slot not in {omitted_slot, first_play_slot})[
+                            :4
+                        ]
                         remainder = tuple(
-                            slot
-                            for slot in range(8)
-                            if slot
-                            not in {
-                                omitted_slot,
-                                first_play_slot,
-                                *opening_slots,
-                            }
+                            slot for slot in range(8) if slot not in {omitted_slot, first_play_slot, *opening_slots}
                         )
-                        queue_slots = (
-                            first_play_slot,
-                            *remainder,
-                            omitted_slot,
-                        )
+                        queue_slots = (first_play_slot, *remainder, omitted_slot)
                         self.layouts[key] = (opening_slots, queue_slots)
                     opening_slots, queue_slots = self.layouts[key]
                 players.append(
                     {
                         "owner": owner,
                         "hand": [
-                            {
-                                "handIndex": hand_index,
-                                "deckSlot": deck_slot,
-                                "cardId": deck[deck_slot],
-                            }
+                            {"handIndex": hand_index, "deckSlot": deck_slot, "cardId": deck[deck_slot]}
                             for hand_index, deck_slot in enumerate(opening_slots)
                         ],
                         "cycle": [
-                            {
-                                "cycleIndex": cycle_index,
-                                "deckSlot": deck_slot,
-                                "cardId": deck[deck_slot],
-                            }
+                            {"cycleIndex": cycle_index, "deckSlot": deck_slot, "cardId": deck[deck_slot]}
                             for cycle_index, deck_slot in enumerate(queue_slots)
                         ],
                     }
@@ -1210,14 +926,8 @@ def test_native_render_calibration_pins_omitted_card_and_retargets_actions() -> 
 
     final_deck = calibrated.replay.episode_config.deck0
     final_layout = native.layouts[(0, collector_slots[-1])]
-    assert (
-        tuple(final_deck[slot] for slot in final_layout[0])
-        == (calibrated.opening_cards[0])
-    )
-    assert (
-        tuple(final_deck[slot] for slot in final_layout[1])
-        == (calibrated.queue_cards[0])
-    )
+    assert tuple(final_deck[slot] for slot in final_layout[0]) == (calibrated.opening_cards[0])
+    assert tuple(final_deck[slot] for slot in final_layout[1]) == (calibrated.queue_cards[0])
     final_actions = [
         action
         for operation in calibrated.replay.operations
@@ -1225,9 +935,7 @@ def test_native_render_calibration_pins_omitted_card_and_retargets_actions() -> 
         if action.owner == 0 and action.kind is ActionKind.PLAY_CARD
     ]
     expected_slots = royaleapi_replay._cycle_hand_slots(
-        calibrated.opening_cards[0],
-        calibrated.queue_cards[0],
-        tuple(action.card_id for action in final_actions),
+        calibrated.opening_cards[0], calibrated.queue_cards[0], tuple(action.card_id for action in final_actions)
     )
     assert tuple(action.hand_slot for action in final_actions) == expected_slots
 
@@ -1235,10 +943,7 @@ def test_native_render_calibration_pins_omitted_card_and_retargets_actions() -> 
 def test_native_render_calibration_probes_another_omitted_card_slot() -> None:
     payload = _payload_with_team_elixir_collector()
     team_events = [event for event in payload["events"] if event["side"] == "team"]
-    team_events[1]["card_key"], team_events[-1]["card_key"] = (
-        team_events[-1]["card_key"],
-        team_events[1]["card_key"],
-    )
+    team_events[1]["card_key"], team_events[-1]["card_key"] = (team_events[-1]["card_key"], team_events[1]["card_key"])
     prepared = prepare_collected_replay(payload)
     collector_id = resolve_native_card("elixir-collector").card_id
 
@@ -1265,29 +970,18 @@ def test_native_render_calibration_probes_another_omitted_card_slot() -> None:
                     queue = list(prepared.queue_cards[owner])
                     if collector_slot == self.first_collector_slot:
                         collector_queue_index = queue.index(collector_id)
-                        queue[collector_queue_index], queue[3] = (
-                            queue[3],
-                            queue[collector_queue_index],
-                        )
+                        queue[collector_queue_index], queue[3] = (queue[3], queue[collector_queue_index])
                     opening_slots = tuple(deck.index(card_id) for card_id in opening)
                     queue_slots = tuple(deck.index(card_id) for card_id in queue)
                 players.append(
                     {
                         "owner": owner,
                         "hand": [
-                            {
-                                "handIndex": hand_index,
-                                "deckSlot": deck_slot,
-                                "cardId": deck[deck_slot],
-                            }
+                            {"handIndex": hand_index, "deckSlot": deck_slot, "cardId": deck[deck_slot]}
                             for hand_index, deck_slot in enumerate(opening_slots)
                         ],
                         "cycle": [
-                            {
-                                "cycleIndex": cycle_index,
-                                "deckSlot": deck_slot,
-                                "cardId": deck[deck_slot],
-                            }
+                            {"cycleIndex": cycle_index, "deckSlot": deck_slot, "cardId": deck[deck_slot]}
                             for cycle_index, deck_slot in enumerate(queue_slots)
                         ],
                     }
@@ -1306,14 +1000,8 @@ def test_native_render_calibration_probes_another_omitted_card_slot() -> None:
     assert collector_id not in calibrated.opening_cards[0]
 
 
-@pytest.mark.parametrize(
-    ("key", "expected"),
-    tuple(ROYALAPI_CARD_KEY_IDS.items()),
-)
-def test_historical_public_card_names_resolve_to_native_ids(
-    key: str,
-    expected: int,
-) -> None:
+@pytest.mark.parametrize(("key", "expected"), tuple(ROYALAPI_CARD_KEY_IDS.items()))
+def test_historical_public_card_names_resolve_to_native_ids(key: str, expected: int) -> None:
     assert resolve_native_card(key).card_id == expected
 
 
@@ -1349,11 +1037,7 @@ def test_stage_listing_and_loading_are_read_only(tmp_path: Path) -> None:
         )
         connection.execute(
             "INSERT INTO replay_stage VALUES (?, ?, ?)",
-            (
-                payload["source"]["replay_tag"],
-                json.dumps(payload),
-                "2026-07-30T12:00:00+00:00",
-            ),
+            (payload["source"]["replay_tag"], json.dumps(payload), "2026-07-30T12:00:00+00:00"),
         )
 
     entries = list_collected_replays(root, query="#YG0PCL80L")
@@ -1362,15 +1046,10 @@ def test_stage_listing_and_loading_are_read_only(tmp_path: Path) -> None:
     assert entries[0].storage == "SQLite 待合并"
     assert load_collected_replay_payload(entries[0]) == payload
     with sqlite3.connect(database) as connection:
-        assert (
-            connection.execute("SELECT count(*) FROM replay_stage").fetchone()[0] == 1
-        )
+        assert connection.execute("SELECT count(*) FROM replay_stage").fetchone()[0] == 1
 
 
-def test_catalog_listing_searches_parquet_participant_tags(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_catalog_listing_searches_parquet_participant_tags(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = tmp_path / "dataset"
     database = root / CONTROL_DATABASE_RELATIVE
     database.parent.mkdir(parents=True)
@@ -1394,13 +1073,7 @@ def test_catalog_listing_searches_parquet_participant_tags(
         )
         connection.execute(
             "INSERT INTO replay_catalog VALUES (?, ?, ?, ?, ?)",
-            (
-                replay_tag,
-                7,
-                "COLLECTOR",
-                "2026-07-29T01:02:03+00:00",
-                "2026-07-30T12:00:00+00:00",
-            ),
+            (replay_tag, 7, "COLLECTOR", "2026-07-29T01:02:03+00:00", "2026-07-30T12:00:00+00:00"),
         )
     monkeypatch.setattr(
         royaleapi_replay,
@@ -1415,10 +1088,7 @@ def test_catalog_listing_searches_parquet_participant_tags(
     assert entries[0].part_number == 7
 
 
-def test_personal_parquet_listing_and_loading_are_read_only(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_personal_parquet_listing_and_loading_are_read_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     central_root = tmp_path / "central"
     database = central_root / CONTROL_DATABASE_RELATIVE
     database.parent.mkdir(parents=True)
@@ -1445,13 +1115,7 @@ def test_personal_parquet_listing_and_loading_are_read_only(
     parquet_path = personal_root / "replays.parquet"
     parquet_path.write_bytes(b"read-only fixture")
     (personal_root / "manifest.json").write_text(
-        json.dumps(
-            {
-                "player_tag": "P89P2JYUP",
-                "collector_status": "complete",
-                "replays_file": "replays.parquet",
-            }
-        ),
+        json.dumps({"player_tag": "P89P2JYUP", "collector_status": "complete", "replays_file": "replays.parquet"}),
         encoding="utf-8",
     )
     replay_tag = "000YYU90VL0P"
@@ -1459,27 +1123,13 @@ def test_personal_parquet_listing_and_loading_are_read_only(
     payload["battle"]["requested_player_tag"] = "P89P2JYUP"
 
     def fake_listing(
-        path_text: str,
-        query: str,
-        _file_size: int,
-        _modified_ns: int,
+        path_text: str, query: str, _file_size: int, _modified_ns: int
     ) -> tuple[tuple[str, str, str, str], ...]:
         assert Path(path_text) == parquet_path.resolve()
         assert query == "P89P2JYUP"
-        return (
-            (
-                replay_tag,
-                "P89P2JYUP",
-                "2026-07-31T06:41:37+00:00",
-                "2026-07-31T14:41:37+08:00",
-            ),
-        )
+        return ((replay_tag, "P89P2JYUP", "2026-07-31T06:41:37+00:00", "2026-07-31T14:41:37+08:00"),)
 
-    monkeypatch.setattr(
-        royaleapi_replay,
-        "_list_personal_parquet_cached",
-        fake_listing,
-    )
+    monkeypatch.setattr(royaleapi_replay, "_list_personal_parquet_cached", fake_listing)
     monkeypatch.setattr(
         royaleapi_replay,
         "_read_parquet_payload",
@@ -1490,11 +1140,7 @@ def test_personal_parquet_listing_and_loading_are_read_only(
         ),
     )
 
-    entries = list_collected_replays(
-        central_root,
-        query="#P89P2JYUP",
-        personal_dataset_roots=(personal_root,),
-    )
+    entries = list_collected_replays(central_root, query="#P89P2JYUP", personal_dataset_roots=(personal_root,))
 
     assert [entry.replay_tag for entry in entries] == [replay_tag]
     assert entries[0].storage == "个人 Parquet · P89P2JYUP"
@@ -1503,10 +1149,7 @@ def test_personal_parquet_listing_and_loading_are_read_only(
     assert parquet_path.read_bytes() == b"read-only fixture"
 
 
-def test_standalone_parquet_directory_listing_and_loading(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_standalone_parquet_directory_listing_and_loading(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     dataset_root = tmp_path / "merged"
     parquet_path = dataset_root / "replays" / "part-000000.parquet"
     parquet_path.parent.mkdir(parents=True)
@@ -1516,27 +1159,13 @@ def test_standalone_parquet_directory_listing_and_loading(
     payload["battle"]["requested_player_tag"] = "LVCLC8RL"
 
     def fake_listing(
-        path_text: str,
-        query: str,
-        _file_size: int,
-        _modified_ns: int,
+        path_text: str, query: str, _file_size: int, _modified_ns: int
     ) -> tuple[tuple[str, str, str, str | None], ...]:
         assert Path(path_text) == parquet_path.resolve()
         assert query == "LVCLC8RL"
-        return (
-            (
-                replay_tag,
-                "LVCLC8RL",
-                "2026-07-29T01:57:30+00:00",
-                None,
-            ),
-        )
+        return ((replay_tag, "LVCLC8RL", "2026-07-29T01:57:30+00:00", None),)
 
-    monkeypatch.setattr(
-        royaleapi_replay,
-        "_list_personal_parquet_cached",
-        fake_listing,
-    )
+    monkeypatch.setattr(royaleapi_replay, "_list_personal_parquet_cached", fake_listing)
     monkeypatch.setattr(
         royaleapi_replay,
         "_read_parquet_payload",
@@ -1547,11 +1176,7 @@ def test_standalone_parquet_directory_listing_and_loading(
         ),
     )
 
-    entries = list_collected_replays(
-        dataset_root,
-        query="#LVCLC8RL",
-        personal_dataset_roots=(),
-    )
+    entries = list_collected_replays(dataset_root, query="#LVCLC8RL", personal_dataset_roots=())
 
     assert [entry.replay_tag for entry in entries] == [replay_tag]
     assert entries[0].storage == "目录 Parquet · part-000000.parquet"
@@ -1560,10 +1185,7 @@ def test_standalone_parquet_directory_listing_and_loading(
     assert parquet_path.read_bytes() == b"standalone fixture"
 
 
-def test_personal_dataset_discovery_prefers_canonical_export(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_personal_dataset_discovery_prefers_canonical_export(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     datasets_root = tmp_path / "datasets"
     alias = datasets_root / "royaleapi_player_P89P2JYUP_24h_test"
     canonical = datasets_root / "royaleapi_player_P89P2JYUP_since_test"
@@ -1573,17 +1195,11 @@ def test_personal_dataset_discovery_prefers_canonical_export(
         (root / "replays.parquet").write_bytes(b"same export")
     (alias / "manifest.json").write_text(
         json.dumps(
-            {
-                "replays_sha256": "ABC123",
-                "canonical_output_directory": "../royaleapi_player_P89P2JYUP_since_test",
-            }
+            {"replays_sha256": "ABC123", "canonical_output_directory": "../royaleapi_player_P89P2JYUP_since_test"}
         ),
         encoding="utf-8",
     )
-    (canonical / "manifest.json").write_text(
-        json.dumps({"replays_sha256": "ABC123"}),
-        encoding="utf-8",
-    )
+    (canonical / "manifest.json").write_text(json.dumps({"replays_sha256": "ABC123"}), encoding="utf-8")
     monkeypatch.setattr(royaleapi_replay, "WORKSPACE_ROOT", tmp_path)
 
     assert royaleapi_replay._default_personal_dataset_roots() == (canonical.resolve(),)

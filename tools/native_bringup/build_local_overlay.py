@@ -41,26 +41,15 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = (
-    PROJECT_ROOT
-    / ".resource"
-    / "cr-native-linux-bionic"
-    / "manifests"
-    / "runtime-150535029-linux-bionic.json"
+    PROJECT_ROOT / ".resource" / "cr-native-linux-bionic" / "manifests" / "runtime-150535029-linux-bionic.json"
 )
 
 EXECUTABLES = (
     "apex/com.android.runtime/com.android.runtime/bin/linker64",
     "apex/com.android.art/com.android.art/bin/dalvikvm64",
 )
-MODIFIED_ARCHIVES = (
-    "android31-userland.tar.gz",
-    "system-etc.tar.gz",
-    "direct-runtime-slot0.tar.gz",
-)
-EXTRA_WORKER_FILES = (
-    "assets/assets.scdb",
-    "data/update/data_manifest.toml",
-)
+MODIFIED_ARCHIVES = ("android31-userland.tar.gz", "system-etc.tar.gz", "direct-runtime-slot0.tar.gz")
+EXTRA_WORKER_FILES = ("assets/assets.scdb", "data/update/data_manifest.toml")
 ASSET_PACK_MEMBER = "runtime/apks/split_install_time_asset_pack.apk"
 ASSET_SOURCES = {
     "assets/assets.scdb": "assets/assets.scdb",
@@ -97,17 +86,7 @@ def repack_archive(directory: Path, archive: Path) -> None:
     # Record uid/gid 0 so a real root install reproduces the upstream
     # ownership instead of inheriting the overlay builder's user.
     subprocess.run(
-        [
-            "tar",
-            "--owner=0",
-            "--group=0",
-            "--numeric-owner",
-            "-czf",
-            str(archive),
-            "-C",
-            str(directory),
-            ".",
-        ],
+        ["tar", "--owner=0", "--group=0", "--numeric-owner", "-czf", str(archive), "-C", str(directory), "."],
         check=True,
         stdin=subprocess.DEVNULL,
     )
@@ -119,9 +98,7 @@ def extract_asset_pack(sandbox_zip: Path, destination: Path) -> Path:
         try:
             info = archive.getinfo(ASSET_PACK_MEMBER)
         except KeyError as error:
-            raise RuntimeError(
-                f"{ASSET_PACK_MEMBER} is missing from {sandbox_zip}"
-            ) from error
+            raise RuntimeError(f"{ASSET_PACK_MEMBER} is missing from {sandbox_zip}") from error
         destination.parent.mkdir(parents=True, exist_ok=True)
         with archive.open(info) as source, destination.open("wb") as target:
             shutil.copyfileobj(source, target, length=1024 * 1024)
@@ -152,13 +129,8 @@ def patch_public_libraries(system: Path) -> bool:
     return True
 
 
-def patch_worker(
-    worker: Path, bridge: Path, probe_jar: Path, asset_pack: Path
-) -> dict[str, object]:
-    for target, source in (
-        (worker / "libnative_host_bridge.so", bridge),
-        (worker / "lifecycle-probe.jar", probe_jar),
-    ):
+def patch_worker(worker: Path, bridge: Path, probe_jar: Path, asset_pack: Path) -> dict[str, object]:
+    for target, source in ((worker / "libnative_host_bridge.so", bridge), (worker / "lifecycle-probe.jar", probe_jar)):
         if not source.is_file():
             raise FileNotFoundError(source)
         shutil.copy2(source, target)
@@ -176,11 +148,7 @@ def patch_worker(
 
 
 def update_manifest(
-    manifest: dict[str, object],
-    bundle: Path,
-    bridge: Path,
-    probe_jar: Path,
-    worker: Path,
+    manifest: dict[str, object], bundle: Path, bridge: Path, probe_jar: Path, worker: Path
 ) -> dict[str, object]:
     value = json.loads(json.dumps(manifest))
     for entry in value["archives"]:
@@ -214,10 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bridge", type=Path, required=True)
     parser.add_argument("--probe-jar", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "builds" / "bundles")
-    parser.add_argument(
-        "--name",
-        default="cr-native-linux-bionic-runtime-150535029-local-overlay",
-    )
+    parser.add_argument("--name", default="cr-native-linux-bionic-runtime-150535029-local-overlay")
     parser.add_argument("--keep-work", action="store_true")
     args = parser.parse_args(argv)
 
@@ -263,11 +228,8 @@ def main(argv: list[str] | None = None) -> int:
 
         patched_exec = patch_exec_bits(userland)
         patched_libs = patch_public_libraries(system)
-        asset_pack = extract_asset_pack(
-            args.sandbox_runtime_zip.resolve(strict=True), work / "asset-pack.apk"
-        )
-        patch_worker(worker, args.bridge.resolve(strict=True),
-                     args.probe_jar.resolve(strict=True), asset_pack)
+        asset_pack = extract_asset_pack(args.sandbox_runtime_zip.resolve(strict=True), work / "asset-pack.apk")
+        patch_worker(worker, args.bridge.resolve(strict=True), args.probe_jar.resolve(strict=True), asset_pack)
         asset_pack.unlink(missing_ok=True)
 
         repack_archive(userland, bundle / "android31-userland.tar.gz")
@@ -275,34 +237,21 @@ def main(argv: list[str] | None = None) -> int:
         repack_archive(worker, bundle / "direct-runtime-slot0.tar.gz")
 
         manifest = update_manifest(
-            manifest, bundle, args.bridge.resolve(strict=True),
-            args.probe_jar.resolve(strict=True), worker,
+            manifest, bundle, args.bridge.resolve(strict=True), args.probe_jar.resolve(strict=True), worker
         )
         (bundle / "BUNDLE-MANIFEST.json").write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
+            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
-        rows = [
-            (sha256_file(bundle / entry["name"]), entry["name"])
-            for entry in manifest["archives"]
-        ]
-        rows.extend(
-            (sha256_file(bundle / name), name)
-            for name in ("BUNDLE-MANIFEST.json", "README.txt")
-        )
+        rows = [(sha256_file(bundle / entry["name"]), entry["name"]) for entry in manifest["archives"]]
+        rows.extend((sha256_file(bundle / name), name) for name in ("BUNDLE-MANIFEST.json", "README.txt"))
         (bundle / "SHA256SUMS.txt").write_text(
-            "".join(f"{digest}  {name}\n" for digest, name in sorted(rows)),
-            encoding="utf-8",
+            "".join(f"{digest}  {name}\n" for digest, name in sorted(rows)), encoding="utf-8"
         )
 
-        with zipfile.ZipFile(
-            archive_path, "w", compression=zipfile.ZIP_STORED, allowZip64=True
-        ) as archive:
+        with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as archive:
             for path in sorted(bundle.rglob("*")):
                 if path.is_file():
-                    archive.write(
-                        path, f"{bundle.name}/{path.relative_to(bundle).as_posix()}"
-                    )
+                    archive.write(path, f"{bundle.name}/{path.relative_to(bundle).as_posix()}")
     finally:
         if not args.keep_work:
             shutil.rmtree(staging, ignore_errors=True)
@@ -321,9 +270,7 @@ def main(argv: list[str] | None = None) -> int:
         "bridge_sha256": sha256_file(args.bridge.resolve(strict=True)),
         "probe_jar_sha256": sha256_file(args.probe_jar.resolve(strict=True)),
     }
-    receipt_path.write_text(
-        json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    receipt_path.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(receipt, ensure_ascii=False, indent=2))
     return 0
 

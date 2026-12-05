@@ -35,11 +35,9 @@ from __future__ import annotations
 
 import argparse
 import cProfile
-from concurrent.futures import ThreadPoolExecutor
 import inspect
 import json
 import os
-from pathlib import Path
 import pstats
 import resource
 import statistics
@@ -47,7 +45,10 @@ import sys
 import threading
 import time
 import traceback
-from typing import Any, Mapping
+from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
 
 import torch
 
@@ -55,21 +56,16 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from contextlib import nullcontext  # noqa: E402
+from contextlib import nullcontext
 
-from native_runner.battle_env import BattleEnvV1  # noqa: E402
-from native_runner.competitive_release import load_release, use_release  # noqa: E402
-from native_runner.contracts import ActionKind, ActionV1, TargetKind  # noqa: E402
-from native_runner.training.v4.cluster_self_play import (  # noqa: E402
-    build_resident_engine_v4,
-    _reset_engine,
-)
-from native_runner.training.v4.policy_session import (  # noqa: E402
-    model_config_from_mapping,
-    resolve_checkpoint_release,
-)
-from native_runner.training.v4.ppo_runtime import ppo_environment_config_v4  # noqa: E402
-from profile_cluster_collection import _assignments  # noqa: E402
+from profile_cluster_collection import _assignments
+
+from native_runner.battle_env import BattleEnvV1
+from native_runner.competitive_release import load_release, use_release
+from native_runner.contracts import ActionKind, ActionV1, TargetKind
+from native_runner.training.v4.cluster_self_play import _reset_engine, build_resident_engine_v4
+from native_runner.training.v4.policy_session import model_config_from_mapping, resolve_checkpoint_release
+from native_runner.training.v4.ppo_runtime import ppo_environment_config_v4
 
 DECISION_TICKS = 5
 DEBUG_ERRORS = bool(os.environ.get("CR_STEP_BREAKDOWN_DEBUG"))
@@ -179,10 +175,7 @@ class _Timer:
                 target = merged.setdefault(name, [0.0, 0.0])
                 target[0] += seconds
                 target[1] += count
-        return {
-            name: {"seconds": seconds, "calls": count}
-            for name, (seconds, count) in merged.items()
-        }
+        return {name: {"seconds": seconds, "calls": count} for name, (seconds, count) in merged.items()}
 
 
 def _install_stock_freeze() -> Any:
@@ -326,12 +319,7 @@ def _legal_play(observation: Any, owner: int) -> ActionV1 | None:
     return None
 
 
-def _scripted_actions(
-    observations: Mapping[int, Any],
-    *,
-    step_index: int,
-    play_every: int,
-) -> dict[int, ActionV1]:
+def _scripted_actions(observations: Mapping[int, Any], *, step_index: int, play_every: int) -> dict[int, ActionV1]:
     actions: dict[int, ActionV1] = {}
     play = play_every > 0 and step_index % play_every == 0
     for owner in (0, 1):
@@ -371,10 +359,8 @@ def _run_round(
     def one(index: int) -> tuple[int, Any, float]:
         started = time.perf_counter()
         try:
-            result = environments[index].step(
-                actions_by_lane[index], record_trace=False, policy_features_only=True
-            )
-        except BaseException as error:  # noqa: BLE001 - surface the lane-local cause
+            result = environments[index].step(actions_by_lane[index], record_trace=False, policy_features_only=True)
+        except BaseException as error:
             if DEBUG_ERRORS:
                 traceback.print_exception(type(error), error, error.__traceback__)
                 print(f"# lane {index} actions: {actions_by_lane[index]!r}", file=sys.stderr, flush=True)
@@ -385,7 +371,7 @@ def _run_round(
     futures = [executor.submit(one, index) for index in range(len(environments))]
     try:
         updates = [future.result() for future in futures]
-    except BaseException as error:  # noqa: BLE001 - mirror the worker's abort path
+    except BaseException as error:
         engine.coordinator.abort_round(error)
         for future in futures:
             future.cancel()
@@ -422,10 +408,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--warmup", type=int, default=4, help="discarded decision rounds per lane")
     parser.add_argument("--profile-steps", type=int, default=40, help="sequential cProfile decisions on lane 0")
     parser.add_argument(
-        "--play-every",
-        type=int,
-        default=4,
-        help="try a legal card play every N decisions; 0 = pure WAIT floor",
+        "--play-every", type=int, default=4, help="try a legal card play every N decisions; 0 = pure WAIT floor"
     )
     parser.add_argument("--battle-level", type=int, default=11)
     parser.add_argument("--deck-offset", type=int, default=0)
@@ -435,14 +418,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--top", type=int, default=35, help="cProfile rows to print")
     parser.add_argument("--profile-dump", type=Path, help="also write the raw cProfile stats here for callers analysis")
     parser.add_argument(
-        "--trace-towers",
-        action="store_true",
-        help="classify _extract_towers calls as rich / cache-hit / cache-miss",
+        "--trace-towers", action="store_true", help="classify _extract_towers calls as rich / cache-hit / cache-miss"
     )
     parser.add_argument(
-        "--stock-freeze",
-        action="store_true",
-        help="A/B control: measure with the old contracts._freeze ordering",
+        "--stock-freeze", action="store_true", help="A/B control: measure with the old contracts._freeze ordering"
     )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
@@ -494,9 +473,7 @@ def main(argv: list[str] | None = None) -> int:
             runtimes = _reset_engine(engine, assignments, environment_config)
             engine.coordinator.start_session()
             engines.append(engine)
-            observations[engine_index] = {
-                index: runtime.observations for index, runtime in enumerate(runtimes)
-            }
+            observations[engine_index] = {index: runtime.observations for index, runtime in enumerate(runtimes)}
     boot_seconds = time.perf_counter() - started
     print(json.dumps({"event": "engines_ready", "engines": len(engines), "boot_seconds": boot_seconds}), flush=True)
 
@@ -537,13 +514,9 @@ def main(argv: list[str] | None = None) -> int:
         run_rounds(args.steps, offset=args.warmup)
         measured_seconds = time.perf_counter() - measured_started
         cpu_after = resource.getrusage(resource.RUSAGE_SELF)
-        cpu_seconds = (cpu_after.ru_utime - cpu_before.ru_utime) + (
-            cpu_after.ru_stime - cpu_before.ru_stime
-        )
+        cpu_seconds = (cpu_after.ru_utime - cpu_before.ru_utime) + (cpu_after.ru_stime - cpu_before.ru_stime)
         totals = timer.totals()
-        tower_summary = {
-            kind: {"seconds": entry[0], "calls": entry[1]} for kind, entry in tower_trace.items()
-        }
+        tower_summary = {kind: {"seconds": entry[0], "calls": entry[1]} for kind, entry in tower_trace.items()}
 
         profile_payload: dict[str, Any] = {}
         if args.profile_steps > 0:
@@ -556,19 +529,13 @@ def main(argv: list[str] | None = None) -> int:
             environment = engine0.environments[0]
             profiled_steps = 0
             for step_index in range(args.warmup + args.steps, args.warmup + args.steps + args.profile_steps):
-                if bool(getattr(environment, "_terminated", False)) or bool(
-                    getattr(environment, "_truncated", False)
-                ):
+                if bool(getattr(environment, "_terminated", False)) or bool(getattr(environment, "_truncated", False)):
                     break
-                actions = _scripted_actions(
-                    observations[0][0],
-                    step_index=step_index,
-                    play_every=args.play_every,
-                )
+                actions = _scripted_actions(observations[0][0], step_index=step_index, play_every=args.play_every)
                 engine0.coordinator.begin_round((0,))
                 try:
                     result = environment.step(actions, record_trace=False, policy_features_only=True)
-                except BaseException as error:  # noqa: BLE001 - mirror the worker's abort path
+                except BaseException as error:
                     engine0.coordinator.abort_round(error)
                     raise
                 engine0.coordinator.finish_round()

@@ -1,13 +1,13 @@
 """Source-only build boundary tests; no third-party APK or resources required."""
 
-import json
 import hashlib
+import json
 import zipfile
 
 import pytest
 
-from native_runner.offline_build import patch, prepare, relative_file, verify, sha256
 from native_runner.match_factory import MatchConfig
+from native_runner.offline_build import patch, prepare, relative_file, sha256, verify
 
 
 def test_pristine_bootstrap_skips_online_gate_and_keeps_render_init(tmp_path):
@@ -71,9 +71,7 @@ def test_input_apk_accepts_resigned_copy_with_pinned_engine(tmp_path, monkeypatc
     with zipfile.ZipFile(apk, "w") as archive:
         archive.writestr("lib/arm64-v8a/libg.so", engine)
     monkeypatch.setattr(
-        build,
-        "supported_engine",
-        lambda: {"apk_sha256": "0" * 64, "libg_sha256": hashlib.sha256(engine).hexdigest()},
+        build, "supported_engine", lambda: {"apk_sha256": "0" * 64, "libg_sha256": hashlib.sha256(engine).hexdigest()}
     )
     assert build.apk_matches_release(apk)
 
@@ -134,11 +132,7 @@ def test_input_apk_accepts_pinned_whole_file_hash(tmp_path, monkeypatch):
 
     apk = tmp_path / "pinned.apk"
     apk.write_bytes(b"not-a-zip-required-when-the-whole-file-hash-matches")
-    monkeypatch.setattr(
-        build,
-        "supported_engine",
-        lambda: {"apk_sha256": build.sha256(apk), "libg_sha256": "0" * 64},
-    )
+    monkeypatch.setattr(build, "supported_engine", lambda: {"apk_sha256": build.sha256(apk), "libg_sha256": "0" * 64})
     assert build.apk_matches_release(apk)
 
 

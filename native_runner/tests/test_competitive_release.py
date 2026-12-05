@@ -7,18 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from native_runner.competitive_release import (
-    available_release_names,
-    current_identity,
-    load_release,
-    use_release,
-)
+from native_runner.competitive_release import available_release_names, current_identity, load_release, use_release
 from native_runner.training.v4.checkpoint import contract_compatible
-from native_runner.training.v4.config import (
-    CARD_RUNTIME_FEATURE_NAMES,
-    CARD_RUNTIME_FEATURE_NAMES_V2,
-    ModelConfigV4,
-)
+from native_runner.training.v4.config import CARD_RUNTIME_FEATURE_NAMES, CARD_RUNTIME_FEATURE_NAMES_V2, ModelConfigV4
 from native_runner.training.v4.factory import production_semantic_bundle
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

@@ -2,36 +2,30 @@
 
 from __future__ import annotations
 
-from ..local_config import setting
-
-from dataclasses import dataclass
 import logging
-from pathlib import Path
 import threading
 import time
-from typing import Any, Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 from ..arena import cell_to_world
 from ..battle_env import BattleEnvV1
 from ..contracts import ActionKind, ActionV1
 from ..cr_native_env import (
-    AbilityAction,
     COMMAND_CONSUMPTION_STEPS,
+    AbilityAction,
     DeployAction,
     HandAction,
     NativeClashEnv,
     ResidentNativeClashEnv,
     RunnerError,
 )
-from ..match_factory import (
-    MatchConfig,
-    NATIVE_FINALIZATION_DEADLINE_TICK,
-    PRINCESS_TOWER_TROOP_ID,
-    default_location_id,
-)
+from ..local_config import setting
+from ..match_factory import NATIVE_FINALIZATION_DEADLINE_TICK, PRINCESS_TOWER_TROOP_ID, MatchConfig, default_location_id
 from ..resident_batch_vector import ResidentBatchCoordinatorV1, ResidentBatchNativeProxyV1
 from .replay_archive import TrainingReplayError, TrainingReplayV1
-
 
 DEFAULT_REPLAY_DIRECTORY = Path("training_replays/pekka_bridge_spam_v1")
 NATIVE_RENDER_SPEEDS = (0.25, 0.5, 1.0, 2.0, 4.0)

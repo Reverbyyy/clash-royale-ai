@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
 from .contracts import ActionV1
 
 if TYPE_CHECKING:
@@ -23,7 +25,7 @@ class SnapshotOperationV1:
     end_native_tick: int
 
     @classmethod
-    def from_runtime(cls, operation: "ReplayOperationV1") -> "SnapshotOperationV1":
+    def from_runtime(cls, operation: ReplayOperationV1) -> SnapshotOperationV1:
         return cls(
             actions=tuple(operation.actions),
             advance_ticks=int(operation.advance_ticks),
@@ -46,7 +48,7 @@ class SnapshotOperationV1:
         }
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "SnapshotOperationV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> SnapshotOperationV1:
         actions = tuple(ActionV1.from_mapping(item) for item in value.get("actions", ()))
         if {item.owner for item in actions} != {0, 1}:
             raise SnapshotError("snapshot operation must contain both owners")

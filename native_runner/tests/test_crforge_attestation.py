@@ -10,16 +10,8 @@ from native_runner.attestation import (
     crforge_attestation_from_response,
     verify_crforge_attestation,
 )
-from native_runner.contracts import (
-    CRFORGE_ATTESTATION_VERSION,
-    CrforgeAttestationV1,
-    content_hash,
-)
-from native_runner.ruleset import (
-    DEFAULT_CRFORGE_RELEASE,
-    RulesetManifestV1,
-    build_crforge_ruleset_manifest,
-)
+from native_runner.contracts import CRFORGE_ATTESTATION_VERSION, CrforgeAttestationV1, content_hash
+from native_runner.ruleset import DEFAULT_CRFORGE_RELEASE, RulesetManifestV1, build_crforge_ruleset_manifest
 
 
 def _identity() -> dict[str, object]:
@@ -57,11 +49,7 @@ def _attestation(**overrides: object) -> CrforgeAttestationV1:
         )
     )
     return CrforgeAttestationV1.from_mapping(
-        {
-            **identity,
-            "production_ready": ready,
-            "attestation_digest": content_hash(identity),
-        }
+        {**identity, "production_ready": ready, "attestation_digest": content_hash(identity)}
     )
 
 

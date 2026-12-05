@@ -4,10 +4,10 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path, PurePosixPath
 import re
 import shutil
 import zipfile
+from pathlib import Path, PurePosixPath
 
 from native_runner.apk_bundle import ApkBundle
 
@@ -57,10 +57,7 @@ def package_signed_splits(manifest_source: Path, split_paths: list[Path], output
         raise ValueError("Split APK packaging requires an XAPK input manifest")
     by_id = {split["id"]: Path(path) for split, path in zip(source.splits, split_paths, strict=True)}
     manifest = dict(source.manifest)
-    manifest["split_apks"] = [
-        {**split, "file": Path(split["file"]).name}
-        for split in source.splits
-    ]
+    manifest["split_apks"] = [{**split, "file": Path(split["file"]).name} for split in source.splits]
     output.parent.mkdir(parents=True, exist_ok=True)
     temp = output.with_suffix(output.suffix + ".tmp")
     with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as archive:
@@ -73,10 +70,17 @@ def package_signed_splits(manifest_source: Path, split_paths: list[Path], output
 def extract_splits(input_path: Path, destination: Path):
     bundle = ApkBundle(input_path)
     extracted = bundle.extract_splits(destination)
-    print(json.dumps({"splits": [
-        {"id": split["id"], "file": path.name, "sha256": sha256(path)}
-        for split, path in zip(bundle.splits, extracted, strict=True)
-    ]}), flush=True)
+    print(
+        json.dumps(
+            {
+                "splits": [
+                    {"id": split["id"], "file": path.name, "sha256": sha256(path)}
+                    for split, path in zip(bundle.splits, extracted, strict=True)
+                ]
+            }
+        ),
+        flush=True,
+    )
 
 
 def apk_matches_release(apk, libg_sha256=None):
@@ -132,7 +136,9 @@ def prepare(input_apk: Path, update: Path | None, workspace: Path):
     with zipfile.ZipFile(input_apk) as outer:
         if bundle.manifest is None:
             for item in outer.infolist():
-                if item.is_dir() or not (item.filename.startswith("assets/") or item.filename == f"lib/{release['abi']}/libg.so"):
+                if item.is_dir() or not (
+                    item.filename.startswith("assets/") or item.filename == f"lib/{release['abi']}/libg.so"
+                ):
                     continue
                 destination = base / relative_file(item.filename)
                 destination.parent.mkdir(parents=True, exist_ok=True)
@@ -143,7 +149,9 @@ def prepare(input_apk: Path, update: Path | None, workspace: Path):
             for split in bundle.splits:
                 with bundle._open_split(split["file"]) as apk:
                     for item in apk.infolist():
-                        if item.is_dir() or not (item.filename.startswith("assets/") or item.filename == f"lib/{release['abi']}/libg.so"):
+                        if item.is_dir() or not (
+                            item.filename.startswith("assets/") or item.filename == f"lib/{release['abi']}/libg.so"
+                        ):
                             continue
                         destination = base / relative_file(item.filename)
                         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -173,10 +181,12 @@ def patch(source: Path):
     pattern = r'(    const-string v3, "g"\s+(?:\.line \d+\s+)*invoke-static \{v3\}, Ljava/lang/System;->loadLibrary\(Ljava/lang/String;\)V)'
     text, count = re.subn(
         pattern,
-        lambda m: '    const-string v3, "scid_sdk"\n'
-        "    invoke-static {v3}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V\n\n"
-        + m[0]
-        + '\n\n    const-string v3, "crprobe"\n    invoke-static {v3}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V\n    invoke-static {}, Lcom/supercell/titan/GameApp;->nativeBootstrapProbe()V',
+        lambda m: (
+            '    const-string v3, "scid_sdk"\n'
+            "    invoke-static {v3}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V\n\n"
+            + m[0]
+            + '\n\n    const-string v3, "crprobe"\n    invoke-static {v3}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V\n    invoke-static {}, Lcom/supercell/titan/GameApp;->nativeBootstrapProbe()V'
+        ),
         text,
     )
     if count != 1 or text.count("# direct methods") != 1:
@@ -240,7 +250,12 @@ def main():
         if not apk_matches_release(args.input_apk, expected_libg):
             raise ValueError("Input APK does not carry the supported engine; supply the unmodified supported APK")
         info = bundle_info(args.input_apk)
-        print(json.dumps({"verified": True, **{k: info[k] for k in ("package", "version_code", "version_name", "splits")}}), flush=True)
+        print(
+            json.dumps(
+                {"verified": True, **{k: info[k] for k in ("package", "version_code", "version_name", "splits")}}
+            ),
+            flush=True,
+        )
     elif args.command == "extract-splits":
         extract_splits(args.input, args.destination)
     elif args.command == "package-splits":

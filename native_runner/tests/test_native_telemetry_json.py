@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -31,7 +31,7 @@ def _function(source: str, name: str) -> str:
     body = source.index("{", start)
     # Balanced braces also handle functions formatted on one line. Ignore
     # braces in the JSON string literals and comments inside these serializers.
-    tokens = re.compile(r'''//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[{}]''')
+    tokens = re.compile(r"""//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[{}]""")
     depth = 0
     for token in tokens.finditer(source, body):
         if token[0] == "{":
@@ -51,7 +51,7 @@ def test_native_telemetry_wire_contract(tmp_path: Path) -> None:
     combat = (probe / "combat_event_telemetry.inc").read_text(encoding="utf-8")
     phase = (probe / "phase_runtime_telemetry.inc").read_text(encoding="utf-8")
     main = (probe / "cr_replay_probe.cpp").read_text(encoding="utf-8")
-    source = r'''
+    source = r"""
 #include <atomic>
 #include <cstdint>
 #include <cstddef>
@@ -71,7 +71,7 @@ constexpr int kPlayerCount = 2;
 [[maybe_unused]] static inline std::uint64_t arm_logical_offset(std::uint64_t offset) { return offset; }
 [[maybe_unused]] static inline std::uint64_t arm_logical_vtable(std::uint64_t offset) { return offset; }
 [[maybe_unused]] static inline std::uint64_t arm_logical_func(std::uint64_t offset) { return offset; }
-'''
+"""
     for name in (
         "json_boolean",
         "derive_native_entity_key",
@@ -80,9 +80,7 @@ constexpr int kPlayerCount = 2;
         "append_native_entity_key_json",
     ):
         source += _function(main, name)
-    source += _block(
-        combat, "kCombatEventSchema", "g_combat_active_deployment"
-    )
+    source += _block(combat, "kCombatEventSchema", "g_combat_active_deployment")
     source += _block(combat, "combat_raw_kind_label", "read_combat_object_vector")
     source += _block(phase, "kPhaseRuntimeRingCapacity", "PhaseActionDispatch")
     source += _function(phase, "phase_raw_kind_label")
@@ -102,6 +100,4 @@ constexpr int kPlayerCount = 2;
     # cases. The C++ fixture also verifies four insufficient buffer capacities.
     # Compared byte-for-byte with the private baseline in offline mode.
     assert len(output.splitlines()) == 125
-    assert hashlib.sha256(output).hexdigest() == (
-        "d15bd108d0652cd1991d53fffb70663fbb4912fdbcda50041c46d3277b226d97"
-    )
+    assert hashlib.sha256(output).hexdigest() == ("d15bd108d0652cd1991d53fffb70663fbb4912fdbcda50041c46d3277b226d97")

@@ -2,8 +2,8 @@ import pytest
 
 tk = pytest.importorskip("tkinter")
 
-from native_runner.user_interface import DeckEditor, load_card_options, BUILTIN_DECKS
-from native_runner.visual_deck import filter_cards, deck_summary
+from native_runner.user_interface import BUILTIN_DECKS, DeckEditor, load_card_options
+from native_runner.visual_deck import deck_summary, filter_cards
 
 
 @pytest.fixture(scope="module")
@@ -13,8 +13,14 @@ def tk_root(desktop_root):
 
 @pytest.fixture
 def editor(tk_root):
-    editor = DeckEditor(tk_root, title="测试卡组", options=load_card_options(),
-                        on_save=lambda e: None, on_load=lambda e: None, on_delete=lambda e: None)
+    editor = DeckEditor(
+        tk_root,
+        title="测试卡组",
+        options=load_card_options(),
+        on_save=lambda e: None,
+        on_load=lambda e: None,
+        on_delete=lambda e: None,
+    )
     yield editor
     if editor.palette is not None and editor.palette.winfo_exists():
         editor.palette.destroy()
@@ -87,7 +93,9 @@ def test_palette_debounces_search_reuses_cards_and_keeps_empty_state(editor, mon
     card_id = editor.options[0].card_id
     button = editor.palette_card_buttons[card_id]
     scheduled = []
-    monkeypatch.setattr(editor.palette, "after", lambda delay, callback: scheduled.append((delay, callback)) or "search")
+    monkeypatch.setattr(
+        editor.palette, "after", lambda delay, callback: scheduled.append((delay, callback)) or "search"
+    )
     assert button.cget("image") == ""
     assert button.cget("text")
 
@@ -144,8 +152,9 @@ def test_disallowed_tower_palette_button_is_disabled_with_reason(editor, tk_root
     reason = "该塔兵尚未验证，请选择其他塔兵。"
     editor.disallowed_towers = {tower_id: reason}
     editor.open_tower_palette()
-    palette = next(w for w in editor.frame.winfo_children()
-                   if isinstance(w, tk.Toplevel) and w.title() == "选择塔楼兵种")
+    palette = next(
+        w for w in editor.frame.winfo_children() if isinstance(w, tk.Toplevel) and w.title() == "选择塔楼兵种"
+    )
     button = palette.grid_slaves(row=0, column=0)[0]
     label = palette.grid_slaves(row=1, column=0)[0]
     assert str(button.cget("state")) == "disabled"
@@ -155,6 +164,7 @@ def test_disallowed_tower_palette_button_is_disabled_with_reason(editor, tk_root
 
 def test_complete_interface_builds_without_starting_workers(tk_root, monkeypatch, tmp_path):
     from native_runner.user_interface import CRHarnessInterface
+
     monkeypatch.setattr(CRHarnessInterface, "_background", lambda *a, **k: None)
     monkeypatch.setattr(CRHarnessInterface, "refresh_collected_replays", lambda self: None)
     app = CRHarnessInterface(tk_root, preflight=None, log_path=tmp_path / "preview.log")

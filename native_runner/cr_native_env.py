@@ -10,15 +10,15 @@ modes, without screenshot interpretation or ADB touch injection.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
 import math
-from pathlib import Path
 import socket
 import threading
 import time
-from typing import Any, Iterable, Mapping
-
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 from .action_movement_runtime import ActionMovementRuntimeError, parse_action_movement_runtime
 from .attestation import (
@@ -29,11 +29,9 @@ from .attestation import (
 )
 from .character_state_runtime import CharacterStateRuntimeError, parse_character_state_runtime
 from .contracts import CrforgeAttestationV1, RunnerAttestationV1
+from .local_config import setting
 from .match_factory import MatchConfig
 from .special_movement_runtime import SpecialMovementRuntimeError, parse_special_movement_runtime
-
-
-from .local_config import setting
 
 DEFAULT_HOST = setting("CR_CONTROL_HOST", "127.0.0.1")
 DEFAULT_PORT = int(setting("CR_CONTROL_PORT", "26789"))
@@ -2668,8 +2666,6 @@ class NativeClashEnv:
 
         return self._request("multi-stop")
 
-
-
     def attest(self, ruleset_manifest: Any | None = None) -> RunnerAttestationV1 | CrforgeAttestationV1:
         """Read the live process identity and optionally bind it to a ruleset.
 
@@ -3039,9 +3035,7 @@ class NativeClashEnv:
                         "terminalCanceled": True,
                         "queuedAtTick": _response_int(result.get("tick"), "hand queued tick", minimum=0),
                         "executeTick": _response_int(
-                            result.get("executeTick", result.get("runTick")),
-                            "hand execute tick",
-                            minimum=1,
+                            result.get("executeTick", result.get("runTick")), "hand execute tick", minimum=1
                         ),
                     }
                 raise HandActionRejected(
@@ -3350,8 +3344,6 @@ class NativeClashEnv:
                     if str(error) != "native hand card is invalid":
                         raise
             raise AssertionError("bounded native hand observation recovery did not terminate")
-
-
 
 
 class ResidentNativeClashEnv(NativeClashEnv):

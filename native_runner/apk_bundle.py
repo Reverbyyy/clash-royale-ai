@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import hashlib
-from contextlib import contextmanager
 import json
-from pathlib import Path, PurePosixPath
 import shutil
 import zipfile
+from contextlib import contextmanager
+from pathlib import Path, PurePosixPath
 
 
 class ApkBundle:
@@ -72,10 +72,9 @@ class ApkBundle:
             with zipfile.ZipFile(self.path) as archive:
                 yield archive
             return
-        with zipfile.ZipFile(self.path) as archive:
-            with archive.open(name) as payload:
-                with zipfile.ZipFile(payload) as split:
-                    yield split
+        with zipfile.ZipFile(self.path) as archive, archive.open(name) as payload:
+            with zipfile.ZipFile(payload) as split:
+                yield split
 
     def read_entry(self, member: str, split_id: str | None = None) -> bytes:
         """Read a member from the named split, or search the split set."""
@@ -133,7 +132,11 @@ class ApkBundle:
             if self.manifest is None:
                 shutil.copy2(self.path, target)
             else:
-                with zipfile.ZipFile(self.path) as archive, archive.open(split["file"]) as source, target.open("wb") as output:
+                with (
+                    zipfile.ZipFile(self.path) as archive,
+                    archive.open(split["file"]) as source,
+                    target.open("wb") as output,
+                ):
                     shutil.copyfileobj(source, output, 8 * 1024 * 1024)
             paths.append(target)
         return paths

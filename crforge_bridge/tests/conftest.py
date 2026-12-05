@@ -8,13 +8,17 @@ bridge docstring rather than failing on a machine that only has FirstLight.
 from __future__ import annotations
 
 import importlib.util
-from pathlib import Path
 import sys
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from crforge_bridge.engine import Engine
 from crforge_bridge.jvm import DEFAULT_INSTALL, DEFAULT_TABLES
+
+if TYPE_CHECKING:
+    from native_runner.crforge_resident import CrforgeResidentEnv
 
 _CRFORGE_PYTHON = Path(__file__).resolve().parents[2] / ".resource" / "crforge" / "python"
 if str(_CRFORGE_PYTHON) not in sys.path:
@@ -39,8 +43,9 @@ def crforge_runtime() -> None:
     # ``crforge_bridge.jvm`` and ``crforge_env._jvm`` each remember the folder
     # that started the JVM.  The bridge and the vector packages share one JVM
     # in this process, so give the second module the first one's folder.
-    from crforge_bridge import jvm as bridge_jvm
     from crforge_env import _jvm as env_jvm
+
+    from crforge_bridge import jvm as bridge_jvm
 
     bridge_jvm.start(DEFAULT_INSTALL)
     env_jvm._started_with = Path(DEFAULT_INSTALL).expanduser().resolve()
@@ -54,7 +59,7 @@ def engine(crforge_runtime: None) -> Engine:
 
 
 @pytest.fixture()
-def resident_env(crforge_runtime: None) -> "CrforgeResidentEnv":
+def resident_env(crforge_runtime: None) -> CrforgeResidentEnv:
     """A resident env owning its own engine (the transport is not a socket)."""
 
     from native_runner.crforge_resident import CrforgeResidentEnv

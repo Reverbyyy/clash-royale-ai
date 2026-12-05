@@ -7,8 +7,8 @@ rules. Their original ordering remains part of the checkpoint contract.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Mapping, Sequence
 
 import torch
 from torch import Tensor
@@ -218,14 +218,14 @@ class EffectSemanticCatalogV1:
         *,
         static_logic: StaticCardLogicCatalogV1,
         native_effect_catalog: NativeEffectCatalogV1,
-    ) -> "EffectSemanticCatalogV1":
+    ) -> EffectSemanticCatalogV1:
         _require_compiled_specs(card_specs, complete=True)
         _require_compiled_source("card_logic", static_logic)
         _require_compiled_source("effects", native_effect_catalog)
         return cls(**_compiled_fields("effect_catalog"))
 
     @classmethod
-    def empty(cls, card_scope: Sequence[int]) -> "EffectSemanticCatalogV1":
+    def empty(cls, card_scope: Sequence[int]) -> EffectSemanticCatalogV1:
         return cls(tuple(sorted(int(value) for value in card_scope)), (), (), ())
 
     @property
@@ -357,7 +357,7 @@ class MechanicProfileCatalogV1:
         object.__setattr__(self, "profile_operations", operations)
 
     @classmethod
-    def from_compiled(cls) -> "MechanicProfileCatalogV1":
+    def from_compiled(cls) -> MechanicProfileCatalogV1:
         """Load the fixed catalog after verifying its source and data identities."""
         data = _compiled_fields("mechanic_profile_catalog")
         data["profile_operations"] = tuple(
@@ -372,7 +372,7 @@ class MechanicProfileCatalogV1:
         card_catalog: CardCatalogV1,
         ability_catalog: AbilityCatalogV1,
         entity_archetype_catalog: EntityArchetypeCatalogV1,
-    ) -> "MechanicProfileCatalogV1":
+    ) -> MechanicProfileCatalogV1:
         return cls(
             card_catalog.raw_card_ids,
             (),

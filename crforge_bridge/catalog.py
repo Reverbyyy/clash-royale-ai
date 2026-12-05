@@ -8,8 +8,8 @@ and the diff is reviewed, rather than guessing a name at run time.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -48,15 +48,12 @@ class Catalog:
     content_sha: dict[str, str]
 
     @classmethod
-    def load(cls, path: str | Path = DEFAULT_CATALOG) -> "Catalog":
+    def load(cls, path: str | Path = DEFAULT_CATALOG) -> Catalog:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(raw, dict) or raw.get("version") != 1:
             raise CatalogError(f"unsupported crforge catalog: {path}")
         cards = {int(key): str(value) for key, value in raw.get("cards", {}).items()}
-        forms = {
-            int(key): {str(k): str(v) for k, v in value.items()}
-            for key, value in raw.get("forms", {}).items()
-        }
+        forms = {int(key): {str(k): str(v) for k, v in value.items()} for key, value in raw.get("forms", {}).items()}
         reverse = {str(key): int(value) for key, value in raw.get("reverse", {}).items()}
         if not cards or not reverse:
             raise CatalogError("the crforge catalog is empty")
@@ -94,10 +91,7 @@ class Catalog:
     def deck_entry(self, card_id: int) -> dict[str, Any]:
         """The catalog facts for one deck slot, including its available forms."""
 
-        return {
-            "name": self.name(card_id),
-            "forms": dict(self.forms.get(int(card_id), {})),
-        }
+        return {"name": self.name(card_id), "forms": dict(self.forms.get(int(card_id), {}))}
 
 
 def pack_card_parameter(

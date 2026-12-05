@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields, is_dataclass, replace
 import hashlib
-from pathlib import Path
 import time
-from typing import Any, Mapping
 import weakref
+from collections.abc import Mapping
+from dataclasses import dataclass, fields, is_dataclass, replace
+from pathlib import Path
+from typing import Any
 
 import torch
 
@@ -15,22 +16,21 @@ from ...battle_env import BattleEnvV1
 from ...competitive_release import available_release_names
 from ...contracts import ObservationV1
 from .checkpoint import load_actor_critic_checkpoint
+from .config import ModelConfigV4
 from .decoding import ShadowCandidateLegality, decode_action_sequence_v4, elixir_multiplier_from_match_scalars
 from .expert import POLICY_DECISION_TICKS
-from .config import ModelConfigV4
 from .factory import build_episode_tensorizer_v4, build_production_model_v4, production_semantic_bundle
 from .model import UniversalCardPolicyV4
 from .native_actions import DecodedActionSequenceV4
 from .tensorizer import UniversalObservationTensorizerV4
 from .tensors import (
-    ActiveEffectSetV4,
     CANDIDATE_DEPLOY,
+    ActiveEffectSetV4,
     PolicyOutputV4,
-    RelationEdgesV4,
     RecurrentPolicyStateV4,
+    RelationEdgesV4,
     UniversalSemanticBatchV4,
 )
-
 
 _POLICY_CUDA_GRAPH_EFFECT_CAPACITY = 512
 _POLICY_CUDA_GRAPH_RELATION_CAPACITY = 2048
@@ -72,7 +72,7 @@ def _copy_tensor_record_(target: object, source: object) -> None:
         raise ValueError("V4 CUDA Graph non-tensor input changed")
 
 
-def _pad_axis_one(value: torch.Tensor, capacity: int, pad_value: int | float | bool) -> torch.Tensor:
+def _pad_axis_one(value: torch.Tensor, capacity: int, pad_value: float | bool) -> torch.Tensor:
     count = int(value.shape[1])
     if count > capacity:
         raise ValueError(f"V4 CUDA Graph capacity exceeded: {count} > {capacity}")
@@ -356,16 +356,12 @@ class PolicySessionV4:
                 if match_scalars is not None
                 else {}
             )
-            legal = ShadowCandidateLegality(
-                host_batch.candidates,
-                self.tensorizer.config,
-                **extra,
-            ).candidate_mask()
+            legal = ShadowCandidateLegality(host_batch.candidates, self.tensorizer.config, **extra).candidate_mask()
             force_act = bool((legal & deploy).any().item())
             if force_act:
-                host_batch = replace(host_batch, candidates=replace(
-                    host_batch.candidates, mask=host_batch.candidates.mask & deploy
-                ))
+                host_batch = replace(
+                    host_batch, candidates=replace(host_batch.candidates, mask=host_batch.candidates.mask & deploy)
+                )
         episode_start = torch.tensor([self._first_decision], dtype=torch.bool, device=self.device)
         started_ns = time.perf_counter_ns()
         if self._cuda_graph is not None and not force_act:
@@ -373,7 +369,9 @@ class PolicySessionV4:
         else:
             model_batch = host_batch.to_model_input(self.device)
             if force_act:
-                context = self.model.forward(model_batch, self.state, episode_start=episode_start, validate=self.validate_tensors)
+                context = self.model.forward(
+                    model_batch, self.state, episode_start=episode_start, validate=self.validate_tensors
+                )
                 output = self.model.act_after_preselected_act(model_batch, context, validate=self.validate_tensors)
             elif self.sample:
                 output = self.model.sample_for_ppo_rollout(

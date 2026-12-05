@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, fields, is_dataclass
 import time
-from typing import Any, Mapping, Sequence, cast
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, fields, is_dataclass
+from typing import Any, cast
 
 import torch
 from torch import Tensor
@@ -12,8 +13,8 @@ from torch import Tensor
 from ...battle_env import BattleEnvV1
 from ...cr_native_env import NativeClashEnv, ResidentNativeClashEnv
 from ...resident_batch_vector import ResidentBatchCoordinatorV1, ResidentBatchNativeProxyV1
-from .expert import POLICY_DECISION_TICKS
 from .config import ModelConfigV4
+from .expert import POLICY_DECISION_TICKS
 from .factory import build_episode_tensorizers_v4, production_semantic_bundle
 from .league import LeagueEntryV4
 from .matchmaking import POLICY_HISTORY, POLICY_IL, ScheduledMatchupV4
@@ -39,7 +40,7 @@ class ClusterMatchAssignmentV4:
 class ResidentEngineV4:
     engine_index: int
     port: int
-    natives: tuple["RetryResidentNativeClashEnv", ...]
+    natives: tuple[RetryResidentNativeClashEnv, ...]
     coordinator: ResidentBatchCoordinatorV1
     environments: tuple[BattleEnvV1, ...]
     # The competitive release (None = pinned 15.535 block) and model config every

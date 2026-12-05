@@ -68,10 +68,7 @@ def build_episode(
     from native_runner.rich_telemetry_adapter import RuntimeEffectCatalog
     from native_runner.training.v4.expert import POLICY_DECISION_TICKS
     from native_runner.training.v4.factory import production_semantic_bundle
-    from native_runner.training.v4.policy_session import (
-        build_policy_session_v4,
-        load_policy_v4,
-    )
+    from native_runner.training.v4.policy_session import build_policy_session_v4, load_policy_v4
 
     if (port is None) == (native is None):
         raise ValueError("build_episode takes exactly one of port or native")
@@ -117,9 +114,7 @@ def build_episode(
         },
     )
     sessions = {
-        owner: build_policy_session_v4(
-            environment, policy.model, actor_owner=owner, device="cpu", sample=True
-        )
+        owner: build_policy_session_v4(environment, policy.model, actor_owner=owner, device="cpu", sample=True)
         for owner in (0, 1)
     }
 

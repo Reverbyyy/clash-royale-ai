@@ -96,8 +96,12 @@ def _decision_record(
             }
             for owner, observation in sorted(observations.items())
         },
-        "rewards": {str(owner): float(value) for owner, value in sorted(rewards.items(), key=lambda item: str(item[0]))},
-        "terminated": {str(key): bool(value) for key, value in sorted(terminated.items(), key=lambda item: str(item[0]))},
+        "rewards": {
+            str(owner): float(value) for owner, value in sorted(rewards.items(), key=lambda item: str(item[0]))
+        },
+        "terminated": {
+            str(key): bool(value) for key, value in sorted(terminated.items(), key=lambda item: str(item[0]))
+        },
         "truncated": {str(key): bool(value) for key, value in sorted(truncated.items(), key=lambda item: str(item[0]))},
     }
 
@@ -312,9 +316,7 @@ def run(
         checkpoint=checkpoint, seed=seed, deck=deck, forms=forms
     )
     try:
-        resident_records, replay = _play(
-            resident_env, resident_obs, resident_sessions, decisions=decisions, lean=lean
-        )
+        resident_records, replay = _play(resident_env, resident_obs, resident_sessions, decisions=decisions, lean=lean)
     finally:
         resident_close()
 
@@ -342,9 +344,7 @@ def run(
     bridge_ms: list[float] = []
     paired: list[float] = []
     try:
-        resident_ms, bridge_ms, paired = _paired_timing(
-            resident_env, bridge_env, lean=lean, replay=replay
-        )
+        resident_ms, bridge_ms, paired = _paired_timing(resident_env, bridge_env, lean=lean, replay=replay)
     finally:
         resident_close()
         bridge_close()
@@ -423,10 +423,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parity = report["parity"]
     throughput = report["throughput"]
-    print(
-        f"parity: {parity['decisions_compared']} decisions, "
-        f"{'identical' if parity['identical'] else 'DIVERGED'}"
-    )
+    print(f"parity: {parity['decisions_compared']} decisions, {'identical' if parity['identical'] else 'DIVERGED'}")
     if not parity["identical"]:
         first = parity["mismatches"][0] if parity["mismatches"] else {}
         print(f"  first divergence at decision {first.get('decision')}: fields {first.get('fields')}")

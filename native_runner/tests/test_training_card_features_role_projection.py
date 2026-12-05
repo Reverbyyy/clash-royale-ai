@@ -19,19 +19,10 @@ from native_runner.training.v4.catalog import normal_mode_card_specs
 def _rows() -> tuple[dict[str, object], dict[str, CardFeatureRow]]:
     native = build_card_catalog()
     logic = build_static_card_logic_catalog(card_catalog=native)
-    scoped = normal_mode_card_specs(
-        native.by_id,
-        require_frozen_baseline=True,
-    )
+    scoped = normal_mode_card_specs(native.by_id, require_frozen_baseline=True)
     specs = {spec.name: spec for spec in scoped.values()}
-    rows_by_id = build_card_feature_rows(
-        scoped,
-        static_logic=logic,
-        ability_specs=native.abilities,
-    )
-    return specs, {
-        name: rows_by_id[spec.card_id] for name, spec in specs.items()
-    }
+    rows_by_id = build_card_feature_rows(scoped, static_logic=logic, ability_specs=native.abilities)
+    return specs, {name: rows_by_id[spec.card_id] for name, spec in specs.items()}
 
 
 def test_base_damage_and_tower_ratio_share_one_concrete_carrier() -> None:
@@ -50,13 +41,7 @@ def test_base_damage_and_tower_ratio_share_one_concrete_carrier() -> None:
 
 
 @pytest.mark.parametrize(
-    (
-        "name",
-        "damage",
-        "damage_per_second",
-        "duration_ms",
-        "tower_ratio",
-    ),
+    ("name", "damage", "damage_per_second", "duration_ms", "tower_ratio"),
     (
         ("Poison", 92.0, 92.0, 8_000.0, 0.23),
         ("Tornado", 84.0, 153.0, 1_050.0, 0.30),
@@ -65,11 +50,7 @@ def test_base_damage_and_tower_ratio_share_one_concrete_carrier() -> None:
     ),
 )
 def test_periodic_damage_uses_linked_buff_and_area_lifetime(
-    name: str,
-    damage: float,
-    damage_per_second: float,
-    duration_ms: float,
-    tower_ratio: float,
+    name: str, damage: float, damage_per_second: float, duration_ms: float, tower_ratio: float
 ) -> None:
     specs, rows = _rows()
     spec = specs[name]
@@ -80,11 +61,7 @@ def test_periodic_damage_uses_linked_buff_and_area_lifetime(
     assert row.effect_duration_ms == pytest.approx(duration_ms)
     assert row.crown_tower_damage_ratio == pytest.approx(tower_ratio)
 
-    packed = pack_static_features(
-        spec,
-        row,
-        width=len(CARD_STATIC_FEATURE_NAMES),
-    )
+    packed = pack_static_features(spec, row, width=len(CARD_STATIC_FEATURE_NAMES))
     assert packed[2] == pytest.approx(damage / 1_000.0)
     assert packed[3] == pytest.approx(damage_per_second / 1_000.0)
     assert packed[12] == pytest.approx(duration_ms / 60_000.0)
@@ -99,11 +76,7 @@ def test_attack_sequence_supplies_berserker_primary_damage() -> None:
     assert row.level_damage == 102.0
     assert row.special_damage == 0.0
     assert row.effect_duration_ms == 0.0
-    packed = pack_static_features(
-        specs["Berserker"],
-        row,
-        width=len(CARD_STATIC_FEATURE_NAMES),
-    )
+    packed = pack_static_features(specs["Berserker"], row, width=len(CARD_STATIC_FEATURE_NAMES))
     assert packed[3] == pytest.approx(0.170)
     assert row.attack_sequence_hit_count == 3
     assert packed[30] == pytest.approx(0.3)

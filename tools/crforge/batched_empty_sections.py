@@ -140,10 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timing-samples", type=int, default=10)
     parser.add_argument("--verify-lanes", type=int, default=32, help="lanes compared every step after step 0")
     parser.add_argument(
-        "--warmup-steps",
-        type=int,
-        default=60,
-        help="WAIT-only decisions before the loop, past the start cooldown",
+        "--warmup-steps", type=int, default=60, help="WAIT-only decisions before the loop, past the start cooldown"
     )
     parser.add_argument("--play-rate", type=float, default=0.5)
     parser.add_argument("--seed", type=int, default=1)
@@ -169,7 +166,10 @@ def main(argv: list[str] | None = None) -> int:
         _step(vector, rng, 0.0)
     encoder.encode(batch)
     token_count = (
-        int(config.max_towers) + int(config.max_own_cards) + int(config.max_opponent_cards) + int(config.max_battle_groups)
+        int(config.max_towers)
+        + int(config.max_own_cards)
+        + int(config.max_opponent_cards)
+        + int(config.max_battle_groups)
     )
 
     mismatches: list[str] = []
@@ -228,9 +228,7 @@ def main(argv: list[str] | None = None) -> int:
                 tensorizer._active_effects(
                     observation, child_index_by_entity=child_index, tower_index_by_entity=tower_index
                 )
-                tensorizer._events(
-                    observation, group_index_by_entity=group_index, tower_token_by_entity=tower_index
-                )
+                tensorizer._events(observation, group_index_by_entity=group_index, tower_token_by_entity=tower_index)
 
         batched_samples = [_timed(batched, args.timing_repeats) for _ in range(args.timing_samples)]
         oracle_samples = [_timed(oracle, args.timing_repeats) for _ in range(args.timing_samples)]

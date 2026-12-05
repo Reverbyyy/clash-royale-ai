@@ -8,13 +8,13 @@ import concurrent.futures
 import json
 import socket
 import subprocess
+
+# Also support direct execution by the node launcher.
+import sys
 import time
 from pathlib import Path
 from typing import Any
 
-
-# Also support direct execution by the node launcher.
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from native_runner.local_config import setting
 
@@ -125,7 +125,7 @@ def control(port: int, command: str, timeout: float = 5.0) -> dict[str, Any]:
         while True:
             try:
                 chunk = sock.recv(65536)
-            except socket.timeout:
+            except TimeoutError:
                 break
             if not chunk:
                 break

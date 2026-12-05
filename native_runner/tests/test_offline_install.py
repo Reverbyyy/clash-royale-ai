@@ -104,14 +104,19 @@ def test_changed_resources_trigger_rollback(setup_install, monkeypatch):
 
 def test_incomplete_original_update_stops_before_device_changes(setup_install, monkeypatch):
     apk, receipt, _ = setup_install
+
     def incomplete(*args):
         raise ValueError("incomplete update")
+
     monkeypatch.setattr(install, "validate_resources", incomplete)
     device = Device([])
     with pytest.raises(ValueError, match="incomplete"):
         install.install(device, apk, receipt)
     assert not receipt.exists()
-    assert not any(isinstance(c, str) and c.startswith(("am force-stop", "cp ", "mkdir", "pm uninstall", "install ")) for c in device.calls)
+    assert not any(
+        isinstance(c, str) and c.startswith(("am force-stop", "cp ", "mkdir", "pm uninstall", "install "))
+        for c in device.calls
+    )
 
 
 def test_restore_rejects_arbitrary_device_path():
@@ -140,7 +145,10 @@ def test_check_original_game_reads_apk_and_resources_without_replacing_app(monke
     result = install.check_original_game(device, apk)
     assert result["original_apk_verified"] is True
     assert result["resource_files_verified"] == 1
-    assert not any(isinstance(c, str) and c.startswith(("am force-stop", "cp ", "mkdir", "pm uninstall", "install ")) for c in device.calls)
+    assert not any(
+        isinstance(c, str) and c.startswith(("am force-stop", "cp ", "mkdir", "pm uninstall", "install "))
+        for c in device.calls
+    )
 
 
 def test_check_original_game_rejects_wrong_apk_before_device_access(monkeypatch, tmp_path):

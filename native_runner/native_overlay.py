@@ -15,22 +15,22 @@ normal MuMu/ADB endpoint.
 from __future__ import annotations
 
 import argparse
-from collections import deque
-from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import dataclass
 import json
 import math
 import os
 import time
-from typing import Any, Callable, Iterable, Mapping
+from collections import deque
+from collections.abc import Callable, Iterable, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass
+from typing import Any
 
 from .arena import OccupiedFootprintV1, card_placement_legal_world, native_building_footprint
 from .building_placement_profiles import building_placement_profile
 from .card_specs import build_card_catalog
-from .cr_native_env import AbilityAction, COMMAND_CONSUMPTION_STEPS, HandAction, NativeClashEnv, RunnerError
+from .cr_native_env import COMMAND_CONSUMPTION_STEPS, AbilityAction, HandAction, NativeClashEnv, RunnerError
 from .local_config import setting
 from .normal_form_evidence import NORMAL_MODE_HERO_FORM_TO_BASE_CARD
-
 
 TARGET_WINDOW_TITLE = setting("CR_VM_NAME")
 ALLOWED_WINDOW_TITLES = (TARGET_WINDOW_TITLE,) if TARGET_WINDOW_TITLE else ()
@@ -257,8 +257,12 @@ def arena_source_to_world(source_x: float, source_y: float) -> tuple[int, int]:
 
 
 def nearest_legal_placement(
-    observation: Mapping[str, Any], card: Mapping[str, Any], owner: int,
-    requested_x: int, requested_y: int, card_specs: Mapping[int, Any],
+    observation: Mapping[str, Any],
+    card: Mapping[str, Any],
+    owner: int,
+    requested_x: int,
+    requested_y: int,
+    card_specs: Mapping[int, Any],
 ) -> tuple[int, int]:
     """Snap a manual click to a legal tile while preserving its tower side."""
 
@@ -281,8 +285,9 @@ def nearest_legal_placement(
     form_code = int(raw_form or 0)
     form = "evolution" if form_code == 1 else "base"
 
-    tower_layout = {(tower_owner, x, y): (kind, 4 if kind == "king" else 3)
-                    for _id, tower_owner, kind, x, y in TOWER_LAYOUT}
+    tower_layout = {
+        (tower_owner, x, y): (kind, 4 if kind == "king" else 3) for _id, tower_owner, kind, x, y in TOWER_LAYOUT
+    }
     live_towers: set[tuple[int, int, int]] = set()
     tower_footprints: list[OccupiedFootprintV1] = []
     own_tower_footprints: list[OccupiedFootprintV1] = []
@@ -309,9 +314,11 @@ def nearest_legal_placement(
             continue
         footprint = native_building_footprint(object_spec)
         if footprint is not None:
-            building_footprints.append(OccupiedFootprintV1(
-                position[1], position[2], footprint.width_tiles, footprint.height_tiles, f"building:{object_id}"
-            ))
+            building_footprints.append(
+                OccupiedFootprintV1(
+                    position[1], position[2], footprint.width_tiles, footprint.height_tiles, f"building:{object_id}"
+                )
+            )
     destroyed_lanes = tuple(
         kind.removeprefix("princess_")
         for _id, tower_owner, kind, x, y in TOWER_LAYOUT
@@ -322,14 +329,16 @@ def nearest_legal_placement(
     sign = 1 if owner == 0 else -1
     own_zone = spec.target_schema.placement_mask_key in {"own_deployment_zone", "own_territory", "own_territory_area"}
     across_river = own_zone and (
-        (owner == 0 and requested_y >= 17 * CELL_UNITS)
-        or (owner == 1 and requested_y < 15 * CELL_UNITS)
+        (owner == 0 and requested_y >= 17 * CELL_UNITS) or (owner == 1 and requested_y < 15 * CELL_UNITS)
     )
     clicked_tower = next(
-        (tower for tower in own_tower_footprints
-         if tower.source.startswith("tower:")
-         and abs(requested_x - tower.center_x_units) * 2 < tower.width_tiles * CELL_UNITS
-         and abs(requested_y - tower.center_y_units) * 2 < tower.height_tiles * CELL_UNITS),
+        (
+            tower
+            for tower in own_tower_footprints
+            if tower.source.startswith("tower:")
+            and abs(requested_x - tower.center_x_units) * 2 < tower.width_tiles * CELL_UNITS
+            and abs(requested_y - tower.center_y_units) * 2 < tower.height_tiles * CELL_UNITS
+        ),
         None,
     )
 
@@ -343,17 +352,19 @@ def nearest_legal_placement(
             half_height = clicked_tower.height_tiles * CELL_UNITS / 2
             behind = requested_y >= center if owner == 1 else requested_y <= center
             preferred = (
-                position[1] >= center + half_height if owner == 1 else position[1] <= center - half_height
-            ) if behind else (
-                position[1] <= center - half_height if owner == 1 else position[1] >= center + half_height
+                (position[1] >= center + half_height if owner == 1 else position[1] <= center - half_height)
+                if behind
+                else (position[1] <= center - half_height if owner == 1 else position[1] >= center + half_height)
             )
             return 0 if preferred else 1, distance, abs(dx), position[1], position[0]
         return distance, abs(dx), 0, position[1], position[0]
 
     candidates = sorted(
         (
-            (x * CELL_UNITS + CELL_UNITS // 2 + round(offset_x * sign * CELL_UNITS),
-             y * CELL_UNITS + CELL_UNITS // 2 + round(offset_y * sign * CELL_UNITS))
+            (
+                x * CELL_UNITS + CELL_UNITS // 2 + round(offset_x * sign * CELL_UNITS),
+                y * CELL_UNITS + CELL_UNITS // 2 + round(offset_y * sign * CELL_UNITS),
+            )
             for y in range(WORLD_HEIGHT // CELL_UNITS)
             for x in range(WORLD_WIDTH // CELL_UNITS)
         ),
@@ -361,8 +372,13 @@ def nearest_legal_placement(
     )
     for position in candidates:
         if card_placement_legal_world(
-            spec, owner, position, form=form, destroyed_enemy_princess_lanes=destroyed_lanes,
-            active_tower_footprints=tower_footprints, occupied_building_footprints=building_footprints,
+            spec,
+            owner,
+            position,
+            form=form,
+            destroyed_enemy_princess_lanes=destroyed_lanes,
+            active_tower_footprints=tower_footprints,
+            occupied_building_footprints=building_footprints,
         ):
             return position
     return requested_x, requested_y
@@ -607,7 +623,12 @@ class NativeOverlayApp:
     TRANSPARENT_COLOR = "#010203"
 
     def __init__(
-        self, env: NativeClashEnv, *, poll_milliseconds: int = 200, window_title: str = TARGET_WINDOW_TITLE, owner: int | None = None
+        self,
+        env: NativeClashEnv,
+        *,
+        poll_milliseconds: int = 200,
+        window_title: str = TARGET_WINDOW_TITLE,
+        owner: int | None = None,
     ) -> None:
         if os.name != "nt":
             raise OverlayError("native overlay requires Windows")
@@ -954,7 +975,9 @@ class NativeOverlayApp:
             hidden = self.owner is not None and owner != self.owner and self.mask_model_hud_var.get()
             button.configure(
                 text=f"{'上方' if owner == 0 else '下方'}技能：已隐藏" if hidden else control.text,
-                state="normal" if allowed and control.ready and (self.owner is None or owner == self.owner) else "disabled",
+                state="normal"
+                if allowed and control.ready and (self.owner is None or owner == self.owner)
+                else "disabled",
                 bg="#7c3aed" if control.ready and not hidden else "#3f3f46",
             )
 
@@ -1065,18 +1088,14 @@ class NativeOverlayApp:
         if card.get("cost") is not None and int(card["cost"]) * 10_000 > int(player["elixirRaw"]):
             raise RunnerError("当前圣水不足")
 
-        world_x, world_y = nearest_legal_placement(
-            before, card, selection.owner, world_x, world_y, self.card_specs
-        )
+        world_x, world_y = nearest_legal_placement(before, card, selection.owner, world_x, world_y, self.card_specs)
 
         hand_action = HandAction(owner=selection.owner, hand_index=selection.hand_index, x=world_x, y=world_y)
         if self.owner is not None:
             # Human vs AI: target the same next-tick input plus 20-tick native
             # command interval used for the model's immediate play.
             self.env.queue_hand_action_at(
-                hand_action,
-                execute_tick=int(before["tick"]) + COMMAND_CONSUMPTION_STEPS,
-                clamp_late=True,
+                hand_action, execute_tick=int(before["tick"]) + COMMAND_CONSUMPTION_STEPS, clamp_late=True
             )
         else:
             self.env.play_immediate(hand_action)
@@ -1085,8 +1104,14 @@ class NativeOverlayApp:
         while time.monotonic() < deadline:
             time.sleep(0.04)
             last = self.env.observe()
-            current = next((card for card in _player(last, selection.owner)["hand"]
-                            if int(card["handIndex"]) == selection.hand_index), None)
+            current = next(
+                (
+                    card
+                    for card in _player(last, selection.owner)["hand"]
+                    if int(card["handIndex"]) == selection.hand_index
+                ),
+                None,
+            )
             if current is None or int(current["cardId"]) != selection.card_id:
                 return PlayResult("accepted", selection, world_x, world_y, "native hand rotated")
             status = self.env.status()
@@ -1230,8 +1255,7 @@ class NativeOverlayApp:
         if not self._mask_items:
             self._mask_items = [
                 self.canvas.create_rectangle(
-                    rect.left, rect.top, rect.right, rect.bottom,
-                    fill="#10151f", outline="", tags="model-mask",
+                    rect.left, rect.top, rect.right, rect.bottom, fill="#10151f", outline="", tags="model-mask"
                 )
                 for rect in rects
             ]

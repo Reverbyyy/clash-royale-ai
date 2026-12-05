@@ -5,7 +5,7 @@ from pathlib import Path
 
 from crforge_bridge.catalog import Catalog
 from native_runner.card_specs import build_card_catalog
-from native_runner.match_factory import MatchConfig, ROYAL_GIANT_DECK, STANDARD_DECK
+from native_runner.match_factory import ROYAL_GIANT_DECK, STANDARD_DECK, MatchConfig
 from native_runner.semantic_subset import SEMANTIC_BASELINE_DECK
 
 CATALOG_PATH = Path(__file__).resolve().parents[1] / "data" / "competitive" / "crforge_catalog.json"
@@ -21,10 +21,7 @@ def test_every_deck_card_has_a_crforge_row_name() -> None:
         "MatchConfig.deck0": MatchConfig().deck0,
         "MatchConfig.deck1": MatchConfig().deck1,
     }
-    missing = {
-        name: [card_id for card_id in deck if card_id not in catalog.cards]
-        for name, deck in decks.items()
-    }
+    missing = {name: [card_id for card_id in deck if card_id not in catalog.cards] for name, deck in decks.items()}
     assert not {name: cards for name, cards in missing.items() if cards}, (
         "deck cards missing from crforge_catalog.json: " + json.dumps(missing, sort_keys=True)
     )

@@ -12,12 +12,7 @@ class _RecordingResidentClient(ResidentNativeClashEnv):
         super().__init__(env_id)
         self.commands: list[str] = []
 
-    def _raw_request(
-        self,
-        command: str,
-        *,
-        _read_retry_count: int = 2,
-    ) -> dict[str, Any]:
+    def _raw_request(self, command: str, *, _read_retry_count: int = 2) -> dict[str, Any]:
         del _read_retry_count
         self.commands.append(command)
         return {"ok": True, "command": command}
@@ -29,10 +24,7 @@ def test_resident_client_prefixes_slot_commands_only() -> None:
     assert env.status()["command"] == "env 3 status"
     assert env.step(7)["command"] == "env 3 step 7"
     assert env._request("attest")["command"] == "attest"
-    assert (
-        env._request("env 3 status", _read_retry_count=1)["command"]
-        == "env 3 status"
-    )
+    assert env._request("env 3 status", _read_retry_count=1)["command"] == "env 3 status"
 
 
 def test_resident_client_rejects_invalid_slot_and_closes_once() -> None:

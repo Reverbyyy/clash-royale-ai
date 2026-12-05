@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields, replace
 import math
+from dataclasses import dataclass, fields, replace
+
 import torch
 from torch import Tensor
 
 from .learning import generalized_advantage_estimate
-from .tensors import ActionSequenceV4, GATE_ACT, RecurrentPolicyStateV4, UniversalSemanticBatchV4
+from .tensors import GATE_ACT, ActionSequenceV4, RecurrentPolicyStateV4, UniversalSemanticBatchV4
 
 
 def _time_batch(value: Tensor, shape: tuple[int, int], label: str) -> None:
@@ -103,7 +104,7 @@ class StoredRolloutV4:
             if not math.isfinite(value) or value <= 0.0:
                 raise ValueError(f"rollout {label} must be finite and positive")
 
-    def select_lanes(self, indices: Tensor) -> "StoredRolloutV4":
+    def select_lanes(self, indices: Tensor) -> StoredRolloutV4:
         if indices.ndim != 1 or indices.dtype != torch.long:
             raise ValueError("rollout lane indices must be long [N]")
 

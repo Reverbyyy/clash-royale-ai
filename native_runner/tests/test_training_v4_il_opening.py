@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import replace
 import pickle
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -11,14 +11,16 @@ from native_runner.training.v4.async_cluster_self_play import (
     _elixir_overflow_penalty_transition_v4,
     _frozen_opponent_opening_force_owner_v4,
 )
-from native_runner.training.v4.matchmaking import POLICY_IL, POLICY_HISTORY
+from native_runner.training.v4.matchmaking import POLICY_HISTORY, POLICY_IL
 
 
-def opening(*, learner=0, tick=300, counts=(0, 0), policy=POLICY_IL,
-            il_timeout=15, general_timeout=None):
+def opening(*, learner=0, tick=300, counts=(0, 0), policy=POLICY_IL, il_timeout=15, general_timeout=None):
     return _frozen_opponent_opening_force_owner_v4(
-        current_owners=(learner,), active_actions=counts, tick=tick,
-        after_seconds=general_timeout, policy_matchup=policy,
+        current_owners=(learner,),
+        active_actions=counts,
+        tick=tick,
+        after_seconds=general_timeout,
+        policy_matchup=policy,
         il_after_seconds=il_timeout,
     )
 
@@ -47,10 +49,17 @@ def test_il_first_action_permanently_disables_force(learner):
 
 def test_il_only_timeout_does_not_force_fixed_u460_or_self_play():
     assert opening(policy=POLICY_HISTORY, tick=3600) is None
-    assert _frozen_opponent_opening_force_owner_v4(
-        current_owners=(0, 1), active_actions=(0, 0), tick=3600,
-        after_seconds=None, policy_matchup="current-current", il_after_seconds=15,
-    ) is None
+    assert (
+        _frozen_opponent_opening_force_owner_v4(
+            current_owners=(0, 1),
+            active_actions=(0, 0),
+            tick=3600,
+            after_seconds=None,
+            policy_matchup="current-current",
+            il_after_seconds=15,
+        )
+        is None
+    )
 
 
 def test_disabled_default_and_legacy_eval_timeout_are_preserved():
@@ -67,9 +76,7 @@ def test_invalid_il_timeout_is_rejected(timeout):
 def test_il_timeout_survives_segment_spec_and_remote_worker_transport(monkeypatch):
     from native_runner.training.v4 import remote_ppo_worker_server as server
 
-    spec = AsyncResidentEngineSpecV4(
-        engine_index=0, cpu=0, force_il_opponent_opening_after_seconds=15,
-    )
+    spec = AsyncResidentEngineSpecV4(engine_index=0, cpu=0, force_il_opponent_opening_after_seconds=15)
     spec = pickle.loads(pickle.dumps(replace(spec, segment_decision_steps=160)))
     assert spec.force_frozen_opponent_opening_after_seconds is None
     assert spec.force_il_opponent_opening_after_seconds == 15
@@ -77,10 +84,17 @@ def test_il_timeout_survives_segment_spec_and_remote_worker_transport(monkeypatc
     monkeypatch.setattr(server, "_prepare_worker_process", lambda _: None)
     monkeypatch.setattr(server, "_engine_worker", lambda *args: captured.append(args))
     request = dict(
-        spec=spec, assignments=(), gamma_per_decision=0.9997, shaping_beta=0.15,
-        mutual_elixir_overflow_penalty=0.0075, mutual_elixir_overflow_grace=2.0,
-        unilateral_elixir_overflow_penalty=0.01875, elixir_overflow_step_penalty_cap=0.3,
-        policy_state_id="test", validate_tensors=False, max_decision_steps=1204,
+        spec=spec,
+        assignments=(),
+        gamma_per_decision=0.9997,
+        shaping_beta=0.15,
+        mutual_elixir_overflow_penalty=0.0075,
+        mutual_elixir_overflow_grace=2.0,
+        unilateral_elixir_overflow_penalty=0.01875,
+        elixir_overflow_step_penalty_cap=0.3,
+        policy_state_id="test",
+        validate_tensors=False,
+        max_decision_steps=1204,
     )
     server._run_worker(SimpleNamespace(), request, -1)
     assert captured[0][1].force_il_opponent_opening_after_seconds == 15
@@ -88,10 +102,17 @@ def test_il_timeout_survives_segment_spec_and_remote_worker_transport(monkeypatc
 
 def test_new_overflow_step_cap_is_shared_by_both_components():
     result = _elixir_overflow_penalty_transition_v4(
-        personal_wasted_elixir=100.0, personal_accrued_cost=0.0,
-        unilateral_wasted_elixir=100.0, unilateral_accrued_cost=0.0,
-        before_elixir=10.0, after_elixir=10.0, generated_elixir=0.5,
-        both_full=False, personal_coefficient=0.0075, personal_grace_elixir=2.0,
-        unilateral_coefficient=0.01875, step_penalty_cap=0.3,
+        personal_wasted_elixir=100.0,
+        personal_accrued_cost=0.0,
+        unilateral_wasted_elixir=100.0,
+        unilateral_accrued_cost=0.0,
+        before_elixir=10.0,
+        after_elixir=10.0,
+        generated_elixir=0.5,
+        both_full=False,
+        personal_coefficient=0.0075,
+        personal_grace_elixir=2.0,
+        unilateral_coefficient=0.01875,
+        step_penalty_cap=0.3,
     )
     assert sum(result[4:]) == pytest.approx(0.3)

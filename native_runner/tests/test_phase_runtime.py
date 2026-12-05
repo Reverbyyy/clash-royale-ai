@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from native_runner.tests.asset_helpers import user_apk_bytes
-
 import hashlib
 import struct
 
@@ -33,21 +31,11 @@ from native_runner.phase_runtime import (
     scale_effect_value,
     stage_from_durations,
 )
+from native_runner.tests.asset_helpers import user_apk_bytes
 
 
-def _event(
-    sequence: int,
-    tick: int,
-    kind: PhaseHookKind,
-    **values: object,
-) -> PhaseHookEvent:
-    return PhaseHookEvent(
-        sequence=sequence,
-        tick=tick,
-        kind=kind,
-        entity_key=(0, 7, 0),
-        **values,
-    )
+def _event(sequence: int, tick: int, kind: PhaseHookKind, **values: object) -> PhaseHookEvent:
+    return PhaseHookEvent(sequence=sequence, tick=tick, kind=kind, entity_key=(0, 7, 0), **values)
 
 
 def test_exact_build_and_hook_fingerprints_match_libg() -> None:
@@ -91,10 +79,7 @@ def test_host_ring_cursor_only_fails_for_an_unconsumed_rollover_gap() -> None:
     assert window.has_unconsumed_gap(20) is False
     assert window.usable_from(20) is True
     assert window.has_unconsumed_gap(4_116) is False
-    assert (
-        PhaseRuntimeWindowV1.from_mapping(window.to_mapping())
-        == window
-    )
+    assert PhaseRuntimeWindowV1.from_mapping(window.to_mapping()) == window
 
     with pytest.raises(PhaseRuntimeError, match="rejecting native facts"):
         PhaseRuntimeWindowV1(
@@ -137,30 +122,15 @@ def test_classic_movement_charge_is_not_inferno_damage_ramp() -> None:
 
 
 @pytest.mark.parametrize(
-    "identity",
-    [
-        DamageRampIdentity.INFERNO_DRAGON,
-        DamageRampIdentity.INFERNO_TOWER,
-        DamageRampIdentity.MIGHTY_MINER,
-    ],
+    "identity", [DamageRampIdentity.INFERNO_DRAGON, DamageRampIdentity.INFERNO_TOWER, DamageRampIdentity.MIGHTY_MINER]
 )
 def test_inferno_damage_ramp_stage_and_timer(identity: DamageRampIdentity) -> None:
-    spec = DamageRampSpec(
-        identity=identity,
-        stage_durations_ms=(2_000, 2_000, 2_000),
-        stage_damage=(29, 99, 349),
-    )
+    spec = DamageRampSpec(identity=identity, stage_durations_ms=(2_000, 2_000, 2_000), stage_damage=(29, 99, 349))
     assert stage_from_durations(1_999, spec.stage_durations_ms) == 0
     assert stage_from_durations(2_000, spec.stage_durations_ms) == 1
     assert stage_from_durations(4_000, spec.stage_durations_ms) == 2
 
-    ramp = resolve_damage_ramp(
-        raw_stage=1,
-        timeline_ms=2_500,
-        target_locked=True,
-        attack_step_native_ms=35,
-        spec=spec,
-    )
+    ramp = resolve_damage_ramp(raw_stage=1, timeline_ms=2_500, target_locked=True, attack_step_native_ms=35, spec=spec)
     assert ramp is not None
     assert ramp.identity == identity
     assert ramp.stage == 1
@@ -199,25 +169,13 @@ def test_attack_projection_withholds_transiently_incoherent_damage_ramp() -> Non
     assert projection.state.charge_stage is None
     assert projection.state.charge_elapsed_ms is None
     assert projection.state.damage_multiplier is None
-    assert "derived charge fields were withheld" in " ".join(
-        projection.state.provenance.notes
-    )
+    assert "derived charge fields were withheld" in " ".join(projection.state.provenance.notes)
 
 
 def test_generic_attack_sequence_is_not_promoted_to_charge_stage() -> None:
-    spec = DamageRampSpec(
-        identity=DamageRampIdentity.OTHER,
-        stage_durations_ms=(1_000, 1_000),
-        stage_damage=(10, 20),
-    )
+    spec = DamageRampSpec(identity=DamageRampIdentity.OTHER, stage_durations_ms=(1_000, 1_000), stage_damage=(10, 20))
     assert (
-        resolve_damage_ramp(
-            raw_stage=1,
-            timeline_ms=1_500,
-            target_locked=True,
-            attack_step_native_ms=50,
-            spec=spec,
-        )
+        resolve_damage_ramp(raw_stage=1, timeline_ms=1_500, target_locked=True, attack_step_native_ms=50, spec=spec)
         is None
     )
 
@@ -234,13 +192,7 @@ def test_electrical_full_stop_interrupt_requires_exact_consumer_confirmation() -
             hit_speed_multiplier=-100,
             speed_multiplier=-100,
         ),
-        _event(
-            3,
-            101,
-            PhaseHookKind.ATTACK_SCALE,
-            input_step=50,
-            output_step=0,
-        ),
+        _event(3, 101, PhaseHookKind.ATTACK_SCALE, input_step=50, output_step=0),
         _event(
             4,
             101,
@@ -275,33 +227,17 @@ def test_electrical_full_stop_interrupt_requires_exact_consumer_confirmation() -
     assert projection.state.phase == AttackPhase.INTERRUPTED
     assert projection.state.interrupted is True
     assert projection.interrupt is not None
-    assert (
-        projection.state.provenance.field_evidence["phase"]
-        == SemanticEvidenceLevel.NATIVE_DERIVED
-    )
-    assert "destructive timeline reset" in " ".join(
-        projection.state.provenance.notes
-    )
+    assert projection.state.provenance.field_evidence["phase"] == SemanticEvidenceLevel.NATIVE_DERIVED
+    assert "destructive timeline reset" in " ".join(projection.state.provenance.notes)
 
 
 def test_ice_slow_does_not_become_electrical_interrupt() -> None:
     events = (
         _event(1, 10, PhaseHookKind.ATTACK_START),
         _event(
-            2,
-            11,
-            PhaseHookKind.EFFECT_APPLY,
-            buff_global_id=9_000_003,
-            hit_speed_multiplier=-30,
-            speed_multiplier=-30,
+            2, 11, PhaseHookKind.EFFECT_APPLY, buff_global_id=9_000_003, hit_speed_multiplier=-30, speed_multiplier=-30
         ),
-        _event(
-            3,
-            11,
-            PhaseHookKind.ATTACK_SCALE,
-            input_step=50,
-            output_step=35,
-        ),
+        _event(3, 11, PhaseHookKind.ATTACK_SCALE, input_step=50, output_step=35),
     )
     assert correlate_attack_interrupts(events) == ()
 
@@ -366,10 +302,7 @@ def test_snapshot_only_ambiguous_attack_phase_fails_closed() -> None:
         )
     )
     assert projection.state.phase == AttackPhase.UNKNOWN
-    assert (
-        projection.state.provenance.field_evidence["phase"]
-        == SemanticEvidenceLevel.UNKNOWN
-    )
+    assert projection.state.provenance.field_evidence["phase"] == SemanticEvidenceLevel.UNKNOWN
 
 
 def test_attack_sequence_progress_and_decay_remain_distinct_runtime_state() -> None:
@@ -398,10 +331,7 @@ def test_attack_sequence_progress_and_decay_remain_distinct_runtime_state() -> N
     assert projection.state.sequence_progress_limit == 50
     assert projection.state.sequence_decay_remaining_ms == 3_500
     assert projection.state.sequence_decay_duration_ms == 7_000
-    assert (
-        projection.state.provenance.field_evidence["sequence_progress"]
-        == SemanticEvidenceLevel.NATIVE_AUTHORITATIVE
-    )
+    assert projection.state.provenance.field_evidence["sequence_progress"] == SemanticEvidenceLevel.NATIVE_AUTHORITATIVE
 
 
 def test_movement_runtime_uses_delta_and_keeps_classic_charge_separate() -> None:

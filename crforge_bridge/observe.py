@@ -187,13 +187,7 @@ def _nearest_card_id(catalog: Catalog, row_name: str) -> int | None:
 
 
 def entity_rows(
-    observation: list[int],
-    schema,
-    vocabulary,
-    catalog: Catalog,
-    *,
-    rows: list[Row] | None = None,
-    seat: int = 0,
+    observation: list[int], schema, vocabulary, catalog: Catalog, *, rows: list[Row] | None = None, seat: int = 0
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[Row]]:
     """Decode one seat's objects into (ordinary facts, rich facts, rows).
 
@@ -224,9 +218,7 @@ def entity_rows(
         target_native_id = row.target_id + 1 if row.target_id >= 0 else None
         target_owner = owner_by_id.get(row.target_id) if row.target_id >= 0 else None
         target_key = (
-            [target_owner, -2, target_native_id]
-            if target_native_id is not None and target_owner is not None
-            else None
+            [target_owner, -2, target_native_id] if target_native_id is not None and target_owner is not None else None
         )
         hp = None if row.hp == UNKNOWN else row.hp
         max_hp = None if row.max_hp == UNKNOWN else row.max_hp
@@ -303,14 +295,7 @@ def entity_rows(
     return objects, rich, visible_rows
 
 
-def player_facts(
-    observation: list[int],
-    schema,
-    vocabulary,
-    catalog: Catalog,
-    *,
-    owner: int,
-) -> dict[str, Any]:
+def player_facts(observation: list[int], schema, vocabulary, catalog: Catalog, *, owner: int) -> dict[str, Any]:
     """One player's private facts from that player's own seat observation."""
 
     names = vocabulary.names()
@@ -392,9 +377,7 @@ def player_facts(
     # seat header's per-slot flag is the authoritative projection: without it a
     # policy can replay a card the engine has promised and get CARD_PENDING.
     pending_hand_slots = [
-        hand_index
-        for hand_index in range(4)
-        if int(observation[schema.H_HAND_PENDING + hand_index]) > 0
+        hand_index for hand_index in range(4) if int(observation[schema.H_HAND_PENDING + hand_index]) > 0
     ]
     pending: list[dict[str, Any]] = []
     pending_count = int(observation[schema.H_PENDING_COUNT])
@@ -455,12 +438,7 @@ def _combat_events(tick: int, generation: int, state_epoch: int) -> dict[str, An
 
 
 def rich_envelope(
-    *,
-    tick: int,
-    generation: int,
-    state_epoch: int,
-    rich_objects: list[dict[str, Any]],
-    players: list[dict[str, Any]],
+    *, tick: int, generation: int, state_epoch: int, rich_objects: list[dict[str, Any]], players: list[dict[str, Any]]
 ) -> dict[str, Any]:
     """The minimal v3 rich envelope the native validators accept.
 
@@ -498,15 +476,7 @@ def empty_player(owner: int) -> dict[str, Any]:
 
 
 def atomic_envelope(
-    *,
-    tick: int,
-    generation: int,
-    state_epoch: int,
-    objects,
-    rich_objects,
-    players,
-    rich_players,
-    ended: bool,
+    *, tick: int, generation: int, state_epoch: int, objects, rich_objects, players, rich_players, ended: bool
 ) -> dict[str, Any]:
     return {
         "ok": True,
@@ -530,10 +500,6 @@ def atomic_envelope(
             "players": players,
         },
         "rich": rich_envelope(
-            tick=tick,
-            generation=generation,
-            state_epoch=state_epoch,
-            rich_objects=rich_objects,
-            players=rich_players,
+            tick=tick, generation=generation, state_epoch=state_epoch, rich_objects=rich_objects, players=rich_players
         ),
     }

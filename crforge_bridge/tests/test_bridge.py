@@ -1,16 +1,16 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import socket
 import threading
+from pathlib import Path
 
 import pytest
 
 from crforge_bridge.catalog import (
-    Catalog,
     FORM_BASE,
     FORM_EVOLVED,
+    Catalog,
     pack_card_parameter,
     slot_flags_for_availability,
     unpack_card_parameter,
@@ -19,7 +19,6 @@ from crforge_bridge.engine import Engine
 from crforge_bridge.server import RunnerHandler, ThreadedServer
 from native_runner.contracts import CrforgeAttestationV1
 from native_runner.ruleset import DEFAULT_CRFORGE_RELEASE
-
 
 DECK = (26000021, 26000014, 26000038, 26000010, 27000000, 26000030, 28000001, 28000000)
 
@@ -33,14 +32,7 @@ def test_catalog_packs_and_unpacks_the_client_word() -> None:
     assert catalog.data_versions[:2] == ("16.635.3", "16.635.8")
 
     packed = pack_card_parameter(
-        deck_slot=3,
-        level=11,
-        cost=4,
-        form_code=FORM_EVOLVED,
-        slot_flags=3,
-        option=1,
-        count=1,
-        cosmetic=2,
+        deck_slot=3, level=11, cost=4, form_code=FORM_EVOLVED, slot_flags=3, option=1, count=1, cosmetic=2
     )
     assert unpack_card_parameter(packed) == {
         "form_code": FORM_EVOLVED,
@@ -108,10 +100,7 @@ def test_attestation_matches_the_checked_in_release(engine: Engine) -> None:
 
 def _configure_payload(seed: int = 1) -> dict[str, object]:
     def deck(owner: int) -> dict[str, object]:
-        return {
-            "sp": [{"d": card, "el": 0, "l": 10} for card in DECK],
-            "sc": [{"d": 159_000_000}],
-        }
+        return {"sp": [{"d": card, "el": 0, "l": 10} for card in DECK], "sc": [{"d": 159_000_000}]}
 
     return {
         "rndSeed": seed,
@@ -142,7 +131,13 @@ def test_configure_observe_and_short_episode(engine: Engine) -> None:
     rich = engine.observe_rich()
     assert rich["schema"] == "native-rich-telemetry.v3"
     assert rich["tick"] == 0
-    assert set(rich["players"][0]) == {"owner", "ownerRootValidated", "ownerEntityKey", "abilityRuntime", "evolutionRuntime"}
+    assert set(rich["players"][0]) == {
+        "owner",
+        "ownerRootValidated",
+        "ownerEntityKey",
+        "abilityRuntime",
+        "evolutionRuntime",
+    }
 
     atomic = engine.observe_atomic()
     assert atomic["atomic"] is True
@@ -199,11 +194,7 @@ def test_spawned_character_carries_the_native_logic_global_id(engine: Engine) ->
     engine.step(25)
 
     rich = engine.observe_rich()
-    spawned = [
-        item
-        for item in rich["objects"]
-        if 26_000_000 <= int(item["cardId"]) < 27_000_000
-    ]
+    spawned = [item for item in rich["objects"] if 26_000_000 <= int(item["cardId"]) < 27_000_000]
     assert spawned, "the deployed troop did not appear in the rich observation"
     for item in spawned:
         # Character LogicData global ids are 34xxxxxx; FirstLight card ids are

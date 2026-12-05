@@ -20,15 +20,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from datetime import datetime, timezone
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from pathlib import Path
 import sys
 import time
-from typing import Any, Mapping
+from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 import numpy as np
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SANDBOX = PROJECT_ROOT / ".resource" / "cr-native-sandbox"
@@ -36,17 +36,11 @@ for path in (SANDBOX,):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from native_core.env import NativeRoyaleEnv  # noqa: E402
-from training.deck_spec import XBOW_DECK  # noqa: E402
-from training.schema import (  # noqa: E402
-    ActionMaskCache,
-    ObservationEncoder,
-    build_action_masks,
-)
+from native_core.env import NativeRoyaleEnv
+from training.deck_spec import XBOW_DECK
+from training.schema import ActionMaskCache, ObservationEncoder, build_action_masks
 
-
-EXPECTED_DECK = (27000008, 26000000, 26000001, 27000006,
-                 26000010, 26000084, 28000000, 28000011)
+EXPECTED_DECK = (27000008, 26000000, 26000001, 27000006, 26000010, 26000084, 28000000, 28000011)
 EXPECTED_FORMS = (0, 2, 1, 1, 0, 0, 0, 0)
 CARD_LABELS = {
     27000008: "X-Bow",
@@ -63,9 +57,7 @@ CARD_LABELS = {
 }
 GATE_RESULT_CODES = frozenset({3, 4})
 POINTER_KEYS = frozenset({"id", "target"})
-DECK_ROWS = [
-    {"card_id": card.card_id} for card in XBOW_DECK.cards
-]
+DECK_ROWS = [{"card_id": card.card_id} for card in XBOW_DECK.cards]
 
 
 def _canonical(value: Any) -> Any:
@@ -83,14 +75,9 @@ def _canonical(value: Any) -> Any:
     return value
 
 
-def observation_digest(
-    state: Mapping[str, Any],
-    encoder: ObservationEncoder,
-) -> str:
+def observation_digest(state: Mapping[str, Any], encoder: ObservationEncoder) -> str:
     digest = hashlib.sha256()
-    digest.update(json.dumps(
-        _canonical(state), sort_keys=True, separators=(",", ":")
-    ).encode("utf-8"))
+    digest.update(json.dumps(_canonical(state), sort_keys=True, separators=(",", ":")).encode("utf-8"))
     for side in (0, 1):
         grid, scalars = encoder.encode(state, side=side)
         digest.update(np.ascontiguousarray(grid, dtype=np.float32).tobytes())
@@ -111,12 +98,8 @@ def _check_deck_contract(state: Mapping[str, Any]) -> list[str]:
         hand_items = player.get("hand", [])
         order = [int(item["hand_index"]) for item in hand_items]
         if order != list(range(len(hand_items))):
-            errors.append(
-                f"side {side} hand is not ordered by hand_index: {order}"
-            )
-        hand = {
-            int(item["hand_index"]): item for item in hand_items
-        }
+            errors.append(f"side {side} hand is not ordered by hand_index: {order}")
+        hand = {int(item["hand_index"]): item for item in hand_items}
         for hand_index, deck_index in enumerate(slots):
             if deck_index < 0:
                 continue
@@ -126,33 +109,17 @@ def _check_deck_contract(state: Mapping[str, Any]) -> list[str]:
                 continue
             expected = XBOW_DECK.cards[deck_index]
             if int(item["card_id"]) != expected.card_id:
-                errors.append(
-                    f"side {side} slot {hand_index}: hand card "
-                    f"{item['card_id']} != deck {expected.card_id}"
-                )
+                errors.append(f"side {side} slot {hand_index}: hand card {item['card_id']} != deck {expected.card_id}")
             if int(item["form_flags"]) != expected.form_flags:
                 errors.append(
-                    f"side {side} card {expected.card_id}: form flags "
-                    f"{item['form_flags']} != {expected.form_flags}"
+                    f"side {side} card {expected.card_id}: form flags {item['form_flags']} != {expected.form_flags}"
                 )
             if int(item["deck_index"]) != deck_index:
-                errors.append(
-                    f"side {side} slot {hand_index}: deck index "
-                    f"{item['deck_index']} != {deck_index}"
-                )
-            if bool(item.get("has_evolution", False)) != bool(
-                expected.form_flags & 1
-            ):
-                errors.append(
-                    f"side {side} card {expected.card_id}: "
-                    "has_evolution mismatch"
-                )
-            if bool(item.get("has_hero", False)) != bool(
-                expected.form_flags & 2
-            ):
-                errors.append(
-                    f"side {side} card {expected.card_id}: has_hero mismatch"
-                )
+                errors.append(f"side {side} slot {hand_index}: deck index {item['deck_index']} != {deck_index}")
+            if bool(item.get("has_evolution", False)) != bool(expected.form_flags & 1):
+                errors.append(f"side {side} card {expected.card_id}: has_evolution mismatch")
+            if bool(item.get("has_hero", False)) != bool(expected.form_flags & 2):
+                errors.append(f"side {side} card {expected.card_id}: has_hero mismatch")
     return errors
 
 
@@ -210,20 +177,22 @@ def _golden_frame(state: Mapping[str, Any]) -> dict[str, Any]:
     """Small, build-comparable frame for A51/16.635.1 parity work."""
     players = []
     for player in state.get("players", []):
-        players.append({
-            "side": int(player["side"]),
-            "elixir": int(player.get("elixir", 0)),
-            "hand_deck_indices": [int(value) for value in player.get("hand_deck_indices", [])],
-            "hand": [
-                {
-                    "hand_index": int(item["hand_index"]),
-                    "deck_index": int(item["deck_index"]),
-                    "card_id": int(item["card_id"]),
-                    "form_flags": int(item.get("form_flags", 0)),
-                }
-                for item in player.get("hand", [])
-            ],
-        })
+        players.append(
+            {
+                "side": int(player["side"]),
+                "elixir": int(player.get("elixir", 0)),
+                "hand_deck_indices": [int(value) for value in player.get("hand_deck_indices", [])],
+                "hand": [
+                    {
+                        "hand_index": int(item["hand_index"]),
+                        "deck_index": int(item["deck_index"]),
+                        "card_id": int(item["card_id"]),
+                        "form_flags": int(item.get("form_flags", 0)),
+                    }
+                    for item in player.get("hand", [])
+                ],
+            }
+        )
     towers = [
         {
             "side": int(tower.get("side", -1)),
@@ -238,8 +207,7 @@ def _golden_frame(state: Mapping[str, Any]) -> dict[str, Any]:
     entities = [
         {
             "card_id": int(entity.get("card_id", -1)),
-            "base_card_id": int(entity.get("base_card_id",
-                                           entity.get("card_id", -1))),
+            "base_card_id": int(entity.get("base_card_id", entity.get("card_id", -1))),
             "side": int(entity.get("side", -1)),
             "x": int(entity.get("x", 0)),
             "y": int(entity.get("y", 0)),
@@ -257,12 +225,7 @@ def _golden_frame(state: Mapping[str, Any]) -> dict[str, Any]:
         "players": players,
         "crown_towers": towers,
         "crowns": [int(value) for value in episode.get("crowns", [0, 0])],
-        "entities": sorted(
-            entities,
-            key=lambda row: (
-                row["side"], row["card_id"], row["x"], row["y"], row["hp"]
-            ),
-        ),
+        "entities": sorted(entities, key=lambda row: (row["side"], row["card_id"], row["x"], row["y"], row["hp"])),
     }
 
 
@@ -280,12 +243,7 @@ def _choose_actions(
     slots: dict[int, int] = {}
     for side in (0, 1):
         card_mask, position_masks, hand = build_action_masks(
-            state,
-            side=side,
-            native_masks=masks,
-            decks=[DECK_ROWS, DECK_ROWS],
-            cache=cache,
-            deck=XBOW_DECK,
+            state, side=side, native_masks=masks, decks=[DECK_ROWS, DECK_ROWS], cache=cache, deck=XBOW_DECK
         )
         legal_slots = [index for index in range(4) if bool(card_mask[index + 1])]
         if not legal_slots:
@@ -295,12 +253,7 @@ def _choose_actions(
         if positions.size == 0:
             continue
         x, y = _absolute_cell(int(positions[0]))
-        actions.append({
-            "side": side,
-            "deck_index": int(hand[slot]),
-            "x": x,
-            "y": y,
-        })
+        actions.append({"side": side, "deck_index": int(hand[slot]), "x": x, "y": y})
         slots[side] = slot
     return actions, slots
 
@@ -352,15 +305,9 @@ def run_match(
                 if deck_index < 0 or (side, deck_index) in native_masks:
                     continue
                 result = env.probe_grid(side=side, deck_index=deck_index)
-                native_masks[(side, deck_index)] = [
-                    str(row) for row in result["rows"]
-                ]
+                native_masks[(side, deck_index)] = [str(row) for row in result["rows"]]
         actions, slots = _choose_actions(
-            state,
-            masks=native_masks,
-            cache=cache,
-            tick=int(state["tick"]),
-            decision_period=decision_period,
+            state, masks=native_masks, cache=cache, tick=int(state["tick"]), decision_period=decision_period
         )
         transition = env.joint_training_transition(actions, steps=1)
         for item in transition["joint_action"]["actions"]:
@@ -391,8 +338,7 @@ def run_match(
             result_chain = hashlib.sha256(
                 b"xbow-native-terminal-v1"
                 + chain.digest()
-                + json.dumps(_canonical(episode), sort_keys=True,
-                             separators=(",", ":")).encode("utf-8")
+                + json.dumps(_canonical(episode), sort_keys=True, separators=(",", ":")).encode("utf-8")
             ).hexdigest()
             break
         state = transition["state"]
@@ -427,9 +373,7 @@ def run_match(
 def _compare_runs(left: Mapping[str, Any], right: Mapping[str, Any]) -> list[str]:
     errors: list[str] = []
     if left["trace_ticks"] != right["trace_ticks"]:
-        errors.append(
-            f"trace length {left['trace_ticks']} != {right['trace_ticks']}"
-        )
+        errors.append(f"trace length {left['trace_ticks']} != {right['trace_ticks']}")
     if left["trace_digest"] != right["trace_digest"]:
         errors.append("per-tick observation hash chain differs")
     if left["terminal_tick"] != right["terminal_tick"]:
@@ -458,32 +402,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=39031)
-    parser.add_argument(
-        "--ports",
-        help="comma-separated worker ports; overrides --port when given",
-    )
+    parser.add_argument("--ports", help="comma-separated worker ports; overrides --port when given")
     parser.add_argument("--matches", type=int, default=20)
     parser.add_argument("--start-seed", type=int, default=1)
-    parser.add_argument("--repeats", type=int, default=2,
-                        help="runs per seed; 2 proves tick-for-tick determinism")
+    parser.add_argument("--repeats", type=int, default=2, help="runs per seed; 2 proves tick-for-tick determinism")
     parser.add_argument("--max-ticks", type=int, default=12000)
     parser.add_argument("--decision-period", type=int, default=20)
     parser.add_argument("--timeout", type=float, default=60.0)
-    parser.add_argument(
-        "--replay",
-        type=Path,
-        default=SANDBOX / "examples" / "xbow-3.0.json",
-    )
+    parser.add_argument("--replay", type=Path, default=SANDBOX / "examples" / "xbow-3.0.json")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--golden-output", type=Path, help="write A51-comparable golden frames for --start-seed")
     parser.add_argument(
-        "--golden-output",
-        type=Path,
-        help="write A51-comparable golden frames for --start-seed",
-    )
-    parser.add_argument(
-        "--entity-hp-output",
-        type=Path,
-        help="write the level-normalized per-card max-HP table for --start-seed",
+        "--entity-hp-output", type=Path, help="write the level-normalized per-card max-HP table for --start-seed"
     )
     args = parser.parse_args(argv)
     if args.matches < 1 or args.repeats < 1:
@@ -494,10 +424,7 @@ def main(argv: list[str] | None = None) -> int:
     if tuple(int(item["d"]) for item in replay_deck) != EXPECTED_DECK:
         parser.error("replay deck order does not match the X-Bow contract")
 
-    ports = (
-        [int(value) for value in args.ports.split(",") if value.strip()]
-        if args.ports else [args.port]
-    )
+    ports = [int(value) for value in args.ports.split(",") if value.strip()] if args.ports else [args.port]
     if not ports:
         parser.error("at least one worker port is required")
 
@@ -505,12 +432,8 @@ def main(argv: list[str] | None = None) -> int:
     results: list[dict[str, Any]] = []
     started = time.perf_counter()
 
-    def evaluate_seed(seed: int, port: int) -> tuple[
-        int, int, list[dict[str, Any]], list[str]
-    ]:
-        env = NativeRoyaleEnv(
-            host=args.host, port=port, timeout=args.timeout
-        )
+    def evaluate_seed(seed: int, port: int) -> tuple[int, int, list[dict[str, Any]], list[str]]:
+        env = NativeRoyaleEnv(host=args.host, port=port, timeout=args.timeout)
         try:
             runs = [
                 run_match(
@@ -519,10 +442,7 @@ def main(argv: list[str] | None = None) -> int:
                     seed=seed,
                     max_ticks=args.max_ticks,
                     decision_period=args.decision_period,
-                    capture_frames=(
-                        args.golden_output is not None
-                        and seed == args.start_seed
-                    ),
+                    capture_frames=(args.golden_output is not None and seed == args.start_seed),
                 )
                 for _ in range(args.repeats)
             ]
@@ -533,30 +453,19 @@ def main(argv: list[str] | None = None) -> int:
         if not first["done"]:
             checks.append(f"seed {seed}: match did not terminate")
         if first["illegal"]:
-            checks.append(
-                f"seed {seed}: {len(first['illegal'])} illegal actions"
-            )
+            checks.append(f"seed {seed}: {len(first['illegal'])} illegal actions")
         if first["deck_errors"]:
-            checks.append(
-                f"seed {seed}: deck contract: {first['deck_errors'][:3]}"
-            )
+            checks.append(f"seed {seed}: deck contract: {first['deck_errors'][:3]}")
         for run in repeats:
             if run["illegal"]:
-                checks.append(
-                    f"seed {seed}: {len(run['illegal'])} illegal actions "
-                    "on repeat"
-                )
+                checks.append(f"seed {seed}: {len(run['illegal'])} illegal actions on repeat")
             for message in _compare_runs(first, run):
                 checks.append(f"seed {seed}: {message}")
         return seed, port, runs, checks
 
     with ThreadPoolExecutor(max_workers=len(ports)) as executor:
         futures = [
-            executor.submit(
-                evaluate_seed,
-                args.start_seed + offset,
-                ports[offset % len(ports)],
-            )
+            executor.submit(evaluate_seed, args.start_seed + offset, ports[offset % len(ports)])
             for offset in range(args.matches)
         ]
         for future in as_completed(futures):
@@ -576,7 +485,7 @@ def main(argv: list[str] | None = None) -> int:
     total = time.perf_counter() - started
     report = {
         "schema": "xbow-native-determinism-v1",
-        "generated_utc": datetime.now(timezone.utc).isoformat(),
+        "generated_utc": datetime.now(UTC).isoformat(),
         "runtime": {"host": args.host, "ports": ports},
         "deck": XBOW_DECK.to_dict(),
         "replay": str(args.replay),
@@ -600,16 +509,10 @@ def main(argv: list[str] | None = None) -> int:
         ],
     }
     if args.output is None:
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        args.output = (
-            PROJECT_ROOT / "builds" / "native"
-            / f"xbow-determinism-{stamp}.json"
-        )
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        args.output = PROJECT_ROOT / "builds" / "native" / f"xbow-determinism-{stamp}.json"
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if args.golden_output is not None:
         golden = {
             "schema": "xbow-native-golden-v1",
@@ -621,10 +524,7 @@ def main(argv: list[str] | None = None) -> int:
             "frames": report["results"][0]["golden_frames"],
         }
         args.golden_output.parent.mkdir(parents=True, exist_ok=True)
-        args.golden_output.write_text(
-            json.dumps(golden, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        args.golden_output.write_text(json.dumps(golden, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if args.entity_hp_output is not None:
         table = {
             "schema": "xbow-native-entity-hp-v1",
@@ -636,20 +536,22 @@ def main(argv: list[str] | None = None) -> int:
             "entity_hp": report["entity_hp"],
         }
         args.entity_hp_output.parent.mkdir(parents=True, exist_ok=True)
-        args.entity_hp_output.write_text(
-            json.dumps(table, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
+        args.entity_hp_output.write_text(json.dumps(table, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(
+        json.dumps(
+            {
+                "passed": not failures,
+                "matches": len(results),
+                "illegal": report["totals"]["illegal"],
+                "gate_refusals": report["totals"]["gate_refusals"],
+                "deck_errors": report["totals"]["deck_errors"],
+                "failure_count": len(failures),
+                "elapsed_seconds": report["elapsed_seconds"],
+                "output": str(args.output),
+            },
+            indent=2,
         )
-    print(json.dumps({
-        "passed": not failures,
-        "matches": len(results),
-        "illegal": report["totals"]["illegal"],
-        "gate_refusals": report["totals"]["gate_refusals"],
-        "deck_errors": report["totals"]["deck_errors"],
-        "failure_count": len(failures),
-        "elapsed_seconds": report["elapsed_seconds"],
-        "output": str(args.output),
-    }, indent=2))
+    )
     return 0 if not failures else 1
 
 

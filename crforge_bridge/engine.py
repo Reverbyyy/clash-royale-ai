@@ -13,27 +13,21 @@ elixir promise apply.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import hashlib
 import json
-from pathlib import Path
 import threading
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from . import PROTOCOL, BRIDGE_VERSION
-from .catalog import Catalog, DEFAULT_CATALOG, TOWER_SELECTIONS, slot_flags_for_availability
-from .jvm import DEFAULT_INSTALL, DEFAULT_TABLES, java_class, start
-from .observe import (
-    UNKNOWN,
-    atomic_envelope,
-    empty_player,
-    entity_rows,
-    player_facts,
-    rich_envelope,
-)
 from native_runner.contracts import CrforgeAttestationV1, content_hash
+
+from . import BRIDGE_VERSION, PROTOCOL
+from .catalog import DEFAULT_CATALOG, TOWER_SELECTIONS, Catalog, slot_flags_for_availability
+from .jvm import DEFAULT_INSTALL, DEFAULT_TABLES, java_class, start
+from .observe import atomic_envelope, empty_player, entity_rows, player_facts, rich_envelope
 
 COMMAND_TYPE_PLAY = 153
 COMMAND_TYPE_ABILITY = 189
@@ -279,11 +273,7 @@ class Engine:
                 }
             )
             self._attestation = native
-            return {
-                "ok": True,
-                "attestation": native,
-                "crforge": crforge_attestation.to_dict(),
-            }
+            return {"ok": True, "attestation": native, "crforge": crforge_attestation.to_dict()}
 
     def status(self) -> dict[str, Any]:
         with self._lock:
@@ -478,7 +468,9 @@ class Engine:
                 return self._inject_ability(body)
             raise BridgeError(f"inject command type {kind} is not modelled by the bridge")
 
-    def deploy(self, owner: int, card_id: int, card_parameter: int, x: int, y: int, delay_ticks: int = 1) -> dict[str, Any]:
+    def deploy(
+        self, owner: int, card_id: int, card_parameter: int, x: int, y: int, delay_ticks: int = 1
+    ) -> dict[str, Any]:
         with self._lock:
             self._require_battle()
             slot = self._hand_slot(int(owner), int(card_id))
@@ -531,13 +523,7 @@ class Engine:
                     "executeTick": tick + 1,
                 }
             if given.get("refusal") == "CARD_PENDING":
-                return {
-                    "ok": True,
-                    "tick": int(self._battle.tick()),
-                    "injected": False,
-                    "owner": owner,
-                    **given,
-                }
+                return {"ok": True, "tick": int(self._battle.tick()), "injected": False, "owner": owner, **given}
             raise BridgeError(f"crforge refused the play: {given}")
         self._watch_run(owner, given["runTick"])
         return {"ok": True, "tick": self._battle.tick(), "injected": True, "owner": owner, **given}
@@ -572,13 +558,7 @@ class Engine:
                     "executeTick": tick + 1,
                 }
             if given.get("refusal") == "ABILITY_PENDING":
-                return {
-                    "ok": True,
-                    "tick": int(self._battle.tick()),
-                    "injected": False,
-                    "owner": owner,
-                    **given,
-                }
+                return {"ok": True, "tick": int(self._battle.tick()), "injected": False, "owner": owner, **given}
             raise BridgeError(f"crforge refused the ability: {given}")
         self._watch_run(owner, given["runTick"])
         return {"ok": True, "tick": self._battle.tick(), "injected": True, "owner": owner, **given}
@@ -610,9 +590,7 @@ class Engine:
         # identity the model saw is the battle id, matched in `objects`.
         objects, rich, rows = entity_rows(observation, self._schema, self._vocabulary, self._catalog)
         objects, _rich = self._bind_holder_identity(objects, rich, seat=owner)
-        seat_to_native = {
-            row.entity_id: int(item["nativeObjectId"]) for row, item in zip(rows, objects, strict=True)
-        }
+        seat_to_native = {row.entity_id: int(item["nativeObjectId"]) for row, item in zip(rows, objects, strict=True)}
         for slot in range(2):
             base = self._schema.H_ABILITY + slot * self._schema.ABILITY_INTS
             unit_id = observation[base + 1]
@@ -687,9 +665,7 @@ class Engine:
         rows, header = self._decode(0, observation)
         # One row decode per capture: `entity_rows` reuses the rows the header
         # read already decoded instead of walking the seat vector twice.
-        objects, rich, _rows = entity_rows(
-            observation, self._schema, self._vocabulary, self._catalog, rows=rows
-        )
+        objects, rich, _rows = entity_rows(observation, self._schema, self._vocabulary, self._catalog, rows=rows)
         objects, rich = self._bind_holder_identity(objects, rich)
         players = []
         for owner in (0, 1):
@@ -767,7 +743,11 @@ class Engine:
                         item["hp"] = int(hp.getHitPoints())
                         item["maxHp"] = int(hp.getMaximum())
                         item["shield"] = (
-                            {"current": int(hp.getShield()), "max": int(hp.getShieldMaximum()), "status": "authoritative"}
+                            {
+                                "current": int(hp.getShield()),
+                                "max": int(hp.getShieldMaximum()),
+                                "status": "authoritative",
+                            }
                             if int(hp.getShield()) > 0
                             else None
                         )
@@ -791,7 +771,6 @@ class Engine:
                 except Exception:
                     pass
         # Second pass: targets, now that every row has its native id.
-        by_slot = {int(item["slot"]): item for item in objects}
         for item in objects:
             entity = matched.get(int(item["slot"]))
             target_key = None
@@ -864,7 +843,7 @@ def _giving(giving) -> dict[str, Any]:
             # after that step is `runTick + 1`.
             "executeTick": run_tick + 1,
         }
-    except Exception as error:  # noqa: BLE001 - Java exceptions are opaque here
+    except Exception as error:
         raise BridgeError(f"crforge giving could not be read: {type(error).__name__}: {error}") from error
 
 

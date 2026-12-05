@@ -21,14 +21,14 @@ from native_runner.contracts import ActionV1, DaggerDuchessRuntimeStateV1, Royal
 from native_runner.match_factory import MatchConfig
 from native_runner.semantic_subset import SEMANTIC_BASELINE_DECK
 from native_runner.tests.test_battle_env_rich_telemetry import (
-    _RichNativeStub,
-    _TransitionNativeStub,
     _environment,
     _ordinary,
-    _reset as _reset_rich,
     _rich,
+    _RichNativeStub,
     _set_tower_troop_runtime,
+    _TransitionNativeStub,
 )
+from native_runner.tests.test_battle_env_rich_telemetry import _reset as _reset_rich
 
 DAGGER = {
     "schema": "native-tower-troop-runtime.v1",

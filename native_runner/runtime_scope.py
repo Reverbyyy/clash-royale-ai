@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 import re
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .contracts import content_hash
-
 
 NORMAL_MODE_PUBLICATION_SCOPE = "normal-mode-only"
 NORMAL_MODE_CARD_SCOPE_VERSION = "normal-mode-card-scope.v1"

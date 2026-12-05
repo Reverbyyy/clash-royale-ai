@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
+import uuid
+from collections.abc import Mapping
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Mapping
-import uuid
+from typing import Any
 
 import torch
 
 from .config import UNIVERSAL_ACTION_VERSION, UNIVERSAL_OBSERVATION_VERSION, UNIVERSAL_POLICY_VERSION
 from .model import UniversalCardPolicyV4
-
 
 CHECKPOINT_SCHEMA_V4 = "universal-card-actor-critic-checkpoint.v4"
 

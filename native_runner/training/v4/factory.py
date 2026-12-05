@@ -3,20 +3,20 @@
 from __future__ import annotations
 
 import warnings
-
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import TYPE_CHECKING, Mapping, Sequence
+from typing import TYPE_CHECKING
 
 import torch
 
-from ...card_specs import CardSpecCatalog, build_card_catalog
+from ...battle_env import BattleEnvV1
 from ...card_logic import build_static_card_logic_catalog
+from ...card_specs import CardSpecCatalog, build_card_catalog
 from ...competitive_data import competitive_data_initialization
 from ...competitive_release import active_release, load_release, use_release
-from ...battle_env import BattleEnvV1
-from ...cr_native_env import DEFAULT_HOST, DEFAULT_PORT, ResidentNativeClashEnv
 from ...contracts import AbilitySpecV1, CardSpecV1, EpisodeConfigV1, content_hash
+from ...cr_native_env import DEFAULT_HOST, DEFAULT_PORT, ResidentNativeClashEnv
 from ...effect_catalog import NativeEffectCatalogV1, build_effect_catalog
 from ...projectile_catalog import build_projectile_catalog
 from ...resident_batch_vector import ResidentBatchCoordinatorV1, ResidentBatchNativeProxyV1
@@ -103,10 +103,7 @@ def current_bundle() -> ProductionSemanticBundleV4:
 
 
 def build_production_model_v4(
-    *,
-    device: torch.device | str | None = None,
-    config: ModelConfigV4 | None = None,
-    release: str | None = None,
+    *, device: torch.device | str | None = None, config: ModelConfigV4 | None = None, release: str | None = None
 ) -> UniversalCardPolicyV4:
     bundle = production_semantic_bundle(release)
     model = UniversalCardPolicyV4(
@@ -133,10 +130,7 @@ def deck_roles_from_form_availability(
 
     if len(deck) != 8 or len(form_availability) != 8:
         raise ValueError("deck and form availability must each contain eight rows")
-    raw_roles = [
-        (bool(int(mask) & 0x2), bool(int(mask) & 0x1))
-        for mask in form_availability
-    ]
+    raw_roles = [(bool(int(mask) & 0x2), bool(int(mask) & 0x1)) for mask in form_availability]
     # Bound to V4 contract: at most 2 heroes, at most 2 evos, at most 3 total
     evo_indices = [i for i, (hero, evo) in enumerate(raw_roles) if evo][:2]
     hero_indices = [i for i, (hero, evo) in enumerate(raw_roles) if hero][:2]
@@ -144,16 +138,14 @@ def deck_roles_from_form_availability(
     if len(keep) > 3:
         keep = keep[:3]
     allowed = set(keep)
-    projected = any(
-        (hero or evo) and i not in allowed or (hero and evo)
-        for i, (hero, evo) in enumerate(raw_roles)
-    )
+    projected = any((hero or evo) and i not in allowed or (hero and evo) for i, (hero, evo) in enumerate(raw_roles))
     if projected:
         warnings.warn(
             "V4 model role projection: this deck exceeds the trained form contract "
             "(2 evolutions, 2 heroes, 3 combined). Extra form roles are omitted "
             "from static model features; special-mode strategy is experimental.",
-            RuntimeWarning, stacklevel=2,
+            RuntimeWarning,
+            stacklevel=2,
         )
     return {
         int(card_id): (
@@ -162,7 +154,6 @@ def deck_roles_from_form_availability(
         )
         for i, card_id in enumerate(deck)
     }
-
 
 
 def _public_tracker_v4(

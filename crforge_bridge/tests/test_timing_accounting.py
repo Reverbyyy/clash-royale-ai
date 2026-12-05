@@ -15,13 +15,7 @@ import timing_accounting
 
 
 def _artifact(name: str, lanes: int, segments: list[dict]) -> tuple[str, dict]:
-    return (
-        name,
-        {
-            "shape": {"count": lanes},
-            "segments": segments,
-        },
-    )
+    return (name, {"shape": {"count": lanes}, "segments": segments})
 
 
 def _segment(
@@ -95,20 +89,8 @@ def test_two_shapes_at_one_lane_count_solve_the_fixed_cost_and_steady_state() ->
 
 
 def test_a_warm_second_segment_measures_the_cold_cost_without_amortising_it() -> None:
-    cold = {
-        "artifact": "run.json",
-        "segment": 0,
-        "lanes": 64,
-        "decisions": 8,
-        "wall_ms_per_decision": 700.0,
-    }
-    warm = {
-        "artifact": "run.json",
-        "segment": 1,
-        "lanes": 64,
-        "decisions": 8,
-        "wall_ms_per_decision": 200.0,
-    }
+    cold = {"artifact": "run.json", "segment": 0, "lanes": 64, "decisions": 8, "wall_ms_per_decision": 700.0}
+    warm = {"artifact": "run.json", "segment": 1, "lanes": 64, "decisions": 8, "wall_ms_per_decision": 200.0}
 
     solved = timing_accounting.solve_cold_from_segments(cold, warm)
 

@@ -4,6 +4,7 @@ The offline engine reuses the game's own downloaded content from
 ``/data/user/0/nullsroyale.rel.free/update``.  This tool checks a local copy of that
 folder against the pinned 15.535.86 hashes before anything touches the emulator.
 """
+
 import argparse
 import hashlib
 import json
@@ -13,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from native_runner.offline_build import PACKAGE, sha256, supported_engine  # noqa: E402
+from native_runner.offline_build import PACKAGE, sha256, supported_engine
 
 APP = "nullsroyale.rel.free"
 DEVICE_UPDATE = f"/data/user/0/{APP}/update"
@@ -93,10 +94,7 @@ def device_hashes(adb, serial):
 def install(update, adb, serial, pinned=None):
     pinned = pinned_files() if pinned is None else pinned
     uid = subprocess.run(
-        [adb, "-s", serial, "shell", f"stat -c %u /data/user/0/{APP}"],
-        check=True,
-        capture_output=True,
-        text=True,
+        [adb, "-s", serial, "shell", f"stat -c %u /data/user/0/{APP}"], check=True, capture_output=True, text=True
     ).stdout.strip()
     if not uid.isdecimal() or int(uid) < 10000:
         raise SystemExit("Install the game and enable root first; could not read the app uid")

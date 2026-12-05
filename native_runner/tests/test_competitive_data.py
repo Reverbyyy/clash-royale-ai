@@ -1,8 +1,9 @@
 """Pinned-source identity and compiled fact integrity at the production boundary."""
-from dataclasses import replace
+
 import hashlib
 import json
 import os
+from dataclasses import replace
 
 import pytest
 
@@ -47,9 +48,9 @@ def test_source_verification_rejects_missing_and_changed_bytes(tmp_path, monkeyp
     resource = tmp_path / "resource.csv"
     original = b"competitive facts"
     resource.write_bytes(original)
-    monkeypatch.setattr(competitive_data, "_manifest", lambda: {
-        "source_files": {"resource.csv": hashlib.sha256(original).hexdigest()},
-    })
+    monkeypatch.setattr(
+        competitive_data, "_manifest", lambda: {"source_files": {"resource.csv": hashlib.sha256(original).hexdigest()}}
+    )
     competitive_data.validate_competitive_sources(tmp_path)
     original_stat = resource.stat()
     resource.write_bytes(b"x" * len(original))
@@ -66,9 +67,9 @@ def test_cached_data_still_checks_file_integrity(tmp_path, monkeypatch):
     path = tmp_path / "example.json"
     path.write_bytes(raw)
     monkeypatch.setattr(competitive_data, "GENERATED_DATA_ROOT", tmp_path)
-    monkeypatch.setattr(competitive_data, "_manifest", lambda: {
-        "files": {"example": {"sha256": hashlib.sha256(raw).hexdigest()}},
-    })
+    monkeypatch.setattr(
+        competitive_data, "_manifest", lambda: {"files": {"example": {"sha256": hashlib.sha256(raw).hexdigest()}}}
+    )
     assert competitive_data.load_competitive_data("example")["fact"] == 42
     path.write_bytes(b'{"fact": 43, "changed": true}')
     with pytest.raises(ContractError, match="SHA-256 mismatch"):
@@ -103,9 +104,8 @@ def test_initialization_reuses_verified_files_then_rechecks_changes(tmp_path, mo
     os.utime(resource, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
     with pytest.raises(ContractError, match="SHA-256 mismatch"):
         competitive_data._verify_file(resource, digest)
-    with competitive_data.competitive_data_initialization():
-        with pytest.raises(ContractError, match="SHA-256 mismatch"):
-            competitive_data._verify_file(resource, digest)
+    with competitive_data.competitive_data_initialization(), pytest.raises(ContractError, match="SHA-256 mismatch"):
+        competitive_data._verify_file(resource, digest)
     assert len(calls) == 3
 
 

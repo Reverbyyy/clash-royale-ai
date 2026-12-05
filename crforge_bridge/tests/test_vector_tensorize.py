@@ -47,8 +47,7 @@ def _tensorizer(seat: int = 0) -> UniversalObservationTensorizerV4:
         tracker=None,
         deck_roles=deck_roles_from_form_availability(LEARNER_DECK, LEARNER_FORMS),
         config=ModelConfigV4(
-            ability_vocab_size=identity.ability_vocab_size,
-            child_archetype_count=identity.child_archetype_count,
+            ability_vocab_size=identity.ability_vocab_size, child_archetype_count=identity.child_archetype_count
         ),
         reject_unknown_public_semantics=True,
     )
@@ -156,9 +155,7 @@ def _action_sequence(candidates, config: ModelConfigV4) -> ActionSequenceV4:
 
 
 @pytest.mark.parametrize("seat", [0, 1])
-def test_facts_tensorize_is_digest_identical_over_a_played_sequence(
-    crforge_runtime: None, seat: int
-) -> None:
+def test_facts_tensorize_is_digest_identical_over_a_played_sequence(crforge_runtime: None, seat: int) -> None:
     """Every lane of the stacked record equals the actor's stock tensorizer, row for row."""
 
     tensorizer = _tensorizer(seat)
@@ -219,10 +216,7 @@ def test_lane_batch_trims_only_the_variable_length_relation_set(crforge_runtime:
             assert tuple(slotted.events.mask.shape) == (1, int(config.max_recent_events))
             count = max(1, int(stacked.relation_edges.mask[lane].sum()))
             assert tuple(slotted.relation_edges.mask.shape) == (1, count)
-            assert torch.equal(
-                slotted.relation_edges.source,
-                stacked.relation_edges.source[lane : lane + 1, :count],
-            )
+            assert torch.equal(slotted.relation_edges.source, stacked.relation_edges.source[lane : lane + 1, :count])
             assert torch.equal(slotted.match_scalars, stacked.match_scalars[lane : lane + 1])
 
 

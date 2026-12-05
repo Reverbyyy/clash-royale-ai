@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait as wait_futures
 import ctypes
-from contextlib import nullcontext
-from dataclasses import asdict, dataclass, fields, is_dataclass, replace
 import math
 import os
 import signal
 import sys
 import time
 import traceback
-from typing import Any, Callable, Mapping, Sequence, cast
+from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed
+from concurrent.futures import wait as wait_futures
+from contextlib import nullcontext
+from dataclasses import asdict, dataclass, fields, is_dataclass, replace
+from typing import Any, cast
 
 import torch
 from torch import Tensor
@@ -34,25 +36,24 @@ from .cluster_self_play import (
 )
 from .decoding import ShadowCandidateLegality, decode_action_sequence_v4, elixir_multiplier_from_match_scalars
 from .expert import POLICY_DECISION_TICKS
-from .policy_session import _fixed_cuda_graph_batch_v4, model_config_from_mapping
-from .matchmaking import POLICY_IL
 from .king_activation_reward import apply_fireball_king_activation_penalty_v4
+from .matchmaking import POLICY_IL
 from .model import UniversalCardPolicyV4
+from .policy_session import _fixed_cuda_graph_batch_v4, model_config_from_mapping
 from .ppo import StoredRolloutV4
 from .ppo_runtime import ppo_environment_config_v4, validate_reward_parameters_v4
-from .remote_worker_transport import RemoteWorkerConnection, ReceivedRowPackedTensorRecord
+from .remote_worker_transport import ReceivedRowPackedTensorRecord, RemoteWorkerConnection
 from .tensors import (
-    ActionSequenceV4,
-    ActiveEffectSetV4,
     GATE_ACT,
     GATE_WAIT,
+    ActionSequenceV4,
+    ActiveEffectSetV4,
     RecurrentPolicyStateV4,
     RelationEdgesV4,
     UniversalSemanticBatchV4,
     concatenate_tensor_records,
     tensor_padding_value,
 )
-
 
 _PPO_CUDA_GRAPH_ROW_BUCKET = 32
 _INFERENCE_BATCH_WAIT_SECONDS = 0.002
@@ -417,14 +418,14 @@ class _RowPackedTensorRecordV4(ReceivedRowPackedTensorRecord):
             for dtype, offset, width, source in source_tensors:
                 self.buffers[dtype][:, offset : offset + width].copy_(source.reshape(batch_size, width))
 
-    def empty_rows(self, rows: int) -> "_RowPackedTensorRecordV4":
+    def empty_rows(self, rows: int) -> _RowPackedTensorRecordV4:
         if rows <= 0:
             raise ValueError("row-packed storage rows must be positive")
         return self._from_buffers(
             self, {dtype: buffer.new_empty((rows, int(buffer.shape[1]))) for dtype, buffer in self.buffers.items()}
         )
 
-    def index_copy_(self, indices: Tensor, source: "_RowPackedTensorRecordV4") -> "_RowPackedTensorRecordV4":
+    def index_copy_(self, indices: Tensor, source: _RowPackedTensorRecordV4) -> _RowPackedTensorRecordV4:
         if not self.compatible(source):
             raise ValueError("row-packed storage schema changed")
         for dtype, buffer in self.buffers.items():
@@ -837,12 +838,14 @@ class _StochasticCudaGraphV4:
         self.episode_start = episode_start.detach().clone()
         warmup_stream = torch.cuda.Stream(device=self.device)
         warmup_stream.wait_stream(torch.cuda.current_stream(self.device))
-        with torch.cuda.stream(warmup_stream):
-            with torch.autocast(
+        with (
+            torch.cuda.stream(warmup_stream),
+            torch.autocast(
                 device_type=self.device.type, dtype=self.autocast_dtype, enabled=self.autocast_dtype is not None
-            ):
-                for _ in range(3):
-                    self._sample(model, self.batch, self.state, self.episode_start)
+            ),
+        ):
+            for _ in range(3):
+                self._sample(model, self.batch, self.state, self.episode_start)
         torch.cuda.current_stream(self.device).wait_stream(warmup_stream)
         torch.cuda.synchronize(self.device)
         self.graph = torch.cuda.CUDAGraph()
@@ -1396,11 +1399,7 @@ def _engine_worker(
             dump_path = _decode_failure_dump_path()
             if dump_path is not None:
                 _write_decode_failure_dump(
-                    dump_path,
-                    error=error,
-                    futures=futures,
-                    runtimes=runtimes,
-                    decoded_by_match=decoded_by_match,
+                    dump_path, error=error, futures=futures, runtimes=runtimes, decoded_by_match=decoded_by_match
                 )
             raise
         else:
@@ -2452,9 +2451,7 @@ def collect_async_cluster_wave_v4(
                     next_relation_capacity = max(
                         packed_relation_capacity, int(active_batch.relation_edges.mask.shape[1])
                     )
-                    next_effect_capacity = max(
-                        packed_effect_capacity, int(active_batch.active_effects.mask.shape[1])
-                    )
+                    next_effect_capacity = max(packed_effect_capacity, int(active_batch.active_effects.mask.shape[1]))
                     if (
                         next_relation_capacity != packed_relation_capacity
                         or next_effect_capacity != packed_effect_capacity
@@ -2465,9 +2462,7 @@ def collect_async_cluster_wave_v4(
                     active_batch = _pad_relation_edges(active_batch, packed_relation_capacity)
                     active_batch = _pad_active_effects(active_batch, packed_effect_capacity)
                 active_packed_batch = (
-                    direct_packed_batch
-                    if direct_packed_batch is not None
-                    else _RowPackedTensorRecordV4(active_batch)
+                    direct_packed_batch if direct_packed_batch is not None else _RowPackedTensorRecordV4(active_batch)
                 )
                 active_batch = cast(UniversalSemanticBatchV4, active_packed_batch.record)
 
@@ -2593,9 +2588,7 @@ def collect_async_cluster_wave_v4(
                         ShadowCandidateLegality(
                             active_model_batch.candidates,
                             models[key].config,
-                            elixir_multiplier=elixir_multiplier_from_match_scalars(
-                                active_model_batch.match_scalars
-                            ),
+                            elixir_multiplier=elixir_multiplier_from_match_scalars(active_model_batch.match_scalars),
                         )
                         .candidate_mask()
                         .any(dim=-1)
@@ -2793,9 +2786,7 @@ def collect_async_cluster_wave_v4(
                 return 0
             wait_started = time.perf_counter()
             ready, _unfinished = wait_futures(
-                tuple(receive_futures),
-                timeout=None if block else window_seconds,
-                return_when=FIRST_COMPLETED,
+                tuple(receive_futures), timeout=None if block else window_seconds, return_when=FIRST_COMPLETED
             )
             if not ready:
                 wait_elapsed = time.perf_counter() - wait_started
@@ -2878,19 +2869,11 @@ def collect_async_cluster_wave_v4(
             prepared = assemble_inference_batch(list(frames))
             inference_job = (inference_executor.submit(run_inference_job, prepared), prepared)
 
-        while (
-            pending
-            or staged_frames
-            or staged_boundaries
-            or inference_job is not None
-            or bool(sync_valid)
-        ):
+        while pending or staged_frames or staged_boundaries or inference_job is not None or bool(sync_valid):
             if inference_job is not None:
                 result_future, prepared = inference_job
                 if receive_futures:
-                    done, _unfinished = wait_futures(
-                        (result_future, *receive_futures), return_when=FIRST_COMPLETED
-                    )
+                    done, _unfinished = wait_futures((result_future, *receive_futures), return_when=FIRST_COMPLETED)
                     if any(future is not result_future for future in done):
                         stage_inbound(window_seconds=0.0, block=False)
                 else:

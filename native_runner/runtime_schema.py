@@ -4,9 +4,10 @@ Card-specific event proofs remain in their adapters. This module owns only
 the common entity identity, capability, and epoch/retention protocol.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from functools import cache
-from typing import Any, Mapping
+from typing import Any
 
 INT32_MIN = -(1 << 31)
 INT32_MAX = (1 << 31) - 1

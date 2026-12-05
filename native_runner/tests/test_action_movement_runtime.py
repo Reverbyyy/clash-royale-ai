@@ -1,23 +1,16 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from copy import deepcopy
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 
-from native_runner.action_movement_runtime import (
-    ActionMovementRuntimeError,
-    parse_action_movement_runtime,
-)
+from native_runner.action_movement_runtime import ActionMovementRuntimeError, parse_action_movement_runtime
 
 
 def _fact(
-    *,
-    native_object_id: int,
-    owner: int,
-    object_index: int,
-    card_id: int,
-    position: tuple[int, int],
+    *, native_object_id: int, owner: int, object_index: int, card_id: int, position: tuple[int, int]
 ) -> dict[str, object]:
     return {
         "validated": True,
@@ -36,20 +29,8 @@ def _fact(
 
 
 def _golden_event() -> dict[str, Any]:
-    source = _fact(
-        native_object_id=101,
-        owner=0,
-        object_index=11,
-        card_id=26_000_074,
-        position=(5_000, 9_000),
-    )
-    target = _fact(
-        native_object_id=202,
-        owner=1,
-        object_index=22,
-        card_id=26_000_003,
-        position=(8_000, 13_000),
-    )
+    source = _fact(native_object_id=101, owner=0, object_index=11, card_id=26_000_074, position=(5_000, 9_000))
+    target = _fact(native_object_id=202, owner=1, object_index=22, card_id=26_000_003, position=(8_000, 13_000))
     return {
         "sequence": 7,
         "tick": 190,
@@ -72,13 +53,7 @@ def _golden_event() -> dict[str, Any]:
 
 
 def _boss_event() -> dict[str, Any]:
-    before = _fact(
-        native_object_id=303,
-        owner=0,
-        object_index=33,
-        card_id=26_000_103,
-        position=(7_000, 11_000),
-    )
+    before = _fact(native_object_id=303, owner=0, object_index=33, card_id=26_000_103, position=(7_000, 11_000))
     after = deepcopy(before)
     after["position"] = [7_000, 5_000]
     return {
@@ -103,13 +78,7 @@ def _boss_event() -> dict[str, Any]:
 
 
 def _elite_event() -> dict[str, Any]:
-    before = _fact(
-        native_object_id=404,
-        owner=1,
-        object_index=44,
-        card_id=203_000_062,
-        position=(12_000, 20_000),
-    )
+    before = _fact(native_object_id=404, owner=1, object_index=44, card_id=203_000_062, position=(12_000, 20_000))
     after = deepcopy(before)
     after["position"] = [12_000, 16_500]
     return {
@@ -146,10 +115,7 @@ def _envelope() -> dict[str, Any]:
         "capability": {
             "status": "derived",
             "source": "allowlisted-native-action-movement-hook-ring",
-            "validation": (
-                "sha-build-id-prologue-abi-action-name-global-id-"
-                "class-vtable-source-identity"
-            ),
+            "validation": ("sha-build-id-prologue-abi-action-name-global-id-class-vtable-source-identity"),
             "confidence": "high",
             "failClosed": True,
         },
@@ -165,12 +131,7 @@ def _envelope() -> dict[str, Any]:
 
 
 def _parse(value: object):
-    return parse_action_movement_runtime(
-        value,
-        generation=3,
-        state_epoch=9,
-        observation_tick=200,
-    )
+    return parse_action_movement_runtime(value, generation=3, state_epoch=9, observation_tick=200)
 
 
 def test_parse_action_movement_runtime_preserves_exact_stage_boundaries() -> None:
@@ -200,10 +161,7 @@ def test_parse_action_movement_runtime_accepts_fail_closed_unavailable_ring() ->
         {
             "hookSetAttested": False,
             "hookSetInstalled": False,
-            "capability": {
-                **envelope["capability"],
-                "status": "unavailable",
-            },
+            "capability": {**envelope["capability"], "status": "unavailable"},
             "nextSequence": 7,
             "complete": False,
             "events": [],
@@ -224,50 +182,28 @@ Mutation = Callable[[dict[str, Any]], None]
     "mutation",
     (
         lambda envelope: envelope.update({"capacity": 4_096}),
-        lambda envelope: envelope["capability"].update(
-            {"failClosed": False}
-        ),
+        lambda envelope: envelope["capability"].update({"failClosed": False}),
         lambda envelope: envelope.update({"hookSetAttested": False}),
         lambda envelope: envelope.update({"rejectedCount": 1}),
         lambda envelope: envelope["events"][0].update({"sequence": 8}),
         lambda envelope: envelope["events"][0].update({"tick": 201}),
-        lambda envelope: envelope["events"][0].update(
-            {"actionName": "GoldenKnight_Charge_Target"}
-        ),
-        lambda envelope: envelope["events"][0].update(
-            {"actionDataGlobalId": 0}
-        ),
-        lambda envelope: envelope["events"][0].update(
-            {"actionClassVtableOffset": 0x1895120}
-        ),
-        lambda envelope: envelope["events"][0].update(
-            {"runtimeClassVtableOffset": None}
-        ),
+        lambda envelope: envelope["events"][0].update({"actionName": "GoldenKnight_Charge_Target"}),
+        lambda envelope: envelope["events"][0].update({"actionDataGlobalId": 0}),
+        lambda envelope: envelope["events"][0].update({"actionClassVtableOffset": 0x1895120}),
+        lambda envelope: envelope["events"][0].update({"runtimeClassVtableOffset": None}),
         lambda envelope: envelope["events"][0].update({"target": None}),
         lambda envelope: envelope["events"][0].update({"chainIndex": None}),
-        lambda envelope: envelope["events"][0]["sourceBefore"].update(
-            {"cardId": 26_000_072}
-        ),
-        lambda envelope: envelope["events"][1].update(
-            {"stage": "execute"}
-        ),
-        lambda envelope: envelope["events"][1].update(
-            {"positionChanged": False}
-        ),
-        lambda envelope: envelope["events"][1].update(
-            {"runtimeClassVtableOffset": 0x189ECA0}
-        ),
-        lambda envelope: envelope["events"][1].update(
-            {"target": deepcopy(envelope["events"][0]["target"])}
-        ),
+        lambda envelope: envelope["events"][0]["sourceBefore"].update({"cardId": 26_000_072}),
+        lambda envelope: envelope["events"][1].update({"stage": "execute"}),
+        lambda envelope: envelope["events"][1].update({"positionChanged": False}),
+        lambda envelope: envelope["events"][1].update({"runtimeClassVtableOffset": 0x189ECA0}),
+        lambda envelope: envelope["events"][1].update({"target": deepcopy(envelope["events"][0]["target"])}),
         lambda envelope: envelope["events"][2]["sourceAfter"].update(
             {"nativeObjectId": 405, "entityKey": [1, -2, 405]}
         ),
     ),
 )
-def test_parse_action_movement_runtime_rejects_incoherent_contract(
-    mutation: Mutation,
-) -> None:
+def test_parse_action_movement_runtime_rejects_incoherent_contract(mutation: Mutation) -> None:
     envelope = _envelope()
     mutation(envelope)
 
@@ -279,7 +215,5 @@ def test_parse_action_movement_runtime_rejects_decreasing_ticks() -> None:
     envelope = _envelope()
     envelope["events"][1]["tick"] = 189
 
-    with pytest.raises(
-        ActionMovementRuntimeError, match="ticks are not monotonic"
-    ):
+    with pytest.raises(ActionMovementRuntimeError, match="ticks are not monotonic"):
         _parse(envelope)

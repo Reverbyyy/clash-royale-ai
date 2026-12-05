@@ -15,29 +15,21 @@ from native_runner.contracts import (
     TargetKind,
 )
 from native_runner.perspective import PerspectiveTransformV1
+from native_runner.tests.test_training_v4_model import _batch
 from native_runner.training.v4.catalog import CardCatalogV1
 from native_runner.training.v4.config import ModelConfigV4
-from native_runner.training.v4.decoding import (
-    ShadowCandidateLegality,
-    decode_action_sequence_v4,
-)
-from native_runner.training.v4.expert import (
-    ExpertActionAlignmentError,
-    TimedExpertActionV4,
-    build_expert_action_batch,
-)
+from native_runner.training.v4.decoding import ShadowCandidateLegality, decode_action_sequence_v4
+from native_runner.training.v4.expert import ExpertActionAlignmentError, TimedExpertActionV4, build_expert_action_batch
 from native_runner.training.v4.tensors import (
-    ActionCandidatesV4,
-    ActionSequenceV4,
     CANDIDATE_ABILITY,
     CANDIDATE_DEPLOY,
     GATE_ACT,
     TARGET_GRID,
     TARGET_NONE,
+    ActionCandidatesV4,
+    ActionSequenceV4,
     target_cell_from_xy,
 )
-from native_runner.tests.test_training_v4_model import _batch
-
 
 DECK = tuple(26_000_000 + index for index in range(8))
 CARD_COSTS = {card_id: 3.0 for card_id in DECK}
@@ -58,45 +50,30 @@ def _candidate_set(
     config = ModelConfigV4()
     count = len(variants)
     catalog = CardCatalogV1.from_raw_ids(DECK)
-    placement = (
-        placements.clone()
-        if placements is not None
-        else torch.zeros(1, count, 32, 18, dtype=torch.bool)
-    )
+    placement = placements.clone() if placements is not None else torch.zeros(1, count, 32, 18, dtype=torch.bool)
     offsets = building_offsets or ((0.0, 0.0),) * count
-    is_building = torch.tensor(
-        [[bool(target_modes[index] == TARGET_GRID) for index in range(count)]],
-        dtype=torch.bool,
-    )
+    is_building = torch.tensor([[bool(target_modes[index] == TARGET_GRID) for index in range(count)]], dtype=torch.bool)
     return ActionCandidatesV4(
         mask=torch.ones(1, count, dtype=torch.bool),
         elixir=torch.tensor([10.0]),
         uid=torch.tensor([[100 + index for index in range(count)]]),
         variant=torch.tensor([variants]),
-        visible_card_vocab_id=torch.tensor(
-            [[catalog.vocab_id(card_id) for card_id in card_ids]]
-        ),
-        effective_card_vocab_id=torch.tensor(
-            [[catalog.vocab_id(card_id) for card_id in card_ids]]
-        ),
+        visible_card_vocab_id=torch.tensor([[catalog.vocab_id(card_id) for card_id in card_ids]]),
+        effective_card_vocab_id=torch.tensor([[catalog.vocab_id(card_id) for card_id in card_ids]]),
         effective_form=torch.zeros(1, count, dtype=torch.long),
         own_card_row=torch.tensor([own_rows]),
         source_group_index=torch.full((1, count), -1, dtype=torch.long),
         source_child_index=torch.full((1, count), -1, dtype=torch.long),
-        ability_vocab_id=torch.tensor(
-            [[1 if variant == CANDIDATE_ABILITY else 0 for variant in variants]]
-        ),
+        ability_vocab_id=torch.tensor([[1 if variant == CANDIDATE_ABILITY else 0 for variant in variants]]),
         cost=torch.tensor(
-            [[
-                CARD_COSTS[card_id] if variant == CANDIDATE_DEPLOY else 1.0
-                for card_id, variant in zip(card_ids, variants, strict=True)
-            ]]
+            [
+                [
+                    CARD_COSTS[card_id] if variant == CANDIDATE_DEPLOY else 1.0
+                    for card_id, variant in zip(card_ids, variants, strict=True)
+                ]
+            ]
         ),
-        runtime_features=torch.zeros(
-            1,
-            count,
-            config.candidate_runtime_feature_dim,
-        ),
+        runtime_features=torch.zeros(1, count, config.candidate_runtime_feature_dim),
         target_mode=torch.tensor([target_modes]),
         placement=placement,
         is_building=is_building,
@@ -108,10 +85,12 @@ def _candidate_set(
         native_hand_slot=torch.tensor([native_slots]),
         native_source_entity=torch.tensor([native_sources]),
         native_visible_card_id=torch.tensor(
-            [[
-                card_id if variant == CANDIDATE_DEPLOY else -1
-                for card_id, variant in zip(card_ids, variants, strict=True)
-            ]]
+            [
+                [
+                    card_id if variant == CANDIDATE_DEPLOY else -1
+                    for card_id, variant in zip(card_ids, variants, strict=True)
+                ]
+            ]
         ),
     )
 
@@ -132,40 +111,19 @@ def test_shadow_allows_at_most_one_ability_per_compound_action() -> None:
     )
 
     shadow = ShadowCandidateLegality(candidates, config)
-    shadow.apply(
-        torch.tensor([True]),
-        torch.tensor([0]),
-        torch.tensor([-1]),
-        torch.tensor([0]),
-        step=0,
-    )
+    shadow.apply(torch.tensor([True]), torch.tensor([0]), torch.tensor([-1]), torch.tensor([0]), step=0)
     legal = shadow.candidate_mask()[0]
     assert not bool(legal[1])
     assert bool(legal[2])
 
     deploy_first = ShadowCandidateLegality(candidates, config)
-    deploy_first.apply(
-        torch.tensor([True]),
-        torch.tensor([2]),
-        torch.tensor([0]),
-        torch.tensor([0]),
-        step=0,
-    )
+    deploy_first.apply(torch.tensor([True]), torch.tensor([2]), torch.tensor([0]), torch.tensor([0]), step=0)
     assert bool(deploy_first.candidate_mask()[0, 0])
     assert bool(deploy_first.candidate_mask()[0, 1])
 
 
-@pytest.mark.parametrize(
-    ("mask", "expected_index"),
-    (
-        ((True, True), 1),
-        ((True, False), 0),
-    ),
-)
-def test_inferred_expert_ability_uses_newest_available_source(
-    mask: tuple[bool, bool],
-    expected_index: int,
-) -> None:
+@pytest.mark.parametrize(("mask", "expected_index"), (((True, True), 1), ((True, False), 0)))
+def test_inferred_expert_ability_uses_newest_available_source(mask: tuple[bool, bool], expected_index: int) -> None:
     candidates = _candidate_set(
         variants=(CANDIDATE_ABILITY, CANDIDATE_ABILITY),
         target_modes=(TARGET_NONE, TARGET_NONE),
@@ -175,16 +133,10 @@ def test_inferred_expert_ability_uses_newest_available_source(
         exclusions=(2001, 2002),
         card_ids=DECK[:2],
     )
-    candidates = replace(
-        candidates,
-        mask=torch.tensor([mask], dtype=torch.bool),
-    )
+    candidates = replace(candidates, mask=torch.tensor([mask], dtype=torch.bool))
     batch = replace(_batch(batch_size=1), candidates=candidates)
     action = ActionV1(
-        owner=0,
-        kind=ActionKind.ACTIVATE_ABILITY,
-        source_entity=0,
-        metadata={"source_entity_inferred_at_render": True},
+        owner=0, kind=ActionKind.ACTIVATE_ABILITY, source_entity=0, metadata={"source_entity_inferred_at_render": True}
     )
 
     sequence = build_expert_action_batch(
@@ -220,10 +172,7 @@ def test_expert_grid_target_must_be_legal_under_shadow_placement() -> None:
         target_grid=(4, 4),
     )
 
-    with pytest.raises(
-        ExpertActionAlignmentError,
-        match="expert GRID target is illegal",
-    ):
+    with pytest.raises(ExpertActionAlignmentError, match="expert GRID target is illegal"):
         build_expert_action_batch(
             batch,
             ((TimedExpertActionV4(source_tick=130, action=action),),),
@@ -249,19 +198,11 @@ def _native_observation(owner: int) -> ObservationV1:
         tick=10,
         owner=owner,
         players=(
-            PlayerStateV1(
-                owner=owner,
-                elixir_exact=10.0,
-                elixir_visible=10.0,
-                private_state_visible=True,
-            ),
+            PlayerStateV1(owner=owner, elixir_exact=10.0, elixir_visible=10.0, private_state_visible=True),
             PlayerStateV1(owner=1 - owner),
         ),
         action_mask=ActionMaskV1(
-            kinds={
-                ActionKind.WAIT.value: True,
-                ActionKind.PLAY_CARD.value: True,
-            },
+            kinds={ActionKind.WAIT.value: True, ActionKind.PLAY_CARD.value: True},
             hand_slots=(True, True, False, False),
             placement_masks=placement,
             reasons={"effective_elixir": 10.0},
@@ -271,34 +212,17 @@ def _native_observation(owner: int) -> ObservationV1:
 
 @pytest.mark.parametrize("owner", (0, 1))
 @pytest.mark.parametrize("horizontal_mirror", (False, True))
-def test_building_offset_matches_shadow_and_native_decode(
-    owner: int,
-    horizontal_mirror: bool,
-) -> None:
+def test_building_offset_matches_shadow_and_native_decode(owner: int, horizontal_mirror: bool) -> None:
     config = ModelConfigV4()
     native_observation = _native_observation(owner)
-    perspective = PerspectiveTransformV1(
-        actor_owner=owner,
-        horizontal_mirror=horizontal_mirror,
-    )
+    perspective = PerspectiveTransformV1(actor_owner=owner, horizontal_mirror=horizontal_mirror)
     model_observation = perspective.observation_policy_metadata_to_model(native_observation)
     entries = model_observation.action_mask.placement_masks
     first_entry = entries["0"]
     model_offset = tuple(float(value) for value in first_entry["model_subcell_offset"])
-    assert model_offset == (
-        -0.5 if horizontal_mirror else 0.5,
-        0.5,
-    )
+    assert model_offset == (-0.5 if horizontal_mirror else 0.5, 0.5)
 
-    placement = torch.tensor(
-        [
-            [
-                first_entry["row_major"],
-                entries["1"]["row_major"],
-            ]
-        ],
-        dtype=torch.bool,
-    )
+    placement = torch.tensor([[first_entry["row_major"], entries["1"]["row_major"]]], dtype=torch.bool)
     candidates = _candidate_set(
         variants=(CANDIDATE_DEPLOY, CANDIDATE_DEPLOY),
         target_modes=(TARGET_GRID, TARGET_GRID),
@@ -311,21 +235,10 @@ def test_building_offset_matches_shadow_and_native_decode(
         building_offsets=(model_offset, model_offset),
     )
     target_x, target_y = 5, 8
-    target_cell = int(
-        target_cell_from_xy(
-            torch.tensor([target_x]),
-            torch.tensor([target_y]),
-        )[0]
-    )
+    target_cell = int(target_cell_from_xy(torch.tensor([target_x]), torch.tensor([target_y]))[0])
 
     shadow = ShadowCandidateLegality(candidates, config)
-    shadow.apply(
-        torch.tensor([True]),
-        torch.tensor([0]),
-        torch.tensor([target_cell]),
-        torch.tensor([0]),
-        step=0,
-    )
+    shadow.apply(torch.tensor([True]), torch.tensor([0]), torch.tensor([target_cell]), torch.tensor([0]), step=0)
     assert not bool(shadow.placement()[0, 1, target_y, target_x])
     assert bool(shadow.placement()[0, 1, 0, 0])
 
@@ -354,14 +267,9 @@ def test_building_offset_matches_shadow_and_native_decode(
         31 - target_y if perspective.flip_y else target_y,
     )
     assert action.target_grid == expected_native_grid
-    assert action.subcell_offset == pytest.approx(
-        (0.5 if owner == 0 else -0.5, 0.5 if owner == 0 else -0.5)
-    )
+    assert action.subcell_offset == pytest.approx((0.5 if owner == 0 else -0.5, 0.5 if owner == 0 else -0.5))
 
-    model_center = (
-        target_x + 0.5 + model_offset[0],
-        target_y + 0.5 + model_offset[1],
-    )
+    model_center = (target_x + 0.5 + model_offset[0], target_y + 0.5 + model_offset[1])
     native_center = (
         action.target_grid[0] + 0.5 + action.subcell_offset[0],
         action.target_grid[1] + 0.5 + action.subcell_offset[1],

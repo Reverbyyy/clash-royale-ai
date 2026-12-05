@@ -213,20 +213,14 @@ class _GraphSlot:
         reference = state.hidden
         self.stage = stage
         self.state_in = RecurrentPolicyStateV4(
-            hidden=torch.zeros_like(reference, device=device),
-            cell=torch.zeros_like(reference, device=device),
+            hidden=torch.zeros_like(reference, device=device), cell=torch.zeros_like(reference, device=device)
         )
         _copy_state_(self.state_in, state)
         stream = torch.cuda.Stream(device=device)
         stream.wait_stream(torch.cuda.current_stream(device))
         with torch.cuda.stream(stream), torch.inference_mode(), autocast():
             for _ in range(3):
-                context = model.forward(
-                    stage.batch,
-                    self.state_in,
-                    episode_start=stage.episode_start,
-                    validate=False,
-                )
+                context = model.forward(stage.batch, self.state_in, episode_start=stage.episode_start, validate=False)
                 if full:
                     model.select_action_from_context(stage.batch, context, sample=sample, validate=False)
         torch.cuda.current_stream(device).wait_stream(stream)
@@ -249,10 +243,7 @@ class _GraphSlot:
             # advancing normally.
             self.rng_probe = torch.rand(1, device=device) if full and sample else None
             self.context: PolicyContextV4 = model.forward(
-                stage.batch,
-                self.state_in,
-                episode_start=stage.episode_start,
-                validate=False,
+                stage.batch, self.state_in, episode_start=stage.episode_start, validate=False
             )
             self.output: PolicyOutputV4 | None = None
             if full:
@@ -266,10 +257,7 @@ class _GraphSlot:
                 self.output = output
 
     def run(
-        self,
-        host_batch: UniversalSemanticBatchV4,
-        state: RecurrentPolicyStateV4,
-        episode_start: torch.Tensor,
+        self, host_batch: UniversalSemanticBatchV4, state: RecurrentPolicyStateV4, episode_start: torch.Tensor
     ) -> tuple[PolicyContextV4, PolicyOutputV4 | None]:
         if tuple(state.hidden.shape) != tuple(self.state_in.hidden.shape):
             raise ValueError("fast-forward recurrent state does not match the captured row count")
@@ -309,8 +297,7 @@ class FastForwardV4:
                 raise ValueError("--full-cuda-graph is the captured path; do not combine it with --no-cuda-graphs")
             if self.device.type != "cuda":
                 raise ValueError(
-                    "a full-call CUDA Graph (forward + sampled decode) needs CUDA; "
-                    "this host's torch cannot capture one"
+                    "a full-call CUDA Graph (forward + sampled decode) needs CUDA; this host's torch cannot capture one"
                 )
         self.pin_memory = self.device.type == "cuda" if pin_memory is None else bool(pin_memory)
         if self.pin_memory and self.device.type != "cuda":
@@ -374,9 +361,7 @@ class FastForwardV4:
         if slot is None:
             stage = self._stage(host_batch)
             stage.fill(host_batch, torch.zeros(rows, dtype=torch.bool, device=self.device))
-            slot = _GraphSlot(
-                self.model, self.device, stage, self._table, self._autocast, full=True, sample=sample
-            )
+            slot = _GraphSlot(self.model, self.device, stage, self._table, self._autocast, full=True, sample=sample)
             self._full_graphs[key] = slot
             self.captures += 1
             if sample:
@@ -409,9 +394,7 @@ class FastForwardV4:
             second_log_prob = second.log_prob.detach()
             second_probe = float(probe.item()) if probe is not None else None
             log_prob_delta = float((second_log_prob - first_log_prob).abs().max())
-            probe_delta = (
-                None if first_probe is None or second_probe is None else abs(second_probe - first_probe)
-            )
+            probe_delta = None if first_probe is None or second_probe is None else abs(second_probe - first_probe)
             # The probe is the authority: an initial board samples almost all
             # WAIT rows, so two replays of a working graph can produce the same
             # actions and log-probs.  A moved probe proves the stream advanced.
@@ -511,9 +494,7 @@ class FastForwardV4:
                 else ("torch-managed" if self.full_cuda_graph else None)
             ),
             "captured_shapes": sorted(self._graphs),
-            "captured_full_shapes": [
-                {"rows": rows, "sample": sample} for rows, sample in sorted(self._full_graphs)
-            ],
+            "captured_full_shapes": [{"rows": rows, "sample": sample} for rows, sample in sorted(self._full_graphs)],
             "state_table": "fp32 device table",
             "staging": "padded layout reused per row count",
             "pinned_staging": self.pin_memory,
@@ -653,10 +634,7 @@ class FastForwardV4:
 
 
 def _save_rng(device: torch.device) -> dict[str, Any]:
-    return {
-        "torch": torch.get_rng_state(),
-        "cuda": torch.cuda.get_rng_state_all() if device.type == "cuda" else None,
-    }
+    return {"torch": torch.get_rng_state(), "cuda": torch.cuda.get_rng_state_all() if device.type == "cuda" else None}
 
 
 def _restore_rng(device: torch.device, state: dict[str, Any]) -> None:

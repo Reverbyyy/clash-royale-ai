@@ -6,49 +6,55 @@ import torch
 from native_runner.contracts import ActionKind, ActionV1, TargetKind
 from native_runner.perspective import PerspectiveTransformV1
 from native_runner.tests.test_training_v4_model import _batch, _model
-from native_runner.training.v4.tensors import ActionEvaluationComponentsV4, ActionSequenceV4, GATE_ACT, GATE_WAIT, TARGET_ENTITY
-from native_runner.training.v4.imitation import ILSequenceV4, collate_il_sequences, collate_padded_il_sequences, imitation_loss, slice_il_sequence
-from native_runner.training.v4.config import ModelConfigV4
-from native_runner.training.v4.ppo import PPOConfigV4, StoredRolloutV4
-from native_runner.training.v4.learning import RecurrentEvaluationV4, discounted_returns, evaluate_recurrent_sequence, generalized_advantage_estimate, trusted_decision_mask
-from native_runner.training.v4.expert import TimedExpertActionV4, build_expert_action_batch, screen_expert_timeline
-from native_runner.training.v4.checkpoint import load_actor_critic_checkpoint, save_actor_critic_checkpoint
-from native_runner.training.v4.dataset import screen_replay_payload
-from native_runner.training.v4.train_imitation_cache import _DistributedImitationModule
-from native_runner.training.v4.components import SpatialScatterEncoder
-from native_runner.training.v4.policy_session import _DeterministicCudaGraphV4
-from native_runner.training.v4.distributed_ppo import (
-    _balanced_lane_permutation,
-    distributed_ppo_update_v4,
-)
 from native_runner.training.v4.async_cluster_self_play import (
-    _RowPackedTensorRecordV4,
-    _StochasticCudaGraphV4,
     _action_to_wire,
     _actions_from_packed,
     _pack_action_batch_to_cpu,
     _persistent_rollout_graph_v4,
+    _RowPackedTensorRecordV4,
+    _StochasticCudaGraphV4,
 )
+from native_runner.training.v4.checkpoint import load_actor_critic_checkpoint, save_actor_critic_checkpoint
+from native_runner.training.v4.components import SpatialScatterEncoder
+from native_runner.training.v4.config import ModelConfigV4
+from native_runner.training.v4.dataset import screen_replay_payload
+from native_runner.training.v4.distributed_ppo import _balanced_lane_permutation, distributed_ppo_update_v4
+from native_runner.training.v4.expert import TimedExpertActionV4, build_expert_action_batch, screen_expert_timeline
 from native_runner.training.v4.imitation import (
+    ILSequenceV4,
     _delay_neighbor_smoothed_nll,
     _masked_gate_mean,
+    collate_il_sequences,
+    collate_padded_il_sequences,
+    imitation_loss,
+    slice_il_sequence,
 )
+from native_runner.training.v4.learning import (
+    RecurrentEvaluationV4,
+    discounted_returns,
+    evaluate_recurrent_sequence,
+    generalized_advantage_estimate,
+    trusted_decision_mask,
+)
+from native_runner.training.v4.policy_session import _DeterministicCudaGraphV4
+from native_runner.training.v4.ppo import PPOConfigV4, StoredRolloutV4
 from native_runner.training.v4.tensors import (
+    GATE_ACT,
+    GATE_WAIT,
+    TARGET_ENTITY,
+    ActionEvaluationComponentsV4,
+    ActionSequenceV4,
     concatenate_padded_tensor_records,
     concatenate_tensor_records,
 )
+from native_runner.training.v4.train_imitation_cache import _DistributedImitationModule
 
 
 def _clone_tensor_tree(value: object) -> object:
     if isinstance(value, torch.Tensor):
         return value.detach().clone()
     if is_dataclass(value):
-        return type(value)(
-            **{
-                item.name: _clone_tensor_tree(getattr(value, item.name))
-                for item in fields(value)
-            }
-        )
+        return type(value)(**{item.name: _clone_tensor_tree(getattr(value, item.name)) for item in fields(value)})
     return value
 
 
@@ -63,10 +69,7 @@ def _assert_tensor_tree_equal(actual: object, expected: object) -> None:
     if is_dataclass(actual):
         assert type(expected) is type(actual)
         for item in fields(actual):
-            _assert_tensor_tree_equal(
-                getattr(actual, item.name),
-                getattr(expected, item.name),
-            )
+            _assert_tensor_tree_equal(getattr(actual, item.name), getattr(expected, item.name))
         return
     assert actual == expected
 
@@ -126,12 +129,7 @@ def test_il_loss_normalizes_each_head_by_its_own_population() -> None:
         final_state=state,
     )
 
-    losses = imitation_loss(
-        sequence,
-        evaluation,
-        gate_act_weight=1.0,
-        delay_neighbor_weight=0.0,
-    )
+    losses = imitation_loss(sequence, evaluation, gate_act_weight=1.0, delay_neighbor_weight=0.0)
 
     assert losses.gate.item() == pytest.approx(1.0)
     assert losses.candidate.item() == pytest.approx(2.0)
@@ -166,9 +164,7 @@ def test_gate_act_class_weight_counts_positive_rows_eight_times() -> None:
     ),
 )
 def test_delay_neighbor_smoothing_respects_boundaries_and_ordering(
-    target_bin: int,
-    legal: tuple[bool, ...],
-    expected: float,
+    target_bin: int, legal: tuple[bool, ...], expected: float
 ) -> None:
     losses = _delay_neighbor_smoothed_nll(
         -torch.tensor([[5.0, 2.0, 1.0, 3.0, 7.0]]),
@@ -189,12 +185,7 @@ def test_recurrent_evaluation_carries_state_instead_of_resetting_frames() -> Non
 
     with torch.no_grad():
         stacked = evaluate_recurrent_sequence(
-            model,
-            (batch, batch),
-            (actions, actions),
-            starts,
-            gate_temperature=1.0,
-            action_temperature=1.0,
+            model, (batch, batch), (actions, actions), starts, gate_temperature=1.0, action_temperature=1.0
         )
         first = model.evaluate_actions(
             batch,
@@ -205,12 +196,7 @@ def test_recurrent_evaluation_carries_state_instead_of_resetting_frames() -> Non
             action_temperature=1.0,
         )
         second = model.evaluate_actions(
-            batch,
-            first.next_state,
-            actions,
-            episode_start=starts[1],
-            gate_temperature=1.0,
-            action_temperature=1.0,
+            batch, first.next_state, actions, episode_start=starts[1], gate_temperature=1.0, action_temperature=1.0
         )
 
     torch.testing.assert_close(stacked.value, torch.stack((first.value, second.value)))
@@ -225,26 +211,14 @@ def test_recurrent_preencoding_matches_stepwise_observation_encoding() -> None:
     starts = torch.tensor([[True, True], [False, False], [False, False]])
 
     with torch.no_grad():
-        stepwise = evaluate_recurrent_sequence(
-            model,
-            (batch, batch, batch),
-            (actions, actions, actions),
-            starts,
-        )
+        stepwise = evaluate_recurrent_sequence(model, (batch, batch, batch), (actions, actions, actions), starts)
         preencoded = evaluate_recurrent_sequence(
-            model,
-            (batch, batch, batch),
-            (actions, actions, actions),
-            starts,
-            preencode_observations=True,
+            model, (batch, batch, batch), (actions, actions, actions), starts, preencode_observations=True
         )
 
     torch.testing.assert_close(preencoded.log_prob, stepwise.log_prob)
     torch.testing.assert_close(preencoded.value, stepwise.value)
-    torch.testing.assert_close(
-        preencoded.final_state.hidden,
-        stepwise.final_state.hidden,
-    )
+    torch.testing.assert_close(preencoded.final_state.hidden, stepwise.final_state.hidden)
 
 
 def test_fused_ppo_sequence_matches_stepwise_recurrent_evaluation() -> None:
@@ -258,24 +232,15 @@ def test_fused_ppo_sequence_matches_stepwise_recurrent_evaluation() -> None:
 
     with torch.no_grad():
         encoded = model.encode_observation(flat_batch)
-        fused_log_prob, fused_entropy, fused_value, fused_state = (
-            model.evaluate_encoded_action_sequence(
-                flat_batch,
-                encoded,
-                model.initial_state(2),
-                flat_actions,
-                starts,
-                time_steps=3,
-            )
+        fused_log_prob, fused_entropy, fused_value, fused_state = model.evaluate_encoded_action_sequence(
+            flat_batch, encoded, model.initial_state(2), flat_actions, starts, time_steps=3
         )
         stepwise = evaluate_recurrent_sequence(
             model,
             (batch, batch, batch),
             (actions, actions, actions),
             starts,
-            encoded_observations=tuple(
-                encoded.narrow_batch(step * 2, 2) for step in range(3)
-            ),
+            encoded_observations=tuple(encoded.narrow_batch(step * 2, 2) for step in range(3)),
         )
 
     torch.testing.assert_close(fused_log_prob, stepwise.log_prob)
@@ -285,14 +250,8 @@ def test_fused_ppo_sequence_matches_stepwise_recurrent_evaluation() -> None:
     torch.testing.assert_close(fused_state.cell, stepwise.final_state.cell)
 
 
-@pytest.mark.parametrize(
-    "actions",
-    (_wait_actions(2), _one_action(2)),
-    ids=("all-wait", "mixed-act-wait"),
-)
-def test_fused_ppo_sequence_preserves_training_gradients(
-    actions: ActionSequenceV4,
-) -> None:
+@pytest.mark.parametrize("actions", (_wait_actions(2), _one_action(2)), ids=("all-wait", "mixed-act-wait"))
+def test_fused_ppo_sequence_preserves_training_gradients(actions: ActionSequenceV4) -> None:
     torch.manual_seed(41)
     stepwise_model = _model().train()
     fused_model = _model().train()
@@ -301,55 +260,29 @@ def test_fused_ppo_sequence_preserves_training_gradients(
     starts = torch.tensor([[True, True], [False, False]])
 
     stepwise = evaluate_recurrent_sequence(
-        stepwise_model,
-        (batch, batch),
-        (actions, actions),
-        starts,
-        preencode_observations=True,
+        stepwise_model, (batch, batch), (actions, actions), starts, preencode_observations=True
     )
-    stepwise_loss = (
-        stepwise.log_prob.sum()
-        + stepwise.value.sum()
-        + 0.01 * stepwise.entropy.sum()
-    )
+    stepwise_loss = stepwise.log_prob.sum() + stepwise.value.sum() + 0.01 * stepwise.entropy.sum()
     stepwise_loss.backward()
 
     flat_batch = concatenate_padded_tensor_records((batch, batch))
     flat_actions = concatenate_tensor_records((actions, actions))
     encoded = fused_model.encode_observation(flat_batch)
-    fused_log_prob, fused_entropy, fused_value, _state = (
-        fused_model.evaluate_encoded_action_sequence(
-            flat_batch,
-            encoded,
-            fused_model.initial_state(2),
-            flat_actions,
-            starts,
-            time_steps=2,
-        )
+    fused_log_prob, fused_entropy, fused_value, _state = fused_model.evaluate_encoded_action_sequence(
+        flat_batch, encoded, fused_model.initial_state(2), flat_actions, starts, time_steps=2
     )
-    fused_loss = (
-        fused_log_prob.sum()
-        + fused_value.sum()
-        + 0.01 * fused_entropy.sum()
-    )
+    fused_loss = fused_log_prob.sum() + fused_value.sum() + 0.01 * fused_entropy.sum()
     fused_loss.backward()
 
     for (stepwise_name, stepwise_parameter), (fused_name, fused_parameter) in zip(
-        stepwise_model.named_parameters(),
-        fused_model.named_parameters(),
-        strict=True,
+        stepwise_model.named_parameters(), fused_model.named_parameters(), strict=True
     ):
         assert fused_name == stepwise_name
         if stepwise_parameter.grad is None or fused_parameter.grad is None:
             assert stepwise_parameter.grad is None
             assert fused_parameter.grad is None
             continue
-        torch.testing.assert_close(
-            fused_parameter.grad,
-            stepwise_parameter.grad,
-            rtol=2e-4,
-            atol=2e-5,
-        )
+        torch.testing.assert_close(fused_parameter.grad, stepwise_parameter.grad, rtol=2e-4, atol=2e-5)
 
 
 def test_il_collation_and_chunks_preserve_chronology_and_masks() -> None:
@@ -375,11 +308,7 @@ def test_il_collation_and_chunks_preserve_chronology_and_masks() -> None:
     assert collated.batch_size == 2
     assert collated.returns.tolist() == [[1.0, 4.0], [2.0, 5.0], [3.0, 6.0]]
     assert collated.gate_loss_mask is not None
-    assert collated.gate_loss_mask.tolist() == [
-        [True, True],
-        [True, False],
-        [True, True],
-    ]
+    assert collated.gate_loss_mask.tolist() == [[True, True], [True, False], [True, True]]
     assert [chunk.time_steps for chunk in chunks] == [2, 1]
     assert chunks[1].episode_start.tolist() == [[False, False]]
 
@@ -410,29 +339,13 @@ def test_padded_il_collation_masks_variable_length_tail() -> None:
 
     assert collated.time_steps == 3
     assert collated.batch_size == 2
-    assert collated.valid_mask.tolist() == [
-        [True, True],
-        [True, True],
-        [True, False],
-    ]
-    assert collated.episode_start.tolist() == [
-        [True, True],
-        [False, False],
-        [False, False],
-    ]
+    assert collated.valid_mask.tolist() == [[True, True], [True, True], [True, False]]
+    assert collated.episode_start.tolist() == [[True, True], [False, False], [False, False]]
     assert collated.returns.tolist() == [[1.0, 4.0], [2.0, 5.0], [3.0, 0.0]]
     assert collated.gate_loss_mask is not None
-    assert collated.gate_loss_mask.tolist() == [
-        [True, True],
-        [True, False],
-        [True, False],
-    ]
+    assert collated.gate_loss_mask.tolist() == [[True, True], [True, False], [True, False]]
     assert collated.value_loss_mask is not None
-    assert collated.value_loss_mask.tolist() == [
-        [True, True],
-        [True, True],
-        [True, False],
-    ]
+    assert collated.value_loss_mask.tolist() == [[True, True], [True, True], [True, False]]
 
 
 def test_returns_and_gae_distinguish_terminal_from_time_limit() -> None:
@@ -441,13 +354,7 @@ def test_returns_and_gae_distinguish_terminal_from_time_limit() -> None:
     truncated = torch.tensor([[False, False], [False, True]])
     truncation_value = torch.tensor([[0.0, 0.0], [0.0, 10.0]])
 
-    returns = discounted_returns(
-        rewards,
-        terminated,
-        truncated,
-        gamma=0.5,
-        truncation_bootstrap_value=truncation_value,
-    )
+    returns = discounted_returns(rewards, terminated, truncated, gamma=0.5, truncation_bootstrap_value=truncation_value)
 
     torch.testing.assert_close(returns[:, 0], torch.tensor([2.0, 2.0]))
     torch.testing.assert_close(returns[:, 1], torch.tensor([4.5, 7.0]))
@@ -497,17 +404,10 @@ def test_expert_alignment_uses_candidate_uid_grid_and_delay() -> None:
         target_kind=TargetKind.GRID,
         target_grid=(3, 4),
     )
-    ability = ActionV1(
-        owner=0,
-        kind=ActionKind.ACTIVATE_ABILITY,
-        source_entity=501,
-    )
+    ability = ActionV1(owner=0, kind=ActionKind.ACTIVATE_ABILITY, source_entity=501)
     sequence = build_expert_action_batch(
         batch,
-        ((
-            TimedExpertActionV4(132, play, 0),
-            TimedExpertActionV4(133, ability, 1),
-        ),),
+        ((TimedExpertActionV4(132, play, 0), TimedExpertActionV4(133, ability, 1)),),
         decision_ticks_by_row=(130,),
         perspectives=(PerspectiveTransformV1(actor_owner=0),),
     )
@@ -522,18 +422,8 @@ def test_dataset_preflight_keeps_true_side_and_natural_windows() -> None:
     payload = {
         "replay_tag": "abc",
         "events": [
-            {
-                "kind": "play_card",
-                "side": "team",
-                "replay_tick_20hz": 130,
-                "source_fields": {"data_i": 1},
-            },
-            {
-                "kind": "activate_ability",
-                "side": "opponent",
-                "replay_tick_20hz": 134,
-                "source_fields": {"data_i": 1},
-            },
+            {"kind": "play_card", "side": "team", "replay_tick_20hz": 130, "source_fields": {"data_i": 1}},
+            {"kind": "activate_ability", "side": "opponent", "replay_tick_20hz": 134, "source_fields": {"data_i": 1}},
         ],
     }
     report = screen_replay_payload(payload)
@@ -560,13 +450,7 @@ def test_ppo_stored_rollout_reuses_behavior_observations() -> None:
     starts = torch.tensor([[True]])
     initial_state = model.initial_state(1)
     with torch.no_grad():
-        behavior = evaluate_recurrent_sequence(
-            model,
-            (batch,),
-            (actions,),
-            starts,
-            initial_state=initial_state,
-        )
+        behavior = evaluate_recurrent_sequence(model, (batch,), (actions,), starts, initial_state=initial_state)
     rollout = StoredRolloutV4(
         observations=(batch,),
         actions=(actions,),
@@ -586,9 +470,14 @@ def test_ppo_stored_rollout_reuses_behavior_observations() -> None:
     )
 
     metrics = distributed_ppo_update_v4(
-        model, torch.optim.AdamW(model.parameters(), lr=1e-4), rollout,
-        epochs=1, lane_minibatch_size=1, sequence_chunk_steps=1,
-        config=PPOConfigV4(entropy_coefficient=0.0), autocast_dtype=None,
+        model,
+        torch.optim.AdamW(model.parameters(), lr=1e-4),
+        rollout,
+        epochs=1,
+        lane_minibatch_size=1,
+        sequence_chunk_steps=1,
+        config=PPOConfigV4(entropy_coefficient=0.0),
+        autocast_dtype=None,
     )
 
     assert metrics[0]["approx_kl"] == pytest.approx(0.0, abs=1e-6)
@@ -602,13 +491,7 @@ def test_ppo_rejects_continue_temperature_or_policy_identity_drift() -> None:
     starts = torch.tensor([[True]])
     initial_state = model.initial_state(1)
     with torch.no_grad():
-        behavior = evaluate_recurrent_sequence(
-            model,
-            (batch,),
-            (actions,),
-            starts,
-            initial_state=initial_state,
-        )
+        behavior = evaluate_recurrent_sequence(model, (batch,), (actions,), starts, initial_state=initial_state)
     rollout = StoredRolloutV4(
         observations=(batch,),
         actions=(actions,),
@@ -630,15 +513,17 @@ def test_ppo_rejects_continue_temperature_or_policy_identity_drift() -> None:
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
     with pytest.raises(ValueError, match="rollout behavior identity differs"):
         distributed_ppo_update_v4(
-            model, optimizer, rollout, epochs=1, lane_minibatch_size=1,
-            sequence_chunk_steps=1, expected_policy_state_id="behavior-b",
+            model,
+            optimizer,
+            rollout,
+            epochs=1,
+            lane_minibatch_size=1,
+            sequence_chunk_steps=1,
+            expected_policy_state_id="behavior-b",
         )
     model.set_ppo_continue_temperature(2.0)
     with pytest.raises(ValueError, match="continue temperature changed"):
-        distributed_ppo_update_v4(
-            model, optimizer, rollout, epochs=1, lane_minibatch_size=1,
-            sequence_chunk_steps=1,
-        )
+        distributed_ppo_update_v4(model, optimizer, rollout, epochs=1, lane_minibatch_size=1, sequence_chunk_steps=1)
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA is required")
@@ -674,7 +559,7 @@ def test_distributed_il_forward_accepts_packed_sequence() -> None:
 
     sequence = sequence.to("cpu")
     evaluation = _DistributedImitationModule(model)(
-        sequence, model.initial_state(1), validate=False, preencode_observations=True,
+        sequence, model.initial_state(1), validate=False, preencode_observations=True
     )
     losses = imitation_loss(sequence, evaluation)
     losses.total.backward()
@@ -690,18 +575,11 @@ def test_actor_critic_checkpoint_restores_value_head_and_temperatures(tmp_path) 
     model.set_ppo_action_temperature(0.7)
     model.set_ppo_continue_temperature(2.0)
     value_name, value_parameter = next(
-        (name, parameter)
-        for name, parameter in model.named_parameters()
-        if name.startswith("value_head")
+        (name, parameter) for name, parameter in model.named_parameters() if name.startswith("value_head")
     )
     expected_value = value_parameter.detach().clone()
     path = tmp_path / "actor-critic.pt"
-    save_actor_critic_checkpoint(
-        path,
-        model,
-        training_stage="il",
-        gamma_per_decision=0.99,
-    )
+    save_actor_critic_checkpoint(path, model, training_stage="il", gamma_per_decision=0.99)
     with torch.no_grad():
         value_parameter.add_(1.0)
     model.set_ppo_gate_temperature(1.0)
@@ -733,7 +611,7 @@ def test_il_checkpoint_loads_into_a_ppo_update(tmp_path) -> None:
     il_optimizer = torch.optim.AdamW(il_model.parameters(), lr=1e-4)
     sequence = sequence.to("cpu")
     il_evaluation = _DistributedImitationModule(il_model)(
-        sequence, il_model.initial_state(1), validate=False, preencode_observations=True,
+        sequence, il_model.initial_state(1), validate=False, preencode_observations=True
     )
     il_loss = imitation_loss(sequence, il_evaluation)
     il_loss.total.backward()
@@ -743,19 +621,10 @@ def test_il_checkpoint_loads_into_a_ppo_update(tmp_path) -> None:
 
     checkpoint_path = tmp_path / "il.pt"
     checkpoint_id = save_actor_critic_checkpoint(
-        checkpoint_path,
-        il_model,
-        optimizer=il_optimizer,
-        update_step=1,
-        training_stage="il",
-        gamma_per_decision=0.99,
+        checkpoint_path, il_model, optimizer=il_optimizer, update_step=1, training_stage="il", gamma_per_decision=0.99
     )
     ppo_model = _model()
-    payload = load_actor_critic_checkpoint(
-        checkpoint_path,
-        ppo_model,
-        map_location="cpu",
-    )
+    payload = load_actor_critic_checkpoint(checkpoint_path, ppo_model, map_location="cpu")
     assert payload["checkpoint_id"] == checkpoint_id
 
     model_batch = batch.to_model_input("cpu")
@@ -763,11 +632,7 @@ def test_il_checkpoint_loads_into_a_ppo_update(tmp_path) -> None:
     starts = torch.ones(1, 1, dtype=torch.bool)
     with torch.no_grad():
         behavior = evaluate_recurrent_sequence(
-            ppo_model,
-            (model_batch,),
-            (expert,),
-            starts,
-            initial_state=initial_state,
+            ppo_model, (model_batch,), (expert,), starts, initial_state=initial_state
         )
     rollout = StoredRolloutV4(
         observations=(batch,),
@@ -788,20 +653,12 @@ def test_il_checkpoint_loads_into_a_ppo_update(tmp_path) -> None:
     )
     ppo_optimizer = torch.optim.AdamW(ppo_model.parameters(), lr=1e-4)
     value_parameter = next(
-        parameter
-        for name, parameter in ppo_model.named_parameters()
-        if name.startswith("value_head")
+        parameter for name, parameter in ppo_model.named_parameters() if name.startswith("value_head")
     )
     before = value_parameter.detach().clone()
 
     metrics = distributed_ppo_update_v4(
-        ppo_model,
-        ppo_optimizer,
-        rollout,
-        epochs=1,
-        lane_minibatch_size=1,
-        sequence_chunk_steps=1,
-        validate=False,
+        ppo_model, ppo_optimizer, rollout, epochs=1, lane_minibatch_size=1, sequence_chunk_steps=1, validate=False
     )
 
     assert len(metrics) == 1
@@ -818,11 +675,7 @@ def test_world_one_chunked_distributed_ppo_updates_value_head() -> None:
     starts = torch.ones(1, 1, dtype=torch.bool)
     with torch.no_grad():
         behavior = evaluate_recurrent_sequence(
-            model,
-            (batch.to_model_input("cpu"),),
-            (action,),
-            starts,
-            initial_state=initial_state,
+            model, (batch.to_model_input("cpu"),), (action,), starts, initial_state=initial_state
         )
     rollout = StoredRolloutV4(
         observations=(batch,),
@@ -842,11 +695,7 @@ def test_world_one_chunked_distributed_ppo_updates_value_head() -> None:
         policy_state_id="distributed-behavior",
     )
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
-    value_parameter = next(
-        parameter
-        for name, parameter in model.named_parameters()
-        if name.startswith("value_head")
-    )
+    value_parameter = next(parameter for name, parameter in model.named_parameters() if name.startswith("value_head"))
     before = value_parameter.detach().clone()
 
     metrics = distributed_ppo_update_v4(
@@ -880,13 +729,7 @@ def test_distributed_ppo_replays_a_mid_rollout_episode_start() -> None:
     starts[2, 0] = True
     initial_state = model.initial_state(lanes)
     with torch.no_grad():
-        behavior = evaluate_recurrent_sequence(
-            model,
-            batches,
-            actions,
-            starts,
-            initial_state=initial_state,
-        )
+        behavior = evaluate_recurrent_sequence(model, batches, actions, starts, initial_state=initial_state)
     rollout = StoredRolloutV4(
         observations=tuple(batch.to_storage(float_dtype=None) for batch in batches),
         actions=actions,
@@ -927,9 +770,7 @@ def test_distributed_ppo_replays_a_mid_rollout_episode_start() -> None:
     assert torch.isfinite(torch.tensor(metrics[0]["total"]))
 
 
-def test_partial_distributed_minibatches_select_only_current_chunks(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_partial_distributed_minibatches_select_only_current_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
     torch.manual_seed(93)
     model = _model().eval()
     batch = _batch(batch_size=2).to_storage(float_dtype=torch.float16)
@@ -938,11 +779,7 @@ def test_partial_distributed_minibatches_select_only_current_chunks(
     initial_state = model.initial_state(2)
     with torch.no_grad():
         behavior = evaluate_recurrent_sequence(
-            model,
-            (batch.to_model_input("cpu"),),
-            (actions,),
-            starts,
-            initial_state=initial_state,
+            model, (batch.to_model_input("cpu"),), (actions,), starts, initial_state=initial_state
         )
     rollout = StoredRolloutV4(
         observations=(batch,),
@@ -962,17 +799,10 @@ def test_partial_distributed_minibatches_select_only_current_chunks(
         policy_state_id="distributed-lazy-lanes",
     )
 
-    def reject_whole_rollout_copy(
-        _self: StoredRolloutV4,
-        _indices: torch.Tensor,
-    ) -> StoredRolloutV4:
+    def reject_whole_rollout_copy(_self: StoredRolloutV4, _indices: torch.Tensor) -> StoredRolloutV4:
         raise AssertionError("partial minibatch copied the whole rollout")
 
-    monkeypatch.setattr(
-        StoredRolloutV4,
-        "select_lanes",
-        reject_whole_rollout_copy,
-    )
+    monkeypatch.setattr(StoredRolloutV4, "select_lanes", reject_whole_rollout_copy)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
     metrics = distributed_ppo_update_v4(
         model,
@@ -1001,11 +831,7 @@ def test_distributed_ppo_microbatches_preserve_one_optimizer_update() -> None:
     initial_state = full_model.initial_state(2)
     with torch.no_grad():
         behavior = evaluate_recurrent_sequence(
-            full_model,
-            (batch.to_model_input("cpu"),),
-            (actions,),
-            starts,
-            initial_state=initial_state,
+            full_model, (batch.to_model_input("cpu"),), (actions,), starts, initial_state=initial_state
         )
     rollout = StoredRolloutV4(
         observations=(batch,),
@@ -1024,11 +850,7 @@ def test_distributed_ppo_microbatches_preserve_one_optimizer_update() -> None:
         continue_temperature=full_model.ppo_continue_temperature,
         policy_state_id="distributed-microbatch-equivalence",
     )
-    config = PPOConfigV4(
-        entropy_coefficient=0.0,
-        max_grad_norm=None,
-        target_kl=None,
-    )
+    config = PPOConfigV4(entropy_coefficient=0.0, max_grad_norm=None, target_kl=None)
     full_optimizer = torch.optim.AdamW(full_model.parameters(), lr=1e-4)
     micro_optimizer = torch.optim.AdamW(micro_model.parameters(), lr=1e-4)
 
@@ -1060,31 +882,10 @@ def test_distributed_ppo_microbatches_preserve_one_optimizer_update() -> None:
     )
 
     assert len(full_metrics) == len(micro_metrics) == 1
-    for key in (
-        "total",
-        "policy",
-        "value",
-        "entropy",
-        "approx_kl",
-        "clip_fraction",
-        "valid_count",
-    ):
-        assert micro_metrics[0][key] == pytest.approx(
-            full_metrics[0][key],
-            rel=5e-4,
-            abs=5e-5,
-        )
-    for full_parameter, micro_parameter in zip(
-        full_model.parameters(),
-        micro_model.parameters(),
-        strict=True,
-    ):
-        torch.testing.assert_close(
-            micro_parameter,
-            full_parameter,
-            rtol=5e-4,
-            atol=5e-5,
-        )
+    for key in ("total", "policy", "value", "entropy", "approx_kl", "clip_fraction", "valid_count"):
+        assert micro_metrics[0][key] == pytest.approx(full_metrics[0][key], rel=5e-4, abs=5e-5)
+    for full_parameter, micro_parameter in zip(full_model.parameters(), micro_model.parameters(), strict=True):
+        torch.testing.assert_close(micro_parameter, full_parameter, rtol=5e-4, atol=5e-5)
 
 
 def test_lane_permutation_balances_valid_frames_across_minibatches() -> None:
@@ -1092,18 +893,11 @@ def test_lane_permutation_balances_valid_frames_across_minibatches() -> None:
     generator = torch.Generator(device="cpu")
     generator.manual_seed(17)
 
-    permutation = _balanced_lane_permutation(
-        valid_mask,
-        minibatch_size=2,
-        generator=generator,
-    )
+    permutation = _balanced_lane_permutation(valid_mask, minibatch_size=2, generator=generator)
 
     assert sorted(permutation.tolist()) == list(range(6))
     lengths = valid_mask.sum(dim=0)
-    loads = [
-        int(lengths.index_select(0, permutation[start : start + 2]).sum())
-        for start in range(0, 6, 2)
-    ]
+    loads = [int(lengths.index_select(0, permutation[start : start + 2]).sum()) for start in range(0, 6, 2)]
     assert loads == [11, 11, 11]
 
 
@@ -1129,18 +923,9 @@ def test_row_packed_tensor_record_preserves_select_and_scatter() -> None:
     destination.index_copy_(torch.tensor([1, 3], dtype=torch.long), selected)
 
     _assert_tensor_tree_equal(packed.record, batch)
-    _assert_tensor_tree_equal(
-        selected.record,
-        batch.index_select(torch.tensor([2, 0], dtype=torch.long)),
-    )
-    _assert_tensor_tree_equal(
-        destination.narrow_rows(1, 1).record,
-        batch.narrow_batch(2, 1),
-    )
-    _assert_tensor_tree_equal(
-        destination.narrow_rows(3, 1).record,
-        batch.narrow_batch(0, 1),
-    )
+    _assert_tensor_tree_equal(selected.record, batch.index_select(torch.tensor([2, 0], dtype=torch.long)))
+    _assert_tensor_tree_equal(destination.narrow_rows(1, 1).record, batch.narrow_batch(2, 1))
+    _assert_tensor_tree_equal(destination.narrow_rows(3, 1).record, batch.narrow_batch(0, 1))
 
 
 def test_rollout_cuda_graph_cache_survives_parameter_updates() -> None:
@@ -1166,9 +951,7 @@ def test_frozen_rollout_cuda_graph_cache_falls_back_on_new_capacity() -> None:
     assert _persistent_rollout_graph_v4(model, device, 24) is None
 
 
-def test_chunked_distributed_ppo_drops_fully_padded_tail_lanes(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_chunked_distributed_ppo_drops_fully_padded_tail_lanes(monkeypatch: pytest.MonkeyPatch) -> None:
     torch.manual_seed(92)
     model = _model()
     batch = _batch(batch_size=2).to_storage(float_dtype=torch.float16)
@@ -1236,11 +1019,7 @@ def test_spatial_scatter_autocast_keeps_scatter_dtype(dtype: torch.dtype) -> Non
     extent = torch.cat((position, position), dim=-1)
     with torch.no_grad(), torch.autocast("cuda", dtype=dtype):
         result = encoder.scatter(
-            child,
-            position,
-            extent,
-            torch.zeros(1, 2, device="cuda"),
-            torch.ones(1, 2, dtype=torch.bool, device="cuda"),
+            child, position, extent, torch.zeros(1, 2, device="cuda"), torch.ones(1, 2, dtype=torch.bool, device="cuda")
         )
     assert result.dtype == dtype
     assert torch.isfinite(result).all()
@@ -1258,18 +1037,10 @@ def test_deterministic_cuda_graph_matches_eager_across_variable_sets() -> None:
 
     with torch.inference_mode():
         eager_first = model.act(
-            first_batch.to_model_input(device),
-            initial_state,
-            episode_start=first_start,
-            validate=False,
+            first_batch.to_model_input(device), initial_state, episode_start=first_start, validate=False
         )
         expected_first = _clone_tensor_tree(eager_first)
-        graphed_first = runner.run(
-            model,
-            first_batch,
-            initial_state,
-            first_start,
-        )
+        graphed_first = runner.run(model, first_batch, initial_state, first_start)
         torch.cuda.synchronize(device)
         _assert_tensor_tree_equal(graphed_first, expected_first)
 
@@ -1282,51 +1053,27 @@ def test_deterministic_cuda_graph_matches_eager_across_variable_sets() -> None:
                 parent_type=torch.tensor([[0]]),
                 parent_index=torch.tensor([[0]]),
                 source_owner_type=torch.tensor([[1]]),
-                runtime_features=torch.zeros(
-                    1,
-                    1,
-                    second_batch.active_effects.runtime_features.shape[-1],
-                ),
+                runtime_features=torch.zeros(1, 1, second_batch.active_effects.runtime_features.shape[-1]),
                 mask=torch.tensor([[True]]),
             ),
             relation_edges=type(second_batch.relation_edges)(
                 source=torch.cat(
-                    (
-                        second_batch.relation_edges.source,
-                        second_batch.relation_edges.source[:, :1],
-                    ),
-                    dim=1,
+                    (second_batch.relation_edges.source, second_batch.relation_edges.source[:, :1]), dim=1
                 ),
                 target=torch.cat(
-                    (
-                        second_batch.relation_edges.target,
-                        second_batch.relation_edges.target[:, :1],
-                    ),
-                    dim=1,
+                    (second_batch.relation_edges.target, second_batch.relation_edges.target[:, :1]), dim=1
                 ),
                 relation_type=torch.cat(
-                    (
-                        second_batch.relation_edges.relation_type,
-                        second_batch.relation_edges.relation_type[:, :1],
-                    ),
-                    dim=1,
+                    (second_batch.relation_edges.relation_type, second_batch.relation_edges.relation_type[:, :1]), dim=1
                 ),
                 mask=torch.ones(1, 4, dtype=torch.bool),
             ),
         )
         second_start = torch.tensor([False], dtype=torch.bool, device=device)
         eager_second = model.act(
-            second_batch.to_model_input(device),
-            eager_first.next_state,
-            episode_start=second_start,
-            validate=False,
+            second_batch.to_model_input(device), eager_first.next_state, episode_start=second_start, validate=False
         )
         expected_second = _clone_tensor_tree(eager_second)
-        graphed_second = runner.run(
-            model,
-            second_batch,
-            eager_first.next_state,
-            second_start,
-        )
+        graphed_second = runner.run(model, second_batch, eager_first.next_state, second_start)
         torch.cuda.synchronize(device)
         _assert_tensor_tree_equal(graphed_second, expected_second)

@@ -10,10 +10,10 @@ is available.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
-import math
 from pathlib import Path
 from typing import Any
 
@@ -31,36 +31,36 @@ from .contracts import (
     ABILITY_RUNTIME_STATE_FIELDS,
     ATTACK_STATE_FIELDS,
     CAPTURE_RUNTIME_STATE_FIELDS,
-    THRESHOLD_RELOCATION_STATE_FIELDS,
     EFFECT_STATE_FIELDS,
     ENTITY_RESOURCE_STATE_FIELDS,
     ENTITY_RUNTIME_SEMANTIC_FIELDS,
-    PERIODIC_ATTACK_MODIFIER_STATE_FIELDS,
     EVOLUTION_RUNTIME_STATE_FIELDS,
+    PERIODIC_ATTACK_MODIFIER_STATE_FIELDS,
     PLAYER_RUNTIME_SEMANTIC_FIELDS,
     PROJECTILE_STATE_FIELDS,
     SHIELD_STATE_FIELDS,
+    THRESHOLD_RELOCATION_STATE_FIELDS,
     TOWER_RUNTIME_SEMANTIC_FIELDS,
     VISIBILITY_STATE_FIELDS,
     AbilityPhase,
     AbilityRuntimeStateV1,
     AbilitySpecV1,
     AttackStateV1,
-    CardSpecV1,
     CaptureActionPhase,
     CaptureRuntimeStateV1,
     CaptureTargetPhase,
     CaptureTargetStateV1,
+    CardSpecV1,
     EffectKind,
     EffectStateV1,
     EntityResourceStateV1,
     EvolutionPhase,
     EvolutionRuntimeStateV1,
-    ProjectilePhase,
-    ProjectileDragStage,
-    ProjectileStateV1,
     PeriodicAttackModifierPhase,
     PeriodicAttackModifierStateV1,
+    ProjectileDragStage,
+    ProjectilePhase,
+    ProjectileStateV1,
     SemanticEvidenceLevel,
     SemanticProvenanceV1,
     ShieldStateV1,
@@ -100,7 +100,6 @@ from .special_movement_runtime import (
     parse_special_movement_runtime,
 )
 from .visibility_runtime import VISIBILITY_RUNTIME_SCHEMA, VisibilityTransitionKind
-
 
 RICH_TELEMETRY_SCHEMA = "native-rich-telemetry.v3"
 COMBAT_EVENT_SCHEMA = "native-combat-events.v1"
@@ -203,7 +202,7 @@ class RuntimeEffectCatalog:
     definitions_by_global_id: Mapping[int, Any]
 
     @classmethod
-    def from_catalog(cls, catalog: NativeEffectCatalogV1) -> "RuntimeEffectCatalog":
+    def from_catalog(cls, catalog: NativeEffectCatalogV1) -> RuntimeEffectCatalog:
         return cls(
             catalog_id=catalog.catalog_id,
             card_logic_catalog_id=catalog.card_logic_catalog_id,
@@ -245,7 +244,7 @@ def _mapping(value: object, label: str) -> Mapping[str, Any]:
     return value
 
 
-def _record(value: object, label: str) -> "_Record":
+def _record(value: object, label: str) -> _Record:
     return _Record(_mapping(value, label), label)
 
 
@@ -288,7 +287,7 @@ class _Record(Mapping[str, Any]):
     construct intermediate dictionaries. Field ranges remain at each call site.
     """
 
-    __slots__ = ("_raw", "_label", "get")
+    __slots__ = ("_label", "_raw", "get")
 
     def __init__(self, raw: Mapping[str, Any], label: str):
         self._raw = raw
@@ -345,7 +344,7 @@ class _Record(Mapping[str, Any]):
     def mapping(self, field: str) -> Mapping[str, Any]:
         return self._read(_mapping, field)
 
-    def record(self, field: str) -> "_Record":
+    def record(self, field: str) -> _Record:
         return self._read(_record, field)
 
     def sequence(self, field: str) -> Sequence[object]:
@@ -3486,7 +3485,8 @@ def _project_player_runtime(
             SemanticEvidenceLevel.NATIVE_DERIVED if phase != AbilityPhase.UNKNOWN else SemanticEvidenceLevel.UNKNOWN
         )
         abilities.append(
-            _state(AbilityRuntimeStateV1,
+            _state(
+                AbilityRuntimeStateV1,
                 ability_id=ability_id,
                 source_entity=source_entity,
                 phase=phase,
@@ -3587,7 +3587,8 @@ def _project_player_runtime(
         else:
             phase = EvolutionPhase.UNKNOWN
         evolutions.append(
-            _state(EvolutionRuntimeStateV1,
+            _state(
+                EvolutionRuntimeStateV1,
                 card_id=raw.card_id,
                 deck_slot=raw.deck_slot,
                 phase=phase,
@@ -3861,7 +3862,8 @@ def _project_projectile(
             notes.append("projectile active homing state suppressed by FAIR visibility")
 
     in_flight = not projectile.terminal
-    return _state(ProjectileStateV1,
+    return _state(
+        ProjectileStateV1,
         projectile_id=(
             "projectile:"
             f"{item.entity_key[0]}:{item.entity_key[1]}:{item.entity_key[2]}:"
@@ -4014,7 +4016,8 @@ def _project_runtime(
     if item.entity_resource_runtime is not None:
         resource = item.entity_resource_runtime
         resource_states = (
-            _state(EntityResourceStateV1,
+            _state(
+                EntityResourceStateV1,
                 kind=resource.kind,
                 current_raw=resource.current_raw,
                 capacity_raw=resource.capacity_raw,
@@ -4044,7 +4047,8 @@ def _project_runtime(
             if raw_modifier.source_entity_key in visible_keys
             else None
         )
-        periodic_attack_modifier = _state(PeriodicAttackModifierStateV1,
+        periodic_attack_modifier = _state(
+            PeriodicAttackModifierStateV1,
             phase=PeriodicAttackModifierPhase(raw_modifier.phase),
             period_attacks=raw_modifier.period_attacks,
             completed_attacks=raw_modifier.completed_attacks,
@@ -4081,7 +4085,8 @@ def _project_runtime(
     if item.capture_runtime is not None:
         raw_capture = item.capture_runtime
         capture_targets = tuple(
-            _state(CaptureTargetStateV1,
+            _state(
+                CaptureTargetStateV1,
                 phase=CaptureTargetPhase(target.phase),
                 elapsed_ms=target.elapsed_ms,
                 phase_budget_remaining_ms=target.phase_budget_remaining_ms,
@@ -4091,7 +4096,8 @@ def _project_runtime(
             )
             for target in raw_capture.targets
         )
-        capture_runtime = _state(CaptureRuntimeStateV1,
+        capture_runtime = _state(
+            CaptureRuntimeStateV1,
             phase=CaptureActionPhase(raw_capture.phase),
             configured_cooldown_ms=raw_capture.configured_cooldown_ms,
             cooldown_remaining_ms=raw_capture.cooldown_remaining_ms,
@@ -4119,7 +4125,8 @@ def _project_runtime(
     threshold_relocation_runtime: ThresholdRelocationStateV1 | None = None
     if item.threshold_relocation_runtime is not None:
         raw_relocation = item.threshold_relocation_runtime
-        threshold_relocation_runtime = _state(ThresholdRelocationStateV1,
+        threshold_relocation_runtime = _state(
+            ThresholdRelocationStateV1,
             phase=ThresholdRelocationPhase(raw_relocation.phase),
             stage=raw_relocation.stage,
             relocation_index=raw_relocation.relocation_index,
@@ -4155,7 +4162,8 @@ def _project_runtime(
     shield_value: float | None = None
     if item.shield_current is not None and item.shield_maximum is not None:
         shield_value = float(item.shield_current)
-        shield_state = _state(ShieldStateV1,
+        shield_state = _state(
+            ShieldStateV1,
             hitpoints=float(item.shield_current),
             max_hitpoints=float(item.shield_maximum),
             provenance=_field_provenance(
@@ -4209,7 +4217,8 @@ def _project_runtime(
         )
         non_expiring = effect.remaining_ms == -1
         typed_effects.append(
-            _state(EffectStateV1,
+            _state(
+                EffectStateV1,
                 effect_id=f"buff:{effect.buff_global_id}",
                 kind=kind,
                 source_entity=source_entity,
@@ -4379,7 +4388,8 @@ def _project_runtime(
             if item.attack_sequence_stage is not None
             else SemanticEvidenceLevel.UNKNOWN
         )
-        attack_state = _state(AttackStateV1,
+        attack_state = _state(
+            AttackStateV1,
             target_entity=target_entity,
             sequence_index=item.attack_sequence_stage,
             charge_stage=None,
@@ -4400,7 +4410,8 @@ def _project_runtime(
 
     visibility_state: VisibilityStateV1 | None = None
     if item.invisible_count is not None:
-        visibility_state = _state(VisibilityStateV1,
+        visibility_state = _state(
+            VisibilityStateV1,
             phase=(VisibilityPhase.HIDDEN if item.invisible else VisibilityPhase.VISIBLE),
             provenance=_field_provenance(
                 VISIBILITY_STATE_FIELDS,

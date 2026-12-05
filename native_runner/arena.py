@@ -8,15 +8,14 @@ submitted; otherwise an agent can learn to deploy troops on the enemy side.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, fields
-from enum import StrEnum
 import math
 import re
-from typing import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, fields
+from enum import StrEnum
 
 from .building_placement_profiles import BUILDING_PLACEMENT_PROFILES, building_placement_profile
 from .contracts import CardKind, CardSpecV1, ContractMixin, content_hash
-
 
 GRID_WIDTH = 18
 GRID_HEIGHT = 32
@@ -552,7 +551,7 @@ class PlacementMaskV1(ContractMixin):
         return self.mask_id
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, object]) -> "PlacementMaskV1":
+    def from_mapping(cls, value: Mapping[str, object]) -> PlacementMaskV1:
         allowed = {item.name for item in fields(cls)}
         unknown = sorted(set(value) - allowed)
         if unknown:
@@ -616,8 +615,8 @@ def _center_satisfies_rule(owner: int, rule: PlacementRule, cell_x: int, cell_y:
 def card_placement_legal_world(
     card_spec: CardSpecV1 | Mapping[str, object],
     owner: int,
-    position_or_x: Sequence[float | int] | float | int,
-    y: float | int | None = None,
+    position_or_x: Sequence[float | int] | float,
+    y: float | None = None,
     *,
     form: str = "base",
     destroyed_enemy_princess_lanes: Iterable[str] = (),

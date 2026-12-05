@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
 import random
-from typing import Literal, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Literal
 
 from .deck_pool import DeckIdentityV4, DeckPoolManifestV4
-
 
 MATCH_FOCUS_FOCUS = "focus-focus"
 MATCH_FOCUS_COVERAGE = "focus-tail-coverage"

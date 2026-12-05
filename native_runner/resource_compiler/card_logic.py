@@ -22,27 +22,26 @@ can observe these states at runtime.
 
 from __future__ import annotations
 
-from native_runner.paths import WORKSPACE_ROOT
-
-from collections import Counter, defaultdict, deque
-from collections.abc import Iterable, Mapping
 import csv
-from dataclasses import dataclass, field
 import hashlib
 import io
 import json
 import math
-from pathlib import Path
 import re
 import sqlite3
 import tomllib
-from . import toml_assets
+from collections import Counter, defaultdict, deque
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, ClassVar
 
+from native_runner.contracts import ContractError, ContractMixin, content_hash, frozen_mapping
+from native_runner.paths import WORKSPACE_ROOT
 from native_runner.resource_compiler.card_specs import (
-    CardSpecCatalog,
     _NATIVE_CHARACTER_DEFAULT_BINARY_SHA256,
     _NATIVE_CHARACTER_DEFAULT_RELEASE,
+    CardSpecCatalog,
     _asset_bytes,
     _deep_merge,
     _matches_native_character_default_build,
@@ -51,9 +50,9 @@ from native_runner.resource_compiler.card_specs import (
     discover_card_source,
     sha256_file,
 )
-from native_runner.contracts import ContractError, ContractMixin, content_hash, frozen_mapping
 from native_runner.resource_compiler.static_logic_resolution import merge_effective_record
 
+from . import toml_assets
 
 STATIC_CARD_LOGIC_VERSION = "static-card-logic-catalog.v1"
 STATIC_CARD_LOGIC_CRITERIA_VERSION = "static-card-logic-criteria.2026-08-18.v8"
@@ -1517,7 +1516,7 @@ def _carrier_rarity_evidence(
 
 
 def _carrier_level_11_projection(
-    base_value: int | float, rarity: str, rarity_curves: Mapping[str, Mapping[str, Any]]
+    base_value: float, rarity: str, rarity_curves: Mapping[str, Mapping[str, Any]]
 ) -> dict[str, Any]:
     """Bind exact level-11 curve arithmetic to one resolved carrier."""
 
@@ -2022,7 +2021,7 @@ class StaticCardLogicCatalogV1(ContractMixin):
         }
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "StaticCardLogicCatalogV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> StaticCardLogicCatalogV1:
         if value.get("version") != cls.VERSION:
             raise ContractError(f"unsupported static card logic version: {value.get('version')}")
         return cls(
@@ -2061,7 +2060,7 @@ class StaticCardLogicCatalogV1(ContractMixin):
         return self.save(Path(directory) / f"card-logic-{self.catalog_id}.json")
 
     @classmethod
-    def load(cls, path: str | Path) -> "StaticCardLogicCatalogV1":
+    def load(cls, path: str | Path) -> StaticCardLogicCatalogV1:
         return cls.from_mapping(json.loads(Path(path).read_text(encoding="utf-8")))
 
 

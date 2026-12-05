@@ -1,7 +1,8 @@
 """Verify shipped model/data compatibility without a VM or original game assets."""
+
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -9,6 +10,7 @@ sys.path.insert(0, str(ROOT))
 
 def main():
     import torch
+
     from native_runner.competitive_data import _manifest, load_competitive_data
     from native_runner.training.v4.policy_session import load_policy_v4
 

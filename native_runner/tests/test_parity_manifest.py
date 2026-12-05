@@ -12,8 +12,6 @@ import json
 import sys
 from pathlib import Path
 
-import pytest
-
 from native_runner.paths import REPOSITORY_ROOT
 
 TOOLS = REPOSITORY_ROOT / "tools" / "native_analysis"
@@ -21,13 +19,7 @@ sys.path.insert(0, str(TOOLS))
 
 import parity_manifest  # type: ignore[import-not-found]
 
-
-MATCH = {
-    "deck0": [1, 2, 3, 4, 5, 6, 7, 8],
-    "deck1": [1, 2, 3, 4, 5, 6, 7, 8],
-    "seed": 7,
-    "game_mode": 72000006,
-}
+MATCH = {"deck0": [1, 2, 3, 4, 5, 6, 7, 8], "deck1": [1, 2, 3, 4, 5, 6, 7, 8], "seed": 7, "game_mode": 72000006}
 
 
 def write_evaluator(
@@ -103,11 +95,7 @@ def test_evaluator_compare_ignores_build_identity_but_not_rows(tmp_path: Path) -
 
     candidate_root = tmp_path / "candidate"
     write_evaluator(
-        candidate_root / "run",
-        package="com.supercell.clashroyale",
-        abi="x86_64",
-        probe="e" * 64,
-        ruleset="different",
+        candidate_root / "run", package="com.supercell.clashroyale", abi="x86_64", probe="e" * 64, ruleset="different"
     )
     candidate = parity_manifest.build(candidate_root)
     assert parity_manifest.compare(reference, candidate)["matched"] is True

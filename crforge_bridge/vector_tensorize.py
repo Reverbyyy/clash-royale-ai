@@ -123,9 +123,7 @@ class VectorTensorizer:
         self.candidate_builder = VectorCandidateBuilder(tensorizer)
         self.relation_builder = VectorRelationBuilder(tensorizer)
         self.plane_builder = VectorSpatialPlaneBuilder(tensorizer, self.tables)
-        self.scalar_builder = VectorScalarBuilder(
-            tensorizer, timeline=timeline, native_tick_offset=native_tick_offset
-        )
+        self.scalar_builder = VectorScalarBuilder(tensorizer, timeline=timeline, native_tick_offset=native_tick_offset)
         self.tower_troop_id = tower_troop_id
         self.native_tick_offset = int(native_tick_offset)
         self._previous_action: PreviousActionV4 | None = None
@@ -156,13 +154,9 @@ class VectorTensorizer:
         groups = measure("groups_ms", lambda: self.group_builder.build(batch))
         empty = measure("empty_ms", lambda: self.empty_builder.build(batch))
         candidates = measure("candidates_ms", lambda: self.candidate_builder.build(batch))
-        relations = measure(
-            "relations_ms", lambda: self.relation_builder.build(batch, cards, groups, towers)
-        )
+        relations = measure("relations_ms", lambda: self.relation_builder.build(batch, cards, groups, towers))
         planes = measure("planes_ms", lambda: self.plane_builder.build(batch))
-        scalars = measure(
-            "scalars_ms", lambda: self.scalar_builder.build(batch, groups=groups, candidates=candidates)
-        )
+        scalars = measure("scalars_ms", lambda: self.scalar_builder.build(batch, groups=groups, candidates=candidates))
         return VectorTensorSections(
             cards=cards,
             groups=groups,
@@ -240,11 +234,7 @@ class VectorTensorizer:
     # ---- tensorize ---------------------------------------------------------
 
     def tensorize(
-        self,
-        batch: VectorObservationBatch,
-        *,
-        validate: bool = False,
-        timings: dict[str, float] | None = None,
+        self, batch: VectorObservationBatch, *, validate: bool = False, timings: dict[str, float] | None = None
     ) -> UniversalSemanticBatchV4:
         """Build the stacked semantic batch for every lane of ``batch``."""
 

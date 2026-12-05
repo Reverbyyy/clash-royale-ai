@@ -1,21 +1,16 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from copy import deepcopy
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 
-from native_runner.character_state_runtime import (
-    CharacterStateRuntimeError,
-    parse_character_state_runtime,
-)
+from native_runner.character_state_runtime import CharacterStateRuntimeError, parse_character_state_runtime
 
 
 def _fact(
-    *,
-    native_object_id: int = 101,
-    card_id: int = 26_000_046,
-    position: tuple[int, int] = (5_000, 9_000),
+    *, native_object_id: int = 101, card_id: int = 26_000_046, position: tuple[int, int] = (5_000, 9_000)
 ) -> dict[str, object]:
     return {
         "validated": True,
@@ -42,10 +37,7 @@ def _event(
     card_id: int = 26_000_046,
     caller_offset: int = 0xF60CC4,
 ) -> dict[str, Any]:
-    before = _fact(
-        native_object_id=100 + sequence,
-        card_id=card_id,
-    )
+    before = _fact(native_object_id=100 + sequence, card_id=card_id)
     return {
         "sequence": sequence,
         "tick": tick,
@@ -75,10 +67,7 @@ def _envelope() -> dict[str, Any]:
         "capability": {
             "status": "derived",
             "source": "allowlisted-native-character-state-hook-ring",
-            "validation": (
-                "sha-build-id-prologue-abi-kind5-card-identity-"
-                "committed-state"
-            ),
+            "validation": ("sha-build-id-prologue-abi-kind5-card-identity-committed-state"),
             "confidence": "high",
             "failClosed": True,
         },
@@ -90,31 +79,16 @@ def _envelope() -> dict[str, Any]:
         "sequenceGapBeforeOldest": False,
         "complete": True,
         "events": [
+            _event(sequence=7, tick=190, previous_state=1, committed_state=3),
             _event(
-                sequence=7,
-                tick=190,
-                previous_state=1,
-                committed_state=3,
-            ),
-            _event(
-                sequence=8,
-                tick=191,
-                previous_state=3,
-                committed_state=1,
-                card_id=26_000_115,
-                caller_offset=0xF18D24,
+                sequence=8, tick=191, previous_state=3, committed_state=1, card_id=26_000_115, caller_offset=0xF18D24
             ),
         ],
     }
 
 
 def _parse(value: object):
-    return parse_character_state_runtime(
-        value,
-        generation=3,
-        state_epoch=9,
-        observation_tick=200,
-    )
+    return parse_character_state_runtime(value, generation=3, state_epoch=9, observation_tick=200)
 
 
 def test_parse_character_state_runtime_preserves_raw_transitions() -> None:
@@ -135,10 +109,7 @@ def test_parse_character_state_runtime_accepts_unavailable_empty_ring() -> None:
         {
             "hookSetAttested": False,
             "hookSetInstalled": False,
-            "capability": {
-                **envelope["capability"],
-                "status": "unavailable",
-            },
+            "capability": {**envelope["capability"], "status": "unavailable"},
             "nextSequence": 7,
             "complete": False,
             "events": [],
@@ -158,38 +129,24 @@ Mutation = Callable[[dict[str, Any]], None]
     "mutation",
     (
         lambda envelope: envelope.update({"capacity": 1_024}),
-        lambda envelope: envelope["capability"].update(
-            {"failClosed": False}
-        ),
+        lambda envelope: envelope["capability"].update({"failClosed": False}),
         lambda envelope: envelope.update({"hookSetAttested": False}),
         lambda envelope: envelope.update({"rejectedCount": 1}),
         lambda envelope: envelope["events"][0].update({"sequence": 8}),
         lambda envelope: envelope["events"][0].update({"tick": 201}),
         lambda envelope: envelope["events"][0].update({"hookOffset": 1}),
         lambda envelope: envelope["events"][0].update({"callerOffset": 0}),
-        lambda envelope: envelope["events"][0].update(
-            {"requestedState": 2}
-        ),
-        lambda envelope: envelope["events"][0].update(
-            {"previousState": 3}
-        ),
-        lambda envelope: envelope["events"][0]["sourceBefore"].update(
-            {"cardId": 26_000_003}
-        ),
-        lambda envelope: envelope["events"][0]["sourceBefore"].update(
-            {"objectKind": 1}
-        ),
+        lambda envelope: envelope["events"][0].update({"requestedState": 2}),
+        lambda envelope: envelope["events"][0].update({"previousState": 3}),
+        lambda envelope: envelope["events"][0]["sourceBefore"].update({"cardId": 26_000_003}),
+        lambda envelope: envelope["events"][0]["sourceBefore"].update({"objectKind": 1}),
         lambda envelope: envelope["events"][0]["sourceAfter"].update(
             {"nativeObjectId": 999, "entityKey": [0, -2, 999]}
         ),
-        lambda envelope: envelope["events"][0].update(
-            {"positionChanged": True}
-        ),
+        lambda envelope: envelope["events"][0].update({"positionChanged": True}),
     ),
 )
-def test_parse_character_state_runtime_rejects_incoherent_contract(
-    mutation: Mutation,
-) -> None:
+def test_parse_character_state_runtime_rejects_incoherent_contract(mutation: Mutation) -> None:
     envelope = _envelope()
     mutation(envelope)
 
@@ -201,7 +158,5 @@ def test_parse_character_state_runtime_rejects_decreasing_ticks() -> None:
     envelope = _envelope()
     envelope["events"][1]["tick"] = 189
 
-    with pytest.raises(
-        CharacterStateRuntimeError, match="ticks are not monotonic"
-    ):
+    with pytest.raises(CharacterStateRuntimeError, match="ticks are not monotonic"):
         _parse(envelope)

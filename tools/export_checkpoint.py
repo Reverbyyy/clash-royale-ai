@@ -9,15 +9,26 @@ import torch
 def export(source: Path, destination: Path):
     payload = torch.load(source, map_location="cpu", weights_only=True)
     required = (
-        "schema", "checkpoint_id", "contract", "model_state_dict", "update_step", "training_stage",
-        "gamma_per_decision", "gae_lambda", "ppo_gate_temperature", "ppo_action_temperature",
+        "schema",
+        "checkpoint_id",
+        "contract",
+        "model_state_dict",
+        "update_step",
+        "training_stage",
+        "gamma_per_decision",
+        "gae_lambda",
+        "ppo_gate_temperature",
+        "ppo_action_temperature",
         "torch_rng_state",
     )
     result = {key: payload[key] for key in required}
     result.update(
         ppo_continue_temperature=payload.get("ppo_continue_temperature", 1.0),
-        optimizer_state_dict=None, scheduler_state_dict=None, grad_scaler_state_dict=None,
-        cuda_rng_state_all=None, extra={},
+        optimizer_state_dict=None,
+        scheduler_state_dict=None,
+        grad_scaler_state_dict=None,
+        cuda_rng_state_all=None,
+        extra={},
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(".pt.tmp")

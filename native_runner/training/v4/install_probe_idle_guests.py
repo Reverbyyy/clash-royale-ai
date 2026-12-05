@@ -6,14 +6,14 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
-import time
-from typing import Sequence
-
 
 # Also support direct execution by the node launcher.
 import sys
+import time
+from collections.abc import Sequence
+from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from native_runner.local_config import setting
 

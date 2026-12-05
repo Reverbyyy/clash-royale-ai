@@ -27,6 +27,7 @@ default), which also gives each probe process its own control cpu:
 
 The host exits when `--seconds` elapses or stdin closes.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -60,10 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--clashback", type=Path, default=DEFAULT_CLASHBACK)
     parser.add_argument("--probe", type=Path, default=DEFAULT_PROBE)
     parser.add_argument(
-        "--work",
-        type=Path,
-        default=None,
-        help="crx scratch directory (default: /tmp/opencode/crx-work[-N])",
+        "--work", type=Path, default=None, help="crx scratch directory (default: /tmp/opencode/crx-work[-N])"
     )
     parser.add_argument(
         "--engine-index",
@@ -71,12 +69,7 @@ def main(argv: list[str] | None = None) -> int:
         default=0,
         help="probe engine id (0..23); selects CR_PROBE_ENGINE_ID and the control cpu",
     )
-    parser.add_argument(
-        "--port",
-        type=int,
-        default=None,
-        help="control port (default: 26789 + engine index)",
-    )
+    parser.add_argument("--port", type=int, default=None, help="control port (default: 26789 + engine index)")
     parser.add_argument("--seconds", type=float, default=0.0, help="0 = run until stdin closes")
     parser.add_argument(
         "--package",
@@ -119,8 +112,8 @@ def main(argv: list[str] | None = None) -> int:
         except OSError:
             pass
 
-    import loader as L  # noqa: E402
-    from env import CrxEnv  # noqa: E402
+    import loader as L
+    from env import CrxEnv
 
     # CrxEnv boots the engine, installs the presentation/render guards and pumps
     # the manager until the data tables (and the content post-process flag the

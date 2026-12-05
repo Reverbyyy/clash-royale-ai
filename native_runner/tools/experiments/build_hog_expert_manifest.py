@@ -8,13 +8,13 @@ replaced by a mismatching reconstructed outcome. Loss quality uses a symmetric
 from __future__ import annotations
 
 import argparse
-from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
-from pathlib import Path
 import statistics
 import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 EXACT_DECK = frozenset(
     ("cannon-ev1", "skeletons-ev1", "musketeer-hero", "hog-rider", "ice-golem", "ice-spirit", "fireball", "the-log")
@@ -110,6 +110,7 @@ def main():
     args = parser.parse_args()
     import orjson
     import pyarrow.parquet as pq
+
     from native_runner.training.v4.cache import load_il_cache_index, load_il_cache_manifest
 
     started = time.monotonic()

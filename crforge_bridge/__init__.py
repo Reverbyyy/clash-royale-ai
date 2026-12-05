@@ -24,4 +24,4 @@ from __future__ import annotations
 PROTOCOL = "crforge-control.v1"
 BRIDGE_VERSION = "0.1.0"
 
-__all__ = ["PROTOCOL", "BRIDGE_VERSION"]
+__all__ = ["BRIDGE_VERSION", "PROTOCOL"]

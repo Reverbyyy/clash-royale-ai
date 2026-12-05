@@ -38,9 +38,7 @@ def test_a_wall_win_paid_for_by_the_collector_fails_the_gate() -> None:
 def test_the_gate_passes_when_the_update_is_hidden_without_slowing_collection() -> None:
     gate = overlap_compare.build_gate(
         _comparison(
-            overlap_wall_s_mean=72.0,
-            overlap_collection_lane_decisions_per_s_mean=28.0,
-            collection_rate_ratio=0.959,
+            overlap_wall_s_mean=72.0, overlap_collection_lane_decisions_per_s_mean=28.0, collection_rate_ratio=0.959
         ),
         min_collection_rate_ratio=0.9,
     )

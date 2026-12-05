@@ -5,20 +5,11 @@ import math
 import pytest
 
 from native_runner.training.v4.matchmaking import POLICY_IL
-from native_runner.training.v4.train_ppo_self_play_cluster import (
-    _batch_wandb_metrics,
-    _wandb_update_metrics,
-)
+from native_runner.training.v4.train_ppo_self_play_cluster import _batch_wandb_metrics, _wandb_update_metrics
 
 
 def _segment(
-    *,
-    update: int,
-    frames: int,
-    complete: bool,
-    return_mean: float,
-    return_std: float,
-    value_loss: float,
+    *, update: int, frames: int, complete: bool, return_mean: float, return_std: float, value_loss: float
 ) -> dict[str, object]:
     return {
         "update": update,
@@ -56,10 +47,7 @@ def _segment(
     }
 
 
-def _report(
-    result: tuple[float, float],
-    crowns: tuple[int, int],
-) -> dict[str, object]:
+def _report(result: tuple[float, float], crowns: tuple[int, int]) -> dict[str, object]:
     return {
         "terminal_tick": 6_000,
         "crowns": crowns,
@@ -72,27 +60,10 @@ def _report(
 
 def test_batch_wandb_metrics_emit_one_frame_weighted_match_wave_point() -> None:
     segments = (
-        _segment(
-            update=49,
-            frames=3,
-            complete=False,
-            return_mean=0.0,
-            return_std=1.0,
-            value_loss=0.1,
-        ),
-        _segment(
-            update=50,
-            frames=1,
-            complete=True,
-            return_mean=2.0,
-            return_std=0.0,
-            value_loss=0.9,
-        ),
+        _segment(update=49, frames=3, complete=False, return_mean=0.0, return_std=1.0, value_loss=0.1),
+        _segment(update=50, frames=1, complete=True, return_mean=2.0, return_std=0.0, value_loss=0.9),
     )
-    reports = (
-        _report((1.0, -1.0), (2, 1)),
-        _report((-1.0, 1.0), (0, 1)),
-    )
+    reports = (_report((1.0, -1.0), (2, 1)), _report((-1.0, 1.0), (0, 1)))
 
     metrics = _batch_wandb_metrics(segments, reports)
 
@@ -102,29 +73,16 @@ def test_batch_wandb_metrics_emit_one_frame_weighted_match_wave_point() -> None:
     assert metrics["batch_data_quality/learner_frames"] == 4
     assert metrics["batch_critic/value_loss"] == pytest.approx(0.3)
     assert metrics["batch_critic/target_return_mean"] == pytest.approx(0.5)
-    assert metrics["batch_critic/target_return_std"] == pytest.approx(
-        math.sqrt(1.5)
-    )
+    assert metrics["batch_critic/target_return_std"] == pytest.approx(math.sqrt(1.5))
     assert metrics["batch_critic/explained_variance"] == pytest.approx(1.0)
-    assert metrics["batch_exploration/eligible_wait_rate"] == pytest.approx(
-        0.6
-    )
-    assert metrics["batch_exploration/delay_150ms_fraction"] == pytest.approx(
-        0.4
-    )
+    assert metrics["batch_exploration/eligible_wait_rate"] == pytest.approx(0.6)
+    assert metrics["batch_exploration/delay_150ms_fraction"] == pytest.approx(0.4)
     assert metrics["batch_performance/vs_il/games"] == 2
     assert metrics["batch_performance/vs_il/score"] == pytest.approx(0.5)
 
 
 def test_batch_wandb_metrics_reject_incomplete_wave() -> None:
-    segment = _segment(
-        update=49,
-        frames=3,
-        complete=False,
-        return_mean=0.0,
-        return_std=1.0,
-        value_loss=0.1,
-    )
+    segment = _segment(update=49, frames=3, complete=False, return_mean=0.0, return_std=1.0, value_loss=0.1)
 
     with pytest.raises(ValueError, match="completed match wave"):
         _batch_wandb_metrics((segment,), ())

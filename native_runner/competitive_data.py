@@ -7,19 +7,20 @@ to load existing checkpoints. Changed resources require an explicit rebuild.
 
 from __future__ import annotations
 
+import gzip
+import hashlib
+import json
+from collections.abc import Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import lru_cache
-import hashlib
-import gzip
-import json
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
-from .contracts import ContractError, frozen_mapping
-from .paths import PACKAGE_ROOT, WORKSPACE_ROOT
-from .local_config import setting
 from .competitive_release import active_release
+from .contracts import ContractError, frozen_mapping
+from .local_config import setting
+from .paths import PACKAGE_ROOT, WORKSPACE_ROOT
 
 DATA_ROOT = PACKAGE_ROOT / "data" / "competitive"
 GENERATED_DATA_ROOT = Path(setting("CR_COMPETITIVE_DATA_ROOT", str(DATA_ROOT)))
@@ -61,7 +62,7 @@ def _verify_file(path: Path, expected: str) -> None:
     if verified is not None and key in verified:
         return
     try:
-        with (gzip.open(path, "rb") if path.suffix == ".gz" else path.open("rb")) as stream:
+        with gzip.open(path, "rb") if path.suffix == ".gz" else path.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
     except OSError as error:
         raise ContractError(

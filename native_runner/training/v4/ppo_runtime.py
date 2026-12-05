@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Mapping
-
+from collections.abc import Mapping
 from functools import lru_cache
 
 from ...arena import PLACEMENT_MASK_VERSION
@@ -12,7 +11,6 @@ from ...battle_env import BattleEnvV1
 from ...contracts import EnvironmentConfigV1, EpisodeConfigV1, content_hash
 from .factory import production_semantic_bundle
 from .matchmaking import ScheduledMatchupV4
-
 
 PPO_RULESET_SCHEMA_V4 = "v4-ppo-self-play-ruleset.v4"
 PPO_DECISION_TICKS = 5

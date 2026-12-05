@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
-import socket
 import socketserver
 import sys
 import threading
+from pathlib import Path
 from typing import Any
 
 from .catalog import DEFAULT_CATALOG
@@ -141,9 +140,7 @@ def serve(
     ready: threading.Event | None = None,
 ) -> None:
     engine = Engine(
-        install=Path(install),
-        tables_dir=Path(tables),
-        catalog_path=Path(catalog) if catalog else DEFAULT_CATALOG,
+        install=Path(install), tables_dir=Path(tables), catalog_path=Path(catalog) if catalog else DEFAULT_CATALOG
     )
     # Fail fast if the jars, tables or catalog are missing; the process is
     # useless as a silent listener.
@@ -153,8 +150,7 @@ def serve(
         if ready is not None:
             ready.set()
         print(
-            f"crforge bridge listening on {host}:{port} "
-            f"(tables {engine.tables_dir}, install {engine.install})",
+            f"crforge bridge listening on {host}:{port} (tables {engine.tables_dir}, install {engine.install})",
             file=sys.stderr,
             flush=True,
         )
@@ -170,13 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--catalog", default=None)
     args = parser.parse_args(argv)
     try:
-        serve(
-            host=args.host,
-            port=args.port,
-            install=args.install,
-            tables=args.tables,
-            catalog=args.catalog,
-        )
+        serve(host=args.host, port=args.port, install=args.install, tables=args.tables, catalog=args.catalog)
     except KeyboardInterrupt:
         return 0
     return 0

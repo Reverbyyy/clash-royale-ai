@@ -10,7 +10,6 @@ import signal
 import socket
 from collections.abc import Sequence
 
-
 _COPY_CHUNK_BYTES = 1 << 20
 
 

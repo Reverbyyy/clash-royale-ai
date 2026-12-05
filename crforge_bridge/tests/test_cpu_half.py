@@ -16,12 +16,7 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 
-from crforge_bridge.vector_actions import (
-    CANDIDATE_DEPLOY,
-    CandidateTables,
-    VectorActionDecoder,
-    candidate_tables,
-)
+from crforge_bridge.vector_actions import CANDIDATE_DEPLOY, CandidateTables, VectorActionDecoder, candidate_tables
 from crforge_bridge.vector_tensorize import VectorTensorizer, interleave_rows
 from native_runner.training.v4.config import ModelConfigV4
 from native_runner.training.v4.tensors import TARGET_GRID, ActionCandidatesV4, ActionSequenceV4
@@ -149,11 +144,7 @@ def test_the_shared_tables_decode_is_the_converted_decode() -> None:
     _play_candidate(record, 0, 1, uid=11)
     _play_candidate(record, 2, 3, uid=33)
     batch = _batch(lanes, record)
-    tensorizer = SimpleNamespace(
-        config=CONFIG,
-        perspective=SimpleNamespace(flip_x=False, flip_y=False),
-        actor_owner=0,
-    )
+    tensorizer = SimpleNamespace(config=CONFIG, perspective=SimpleNamespace(flip_x=False, flip_y=False), actor_owner=0)
     decoder = VectorActionDecoder(tensorizer)
     rows = np.array([1, 0, 3])
     sequence = _sequence(lanes, record, rows=rows, gates=np.array([True, False, True]))

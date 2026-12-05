@@ -8,19 +8,19 @@ windows use ordinary state-carrying TBPTT. No expert returns train the critic.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
 import hashlib
 import json
 import math
-from pathlib import Path
 import random
 import time
+from dataclasses import dataclass, replace
+from pathlib import Path
 
 import torch
 import torch.distributed as dist
 
 from .cache import load_il_cache_shard
-from .imitation import ILSequenceV4, ILLossWeightsV4, imitation_loss, slice_il_sequence
+from .imitation import ILLossWeightsV4, ILSequenceV4, imitation_loss, slice_il_sequence
 from .learning import evaluate_recurrent_sequence
 from .tensors import GATE_ACT
 
@@ -477,7 +477,7 @@ def distributed_expert_bc_update_v4(
     model.eval()
     before = None if rollout is None else _probe_log_probs(model, rollout, device=device, validate=validate)
     items = sampler.sample(update_step, rank, world_size)
-    totals = _sum(sum((head_counts(x.sequence) for x in items)).to(device))
+    totals = _sum(sum(head_counts(x.sequence) for x in items).to(device))
     if bool(torch.any(totals <= 0)):
         raise RuntimeError("expert batch lacks an action-head training population")
     hog_gate_count = None

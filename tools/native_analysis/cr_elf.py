@@ -24,12 +24,12 @@ python3 tools/native_analysis/cr_elf.py strings libg.so "Dropped BattleEventMess
 python3 tools/native_analysis/cr_elf.py xrefs libg.so 0x2d128e
 python3 tools/native_analysis/cr_elf.py disasm libg.so 0x156f790 0x156f800
 """
+
 from __future__ import annotations
 
 import argparse
 import hashlib
 import struct
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -79,9 +79,7 @@ class Binary:
         segments: list[Segment] = []
         for index in range(e_phnum):
             base = e_phoff + index * e_phentsize
-            p_type, p_flags, p_offset, p_vaddr, _, p_filesz, p_memsz, _ = struct.unpack_from(
-                "<IIQQQQQQ", data, base
-            )
+            p_type, p_flags, p_offset, p_vaddr, _, p_filesz, p_memsz, _ = struct.unpack_from("<IIQQQQQQ", data, base)
             if p_type != PT_LOAD:
                 continue
             segments.append(Segment(p_offset, p_vaddr, p_filesz, p_memsz, p_flags))
@@ -222,6 +220,7 @@ class Binary:
 
 # --- instruction decoding helpers -------------------------------------------
 
+
 def _sext(value: int, bits: int) -> int:
     sign = 1 << (bits - 1)
     return (value & (sign - 1)) - (value & sign)
@@ -259,9 +258,7 @@ def _word_arrays(binary: Binary):
     for segment in binary.segments:
         if not segment.executable or segment.filesz < 4:
             continue
-        words = np.frombuffer(
-            binary.data, dtype="<u4", count=segment.filesz // 4, offset=segment.offset
-        )
+        words = np.frombuffer(binary.data, dtype="<u4", count=segment.filesz // 4, offset=segment.offset)
         yield segment.vaddr, words
 
 
@@ -378,6 +375,7 @@ def immediate_hits(binary: Binary, value: int, limit: int = 200) -> list[tuple[i
 
 
 # --- CLI --------------------------------------------------------------------
+
 
 def _print_info(binary: Binary) -> None:
     print(f"path        {binary.path}")

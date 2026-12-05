@@ -47,11 +47,7 @@ import torch
 from crforge_bridge.catalog import Catalog
 from crforge_bridge.jvm import DEFAULT_INSTALL, DEFAULT_TABLES
 from crforge_bridge.jvm import start as start_jvm
-from crforge_bridge.vector_actions import (
-    ENGINE_WAIT,
-    VectorActionDecoder,
-    engine_action_from_native,
-)
+from crforge_bridge.vector_actions import ENGINE_WAIT, VectorActionDecoder, engine_action_from_native
 from crforge_bridge.vector_observation import VectorObservationEncoder
 from crforge_bridge.vector_rows import reference_action_mask, reference_scalar_observation
 from crforge_bridge.vector_tensorize import VectorTensorizer, lane_batch, lane_sequence
@@ -206,14 +202,7 @@ def _reference(stock: Any, tables: Any, timeline: Any, batch: Any, lane: int, se
 
 
 def _oracle(
-    stock: Any,
-    tables: Any,
-    timeline: Any,
-    batch: Any,
-    stacked: Any,
-    sequence: ActionSequenceV4,
-    lane: int,
-    seat: int,
+    stock: Any, tables: Any, timeline: Any, batch: Any, stacked: Any, sequence: ActionSequenceV4, lane: int, seat: int
 ) -> tuple[list[int], list[int]]:
     """The stock per-lane decode of one lane, as engine indices and offsets."""
 
@@ -362,8 +351,7 @@ def main(argv: list[str] | None = None) -> int:
                         actual_offset = int(plan.offsets[lane, micro])
                         if actual != expected:
                             mismatches.append(
-                                f"step={step} seat={seat} lane={lane} micro={micro} "
-                                f"action {actual} != {expected}"
+                                f"step={step} seat={seat} lane={lane} micro={micro} action {actual} != {expected}"
                             )
                         elif actual_offset != expected_offset:
                             mismatches.append(
@@ -426,18 +414,11 @@ def main(argv: list[str] | None = None) -> int:
         def _seat_batched(seat: int) -> None:
             decoders[seat].decode(batch, timing_sequences[seat], timing_stacked[seat].candidates, seat=seat)
 
-        batched_median = statistics.median(
-            [_timed(batched, args.timing_repeats) for _ in range(args.timing_samples)]
-        )
-        oracle_median = statistics.median(
-            [_timed(oracle, args.timing_repeats) for _ in range(args.timing_samples)]
-        )
+        batched_median = statistics.median([_timed(batched, args.timing_repeats) for _ in range(args.timing_samples)])
+        oracle_median = statistics.median([_timed(oracle, args.timing_repeats) for _ in range(args.timing_samples)])
         per_seat_batched = {
             seat: statistics.median(
-                [
-                    _timed(lambda seat=seat: _seat_batched(seat), args.timing_repeats)
-                    for _ in range(args.timing_samples)
-                ]
+                [_timed(lambda seat=seat: _seat_batched(seat), args.timing_repeats) for _ in range(args.timing_samples)]
             )
             for seat in seats
         }

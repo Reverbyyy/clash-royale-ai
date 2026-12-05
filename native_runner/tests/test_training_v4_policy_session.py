@@ -1,12 +1,15 @@
 from __future__ import annotations
+
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
+
 import pytest
 import torch
+
 from native_runner.contracts import ObservationTier, ObservationV1, PlayerStateV1
-from native_runner.training.v4.policy_session import PolicySessionV4, resolve_v4_checkpoint
 from native_runner.training.v4.native_actions import DecodedActionSequenceV4
+from native_runner.training.v4.policy_session import PolicySessionV4, resolve_v4_checkpoint
 
 
 def _observation(tick: int = 90) -> ObservationV1:
@@ -168,9 +171,7 @@ def test_forced_play_only_overrides_gate_when_a_deploy_is_legal(monkeypatch, can
         def to_model_input(self, _device):
             return self
 
-    batch = Batch(Candidates(
-        mask=torch.tensor([[True, True]]), variant=torch.tensor([[1, 0]]),
-    ))
+    batch = Batch(Candidates(mask=torch.tensor([[True, True]]), variant=torch.tensor([[1, 0]])))
 
     class Actions:
         def validate(self, _config, *, candidate_count):

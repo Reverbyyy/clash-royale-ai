@@ -105,9 +105,7 @@ def solve_fixed_cost(short: dict[str, Any], long: dict[str, Any]) -> dict[str, A
         "fixed_ms": fixed_ms,
         "steady_ms_per_decision": steady_ms,
         "steady_lane_decisions_per_s": 1000.0 / steady_ms * short["lanes"] * 2,
-        "recorded_lane_decisions_per_s_at_long_shape": (
-            1000.0 / long["wall_ms_per_decision"] * long["lanes"] * 2
-        ),
+        "recorded_lane_decisions_per_s_at_long_shape": (1000.0 / long["wall_ms_per_decision"] * long["lanes"] * 2),
     }
 
 
@@ -138,12 +136,7 @@ def solve_cold_from_segments(first: dict[str, Any], warm: dict[str, Any]) -> dic
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "artifacts",
-        type=Path,
-        nargs="+",
-        help="producer artifacts to reconcile",
-    )
+    parser.add_argument("artifacts", type=Path, nargs="+", help="producer artifacts to reconcile")
     parser.add_argument("--output", type=Path, default=Path("runs/crforge-c4/timing-accounting.json"))
     args = parser.parse_args(argv)
 
@@ -152,8 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     for path in args.artifacts:
         artifact = json.loads(path.read_text(encoding="utf-8"))
         accessible = sorted(
-            (index for index, segment in enumerate(artifact.get("segments") or []) if segment.get("decisions")),
-            key=int,
+            (index for index, segment in enumerate(artifact.get("segments") or []) if segment.get("decisions")), key=int
         )
         if not accessible:
             raise SystemExit(f"{path} has no segment with a decision count")

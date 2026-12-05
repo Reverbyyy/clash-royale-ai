@@ -1,17 +1,14 @@
 from __future__ import annotations
 
-from copy import deepcopy
 import hashlib
 import io
+from copy import deepcopy
 from typing import Any
 
 import pytest
 
 from native_runner import cr_native_env as native_env_module
-from native_runner.cr_native_env import (
-    NativeClashEnv,
-    RunnerError,
-)
+from native_runner.cr_native_env import NativeClashEnv, RunnerError
 
 
 def _record(status: str) -> dict[str, object]:
@@ -24,12 +21,7 @@ def _record(status: str) -> dict[str, object]:
     }
 
 
-def _empty_combat_events(
-    *,
-    generation: int = 1,
-    state_epoch: int = 1,
-    tick: int = 530,
-) -> dict[str, object]:
+def _empty_combat_events(*, generation: int = 1, state_epoch: int = 1, tick: int = 530) -> dict[str, object]:
     return {
         "ok": True,
         "schema": "native-combat-events.v1",
@@ -51,16 +43,8 @@ def _empty_combat_events(
     }
 
 
-def _combat_fact(
-    raw_object: dict[str, Any],
-    *,
-    native_object_id: int | None = None,
-) -> dict[str, object]:
-    effective_native_object_id = (
-        int(raw_object["nativeObjectId"])
-        if native_object_id is None
-        else native_object_id
-    )
+def _combat_fact(raw_object: dict[str, Any], *, native_object_id: int | None = None) -> dict[str, object]:
+    effective_native_object_id = int(raw_object["nativeObjectId"]) if native_object_id is None else native_object_id
     return {
         "validated": True,
         "present": True,
@@ -132,9 +116,7 @@ def _add_damage_combat_event(response: dict[str, Any]) -> None:
     }
     response["combatEvents"] = {
         **_empty_combat_events(
-            generation=response["generation"],
-            state_epoch=response["stateEpoch"],
-            tick=response["tick"],
+            generation=response["generation"], state_epoch=response["stateEpoch"], tick=response["tick"]
         ),
         "nextSequence": 2,
         "events": [event],
@@ -211,9 +193,7 @@ def _add_evolved_spawn_combat_event(response: dict[str, Any]) -> None:
     }
     response["combatEvents"] = {
         **_empty_combat_events(
-            generation=response["generation"],
-            state_epoch=response["stateEpoch"],
-            tick=response["tick"],
+            generation=response["generation"], state_epoch=response["stateEpoch"], tick=response["tick"]
         ),
         "nextSequence": 2,
         "events": [event],
@@ -228,22 +208,13 @@ def _add_card_play_combat_event(response: dict[str, Any]) -> None:
     deployment.update(
         {
             "effectiveCardGlobalId": deployment["playedCardGlobalId"],
-            "cardParameter": (
-                int(deployment["cost"]) << 28
-                | (int(deployment["deckSlot"]) + 1) << 22
-            ),
+            "cardParameter": (int(deployment["cost"]) << 28 | (int(deployment["deckSlot"]) + 1) << 22),
             "formCode": 0,
             "formName": "BasicForm",
         }
     )
     event.update(
-        {
-            "kind": "card_play",
-            "hookOffset": 0xF38A68,
-            "target": absent,
-            "immediateSource": absent,
-            "source": absent,
-        }
+        {"kind": "card_play", "hookOffset": 0xF38A68, "target": absent, "immediateSource": absent, "source": absent}
     )
 
 
@@ -301,12 +272,7 @@ def _rich_response() -> dict[str, Any]:
     return {
         "ok": True,
         "schema": "native-rich-telemetry.v3",
-        "statusEnum": [
-            "authoritative",
-            "derived",
-            "pending",
-            "unavailable",
-        ],
+        "statusEnum": ["authoritative", "derived", "pending", "unavailable"],
         "generation": 1,
         "stateEpoch": 1,
         "tick": 530,
@@ -354,9 +320,7 @@ def _rich_response() -> dict[str, Any]:
         },
         "capabilities": {
             name: _record(
-                "authoritative"
-                if name in authoritative
-                else ("derived" if name in derived else "unavailable")
+                "authoritative" if name in authoritative else ("derived" if name in derived else "unavailable")
             )
             for name in capability_names
         },
@@ -379,11 +343,7 @@ def _rich_response() -> dict[str, Any]:
                 "secondaryIndex": 67,
                 "hp": 3_000,
                 "maxHp": 3_000,
-                "shield": {
-                    "current": 150,
-                    "max": 150,
-                    "status": "authoritative",
-                },
+                "shield": {"current": 150, "max": 150, "status": "authoritative"},
                 "attackSequenceStage": 2,
                 "activeEffects": [
                     {
@@ -401,12 +361,7 @@ def _rich_response() -> dict[str, Any]:
                 "periodicAttackModifierRuntime": None,
                 "captureRuntime": None,
                 "thresholdRelocationRuntime": None,
-                "components": {
-                    "valid": True,
-                    "count": 4,
-                    "capacity": 4,
-                    "slots": components,
-                },
+                "components": {"valid": True, "count": 4, "capacity": 4, "slots": components},
             }
         ],
         "players": [
@@ -427,15 +382,7 @@ def _rich_response() -> dict[str, Any]:
 
 def _add_phase_runtime(response: dict[str, Any]) -> None:
     tick = int(response["tick"])
-    for name in (
-        "slow",
-        "rage",
-        "stun",
-        "freeze",
-        "attackPhase",
-        "deployPhase",
-        "chargeStage",
-    ):
+    for name in ("slow", "rage", "stun", "freeze", "attackPhase", "deployPhase", "chargeStage"):
         response["capabilities"][name] = _record("derived")
     response["objects"][0]["phaseRuntime"] = {
         "schema": "native-phase-object.v1",
@@ -520,9 +467,7 @@ def _add_special_movement_runtime(response: dict[str, Any]) -> None:
         "capability": {
             "status": "derived",
             "source": "caller-filtered-native-special-movement-hook-ring",
-            "validation": (
-                "sha-build-id-prologue-abi-type0-owner-target-identity"
-            ),
+            "validation": ("sha-build-id-prologue-abi-type0-owner-target-identity"),
             "confidence": "high",
             "failClosed": True,
         },
@@ -585,10 +530,7 @@ def _add_action_movement_runtime(response: dict[str, Any]) -> None:
         "capability": {
             "status": "derived",
             "source": "allowlisted-native-action-movement-hook-ring",
-            "validation": (
-                "sha-build-id-prologue-abi-action-name-global-id-"
-                "class-vtable-source-identity"
-            ),
+            "validation": ("sha-build-id-prologue-abi-action-name-global-id-class-vtable-source-identity"),
             "confidence": "high",
             "failClosed": True,
         },
@@ -639,10 +581,7 @@ def _add_character_state_runtime(response: dict[str, Any]) -> None:
         "capability": {
             "status": "derived",
             "source": "allowlisted-native-character-state-hook-ring",
-            "validation": (
-                "sha-build-id-prologue-abi-kind5-card-identity-"
-                "committed-state"
-            ),
+            "validation": ("sha-build-id-prologue-abi-kind5-card-identity-committed-state"),
             "confidence": "high",
             "failClosed": True,
         },
@@ -672,17 +611,11 @@ def _add_character_state_runtime(response: dict[str, Any]) -> None:
     }
 
 
-def _add_visibility_runtime(
-    response: dict[str, Any],
-    *,
-    kind: str = "became_invisible",
-) -> None:
+def _add_visibility_runtime(response: dict[str, Any], *, kind: str = "became_invisible") -> None:
     became_invisible = kind == "became_invisible"
-    before, after = ((0, 1) if became_invisible else (1, 0))
+    before, after = (0, 1) if became_invisible else (1, 0)
     response["objects"][0]["invisibleCount"] = after
-    response["objects"][0]["visibilityState"] = (
-        "invisible" if after else "visible"
-    )
+    response["objects"][0]["visibilityState"] = "invisible" if after else "visible"
     subject = _combat_fact(response["objects"][0])
     response["visibilityRuntime"] = {
         "ok": True,
@@ -697,10 +630,7 @@ def _add_visibility_runtime(
         "capability": _record("derived"),
         "contextualGateCapability": _record("unavailable"),
         "ownerRelativeVisibility": {
-            name: {
-                "status": "unavailable",
-                "reason": "no-exact-owner-conditioned-native-producer",
-            }
+            name: {"status": "unavailable", "reason": "no-exact-owner-conditioned-native-producer"}
             for name in ("publicByOwner", "targetableByOwner")
         },
         "epochFirstSequence": 1,
@@ -775,10 +705,7 @@ def _add_remaining_runtime(response: dict[str, Any]) -> None:
         "hookSetInstalled": True,
         "capability": _record("derived"),
         "ownerRelativeVisibility": {
-            name: {
-                "status": "unavailable",
-                "reason": "no-exact-owner-conditioned-native-producer",
-            }
+            name: {"status": "unavailable", "reason": "no-exact-owner-conditioned-native-producer"}
             for name in ("publicByOwner", "targetableByOwner")
         },
         "epochFirstSequence": 1,
@@ -900,9 +827,7 @@ def _inspection_response(payload: bytes = bytes(range(16))) -> dict[str, Any]:
     }
 
 
-def _component3_entry_inspection_response(
-    payload: bytes = bytes(range(0x70)),
-) -> dict[str, Any]:
+def _component3_entry_inspection_response(payload: bytes = bytes(range(0x70))) -> dict[str, Any]:
     return {
         "ok": True,
         "schema": "native-component3-entry-inspection.v1",
@@ -948,7 +873,7 @@ class _OversizedResponseConnection:
     def __init__(self) -> None:
         self.remaining = native_env_module.MAX_RUNNER_RESPONSE_BYTES + 1
 
-    def __enter__(self) -> "_OversizedResponseConnection":
+    def __enter__(self) -> _OversizedResponseConnection:
         return self
 
     def __exit__(self, *_args: object) -> None:
@@ -970,7 +895,7 @@ class _FixedResponseConnection:
         self.payload = payload
         self.sent = b""
 
-    def __enter__(self) -> "_FixedResponseConnection":
+    def __enter__(self) -> _FixedResponseConnection:
         return self
 
     def __exit__(self, *_args: object) -> None:
@@ -1013,11 +938,7 @@ def test_observe_rich_validates_authoritative_component_and_target_schema() -> N
     assert result["capabilities"]["shield"]["status"] == "authoritative"
     assert result["capabilities"]["buffs"]["status"] == "authoritative"
     assert result["capabilities"]["invisibility"]["status"] == "authoritative"
-    assert result["objects"][0]["shield"] == {
-        "current": 150,
-        "max": 150,
-        "status": "authoritative",
-    }
+    assert result["objects"][0]["shield"] == {"current": 150, "max": 150, "status": "authoritative"}
     assert result["objects"][0]["targetEntityKey"] == [0, -2, 500]
     assert result["objects"][0]["attackSequenceStage"] == 2
     assert result["objects"][0]["activeEffects"][0]["name"] == "IceWizardSlowDown"
@@ -1155,11 +1076,7 @@ def test_observe_rich_accepts_tagged_native_id_for_negative_indices_and_refs() -
         ("nativeObjectId", 0, r"invalid objects\[0\]\.nativeObjectId"),
     ),
 )
-def test_observe_rich_rejects_invalid_negative_index_identity(
-    field: str,
-    value: object,
-    match: str,
-) -> None:
+def test_observe_rich_rejects_invalid_negative_index_identity(field: str, value: object, match: str) -> None:
     response = _rich_response()
     item = response["objects"][0]
     item["objectIndex"] = -1
@@ -1233,13 +1150,9 @@ def test_observe_rich_accepts_strict_action_movement_runtime_ring() -> None:
 def test_observe_rich_rejects_incoherent_action_movement_runtime() -> None:
     response = _rich_response()
     _add_action_movement_runtime(response)
-    response["actionMovementRuntime"]["events"][0][
-        "actionClassVtableOffset"
-    ] = 0x1895120
+    response["actionMovementRuntime"]["events"][0]["actionClassVtableOffset"] = 0x1895120
 
-    with pytest.raises(
-        RunnerError, match="actionClassVtableOffset is invalid"
-    ):
+    with pytest.raises(RunnerError, match="actionClassVtableOffset is invalid"):
         StubNativeClashEnv({"observe-rich": response}).observe_rich()
 
 
@@ -1274,35 +1187,20 @@ def test_observe_rich_accepts_strict_visibility_runtime_ring() -> None:
     assert envelope["complete"] is True
     assert envelope["events"][0]["kind"] == "became_invisible"
     assert envelope["contextualGateHookSetInstalled"] is False
-    assert (
-        envelope["ownerRelativeVisibility"]["targetableByOwner"]["status"]
-        == "unavailable"
-    )
+    assert envelope["ownerRelativeVisibility"]["targetableByOwner"]["status"] == "unavailable"
 
 
 @pytest.mark.parametrize(
     "mutation",
     (
-        lambda envelope: envelope["events"][0].update(
-            {"callerOffset": 0xF59EB0}
-        ),
-        lambda envelope: envelope["events"][0].update(
-            {"invisibleCountAfter": 2}
-        ),
-        lambda envelope: envelope.update(
-            {"contextualGateHookSetInstalled": True}
-        ),
-        lambda envelope: envelope["ownerRelativeVisibility"][
-            "publicByOwner"
-        ].update({"status": "derived"}),
-        lambda envelope: envelope.update(
-            {"rejectedCount": 1, "complete": True}
-        ),
+        lambda envelope: envelope["events"][0].update({"callerOffset": 0xF59EB0}),
+        lambda envelope: envelope["events"][0].update({"invisibleCountAfter": 2}),
+        lambda envelope: envelope.update({"contextualGateHookSetInstalled": True}),
+        lambda envelope: envelope["ownerRelativeVisibility"]["publicByOwner"].update({"status": "derived"}),
+        lambda envelope: envelope.update({"rejectedCount": 1, "complete": True}),
     ),
 )
-def test_observe_rich_rejects_incoherent_visibility_runtime(
-    mutation,
-) -> None:
+def test_observe_rich_rejects_incoherent_visibility_runtime(mutation) -> None:
     response = _rich_response()
     _add_visibility_runtime(response)
     mutation(response["visibilityRuntime"])
@@ -1318,18 +1216,7 @@ def test_observe_rich_accepts_strict_remaining_runtime_ring() -> None:
     event = result["remainingRuntime"]["events"][0]
     assert event["resourceCause"] == "periodic"
     assert event["resourceActualDeltaFixed"] == 10_000
-    assert (
-        result["remainingRuntime"]["ownerRelativeVisibility"][
-            "publicByOwner"
-        ]["status"]
-        == "unavailable"
-    )
-
-
-
-
-
-
+    assert result["remainingRuntime"]["ownerRelativeVisibility"]["publicByOwner"]["status"] == "unavailable"
 
 
 @pytest.mark.parametrize(
@@ -1341,10 +1228,7 @@ def test_observe_rich_accepts_strict_remaining_runtime_ring() -> None:
         (("events", 0, "completeContext"), False),
     ],
 )
-def test_observe_rich_rejects_incoherent_remaining_runtime(
-    path: tuple[object, ...],
-    value: object,
-) -> None:
+def test_observe_rich_rejects_incoherent_remaining_runtime(path: tuple[object, ...], value: object) -> None:
     response = _rich_response()
     _add_remaining_runtime(response)
     target: Any = response["remainingRuntime"]
@@ -1359,17 +1243,13 @@ def test_observe_rich_rejects_incoherent_remaining_runtime(
     "mutation",
     (
         lambda response: response["phaseRuntime"].update({"overflowCount": 1}),
-        lambda response: response["phaseRuntime"].update(
-            {"rejectedCount": 1, "complete": True}
-        ),
+        lambda response: response["phaseRuntime"].update({"rejectedCount": 1, "complete": True}),
         lambda response: response["objects"][0]["phaseRuntime"].update(
             {"movementDeltaTick": int(response["tick"]) + 1}
         ),
     ),
 )
-def test_observe_rich_rejects_incoherent_native_phase_runtime(
-    mutation,
-) -> None:
+def test_observe_rich_rejects_incoherent_native_phase_runtime(mutation) -> None:
     response = _rich_response()
     _add_phase_runtime(response)
     mutation(response)
@@ -1466,9 +1346,7 @@ def test_observe_rich_validates_projectile_ability_and_evolution_v2() -> None:
         (("players", 0, "evolutionRuntime", 0, "progress"), 3),
     ],
 )
-def test_observe_rich_rejects_invalid_v2_runtime_semantics(
-    path: tuple[object, ...], value: object
-) -> None:
+def test_observe_rich_rejects_invalid_v2_runtime_semantics(path: tuple[object, ...], value: object) -> None:
     response = _runtime_v2_response()
     cursor: Any = response
     for key in path[:-1]:
@@ -1479,13 +1357,8 @@ def test_observe_rich_rejects_invalid_v2_runtime_semantics(
         StubNativeClashEnv({"observe-rich": response}).observe_rich()
 
 
-@pytest.mark.parametrize(
-    ("button_state", "label"),
-    list(enumerate(native_env_module.ABILITY_BUTTON_STATE_LABELS)),
-)
-def test_observe_rich_accepts_only_the_exact_ability_enum_labels(
-    button_state: int, label: str
-) -> None:
+@pytest.mark.parametrize(("button_state", "label"), list(enumerate(native_env_module.ABILITY_BUTTON_STATE_LABELS)))
+def test_observe_rich_accepts_only_the_exact_ability_enum_labels(button_state: int, label: str) -> None:
     response = _runtime_v2_response()
     ability = response["players"][0]["abilityRuntime"][0]
     ability["buttonState"] = button_state
@@ -1558,9 +1431,7 @@ def test_observe_atomic_accepts_full_256_object_bound() -> None:
         (("rich", "count"), 2, "non-truncated"),
     ],
 )
-def test_observe_atomic_rejects_mismatch_or_truncation(
-    path: tuple[str, ...], value: object, message: str
-) -> None:
+def test_observe_atomic_rejects_mismatch_or_truncation(path: tuple[str, ...], value: object, message: str) -> None:
     response = _atomic_response()
     cursor: dict[str, Any] = response
     for key in path[:-1]:
@@ -1572,34 +1443,18 @@ def test_observe_atomic_rejects_mismatch_or_truncation(
         env.observe_atomic()
 
 
-def test_transport_rejects_response_above_16_mib(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_transport_rejects_response_above_16_mib(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        native_env_module.socket,
-        "create_connection",
-        lambda *_args, **_kwargs: _OversizedResponseConnection(),
+        native_env_module.socket, "create_connection", lambda *_args, **_kwargs: _OversizedResponseConnection()
     )
 
     with pytest.raises(RunnerError, match="exceeds the 16 MiB host bound"):
         NativeClashEnv().status()
 
 
-
-
-
-
-def test_stop_resident_mode_restores_singleton_control_command(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    connection = _FixedResponseConnection(
-        b'{"ok":true,"mode":"legacy-headless"}\n'
-    )
-    monkeypatch.setattr(
-        native_env_module.socket,
-        "create_connection",
-        lambda *_args, **_kwargs: connection,
-    )
+def test_stop_resident_mode_restores_singleton_control_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    connection = _FixedResponseConnection(b'{"ok":true,"mode":"legacy-headless"}\n')
+    monkeypatch.setattr(native_env_module.socket, "create_connection", lambda *_args, **_kwargs: connection)
 
     result = NativeClashEnv().stop_resident_mode()
 
@@ -1619,10 +1474,7 @@ def test_stop_resident_mode_restores_singleton_control_command(
         (("objects", 0, "shield", "status"), "derived"),
         (("objects", 0, "attackSequenceStage"), 256),
         (("objects", 0, "activeEffects", 0, "buffGlobalId"), 0),
-        (
-            ("objects", 0, "activeEffects", 0, "buffGlobalId"),
-            0x1_0000_0000,
-        ),
+        (("objects", 0, "activeEffects", 0, "buffGlobalId"), 0x1_0000_0000),
         (("objects", 0, "activeEffects", 0, "name"), "茅" * 65),
         (("objects", 0, "activeEffects", 0, "remainingMs"), -2),
         (("objects", 0, "activeEffects", 0, "sourceEntityKey"), [1, 2]),
@@ -1630,9 +1482,7 @@ def test_stop_resident_mode_restores_singleton_control_command(
         (("objects", 0, "visibilityState"), "hidden"),
     ],
 )
-def test_observe_rich_rejects_malformed_or_unvalidated_fields(
-    path: tuple[object, ...], value: object
-) -> None:
+def test_observe_rich_rejects_malformed_or_unvalidated_fields(path: tuple[object, ...], value: object) -> None:
     response = _rich_response()
     cursor: Any = response
     for key in path[:-1]:
@@ -1646,20 +1496,13 @@ def test_observe_rich_rejects_malformed_or_unvalidated_fields(
 
 def test_observe_rich_accepts_high_bit_uint32_buff_global_id() -> None:
     response = _rich_response()
-    response["objects"][0]["activeEffects"][0][
-        "buffGlobalId"
-    ] = 2_428_333_743
-    response["objects"][0]["activeEffects"][0][
-        "name"
-    ] = "BabyDragon_EV1_wind_buff_negative"
+    response["objects"][0]["activeEffects"][0]["buffGlobalId"] = 2_428_333_743
+    response["objects"][0]["activeEffects"][0]["name"] = "BabyDragon_EV1_wind_buff_negative"
     env = StubNativeClashEnv({"observe-rich": response})
 
     result = env.observe_rich()
 
-    assert (
-        result["objects"][0]["activeEffects"][0]["buffGlobalId"]
-        == 2_428_333_743
-    )
+    assert result["objects"][0]["activeEffects"][0]["buffGlobalId"] == 2_428_333_743
 
 
 def test_observe_rich_accepts_strict_native_combat_event_ring() -> None:
@@ -1679,9 +1522,7 @@ def test_observe_rich_accepts_only_exact_generic_action_heal_caller() -> None:
     response = _rich_response()
     _add_generic_action_heal_combat_event(response)
 
-    event = StubNativeClashEnv({"observe-rich": response}).observe_rich()[
-        "combatEvents"
-    ]["events"][0]
+    event = StubNativeClashEnv({"observe-rich": response}).observe_rich()["combatEvents"]["events"][0]
 
     assert event["callerOffset"] == 0xF12D54
     assert event["postHp"] - event["preHp"] == event["actualAmount"]
@@ -1705,9 +1546,7 @@ def test_observe_rich_accepts_capture_time_owner_change_for_same_native_id() -> 
 
     result = StubNativeClashEnv({"observe-rich": response}).observe_rich()
 
-    first_target, second_target = (
-        event["target"] for event in result["combatEvents"]["events"]
-    )
+    first_target, second_target = (event["target"] for event in result["combatEvents"]["events"])
     assert first_target["nativeObjectId"] == second_target["nativeObjectId"] == 500
     assert first_target["entityKey"] == [0, -2, 500]
     assert second_target["entityKey"] == [1, -2, 500]
@@ -1730,9 +1569,7 @@ def test_observe_rich_accepts_unique_card_play_deployment_context() -> None:
     response = _rich_response()
     _add_card_play_combat_event(response)
 
-    event = StubNativeClashEnv({"observe-rich": response}).observe_rich()[
-        "combatEvents"
-    ]["events"][0]
+    event = StubNativeClashEnv({"observe-rich": response}).observe_rich()["combatEvents"]["events"][0]
 
     assert event["kind"] == "card_play"
     assert event["hookOffset"] == 0xF38A68
@@ -1763,13 +1600,7 @@ def test_observe_rich_accepts_exact_area_tick_spawn_provenance() -> None:
     child = combat_event["target"]
     area = deepcopy(child)
     area.update(
-        {
-            "nativeObjectId": 777,
-            "entityKey": [0, -2, 777],
-            "objectIndex": 77,
-            "objectKind": 3,
-            "cardId": 737_088_471,
-        }
+        {"nativeObjectId": 777, "entityKey": [0, -2, 777], "objectIndex": 77, "objectKind": 3, "cardId": 737_088_471}
     )
     combat_event.update(
         {
@@ -1812,12 +1643,8 @@ def test_observe_rich_accepts_exact_area_tick_spawn_provenance() -> None:
     result = StubNativeClashEnv({"observe-rich": response}).observe_rich()
 
     assert result["combatEvents"]["events"][0]["causeSequence"] is None
-    assert result["combatEvents"]["events"][0]["spawnProvenance"][
-        "kind"
-    ] == "area_tick_nested_spawn"
-    assert result["remainingRuntime"]["events"][0]["kind"] == (
-        "area_action_spawn"
-    )
+    assert result["combatEvents"]["events"][0]["spawnProvenance"]["kind"] == "area_tick_nested_spawn"
+    assert result["remainingRuntime"]["events"][0]["kind"] == ("area_action_spawn")
 
 
 def test_observe_rich_accepts_exact_action_spawn_to_location_provenance() -> None:
@@ -1827,13 +1654,7 @@ def test_observe_rich_accepts_exact_action_spawn_to_location_provenance() -> Non
     child = combat_event["target"]
     producer = deepcopy(child)
     producer.update(
-        {
-            "nativeObjectId": 777,
-            "entityKey": [0, -2, 777],
-            "objectIndex": 77,
-            "objectKind": 5,
-            "cardId": 27_000_010,
-        }
+        {"nativeObjectId": 777, "entityKey": [0, -2, 777], "objectIndex": 77, "objectKind": 5, "cardId": 27_000_010}
     )
     combat_event.update(
         {
@@ -1890,13 +1711,7 @@ def test_observe_rich_accepts_exact_projectile_spawn_provenance() -> None:
     child = event["target"]
     producer = deepcopy(child)
     producer.update(
-        {
-            "nativeObjectId": 777,
-            "entityKey": [0, -2, 777],
-            "objectIndex": 77,
-            "objectKind": 5,
-            "cardId": 27_000_010,
-        }
+        {"nativeObjectId": 777, "entityKey": [0, -2, 777], "objectIndex": 77, "objectKind": 5, "cardId": 27_000_010}
     )
     child["objectKind"] = 4
     event.update(
@@ -1958,9 +1773,7 @@ def test_observe_rich_accepts_exact_mirror_spawn_deployment_context() -> None:
     )
     env = StubNativeClashEnv({"observe-rich": response})
 
-    accepted = env.observe_rich()["combatEvents"]["events"][0][
-        "deploymentContext"
-    ]
+    accepted = env.observe_rich()["combatEvents"]["events"][0]["deploymentContext"]
 
     assert accepted["playedCardGlobalId"] == 28_000_006
     assert accepted["effectiveCardGlobalId"] == 26_000_014
@@ -1996,9 +1809,7 @@ def test_observe_rich_rejects_nonmirror_basic_effective_identity_change() -> Non
         lambda deployment: deployment.update({"consumeHookOffset": 0xF38A6C}),
     ],
 )
-def test_observe_rich_rejects_incoherent_spawn_deployment_context(
-    mutation: Any,
-) -> None:
+def test_observe_rich_rejects_incoherent_spawn_deployment_context(mutation: Any) -> None:
     response = _rich_response()
     _add_evolved_spawn_combat_event(response)
     mutation(response["combatEvents"]["events"][0]["deploymentContext"])
@@ -2011,42 +1822,14 @@ def test_observe_rich_rejects_incoherent_spawn_deployment_context(
 @pytest.mark.parametrize(
     ("mutation", "message"),
     [
-        (
-            lambda response: response["combatEvents"].update(
-                {"rejectedCaptureCount": 1}
-            ),
-            "incomplete",
-        ),
-        (
-            lambda response: response["combatEvents"].update(
-                {"overflowCount": 1}
-            ),
-            "overflow",
-        ),
-        (
-            lambda response: response["combatEvents"]["capability"].update(
-                {"status": "pending"}
-            ),
-            "capability status",
-        ),
-        (
-            lambda response: response["combatEvents"]["events"][0].update(
-                {"actualAmount": 99}
-            ),
-            "delta",
-        ),
-        (
-            lambda response: response["combatEvents"]["events"][0]["target"].update(
-                {"validated": False}
-            ),
-            "unvalidated",
-        ),
+        (lambda response: response["combatEvents"].update({"rejectedCaptureCount": 1}), "incomplete"),
+        (lambda response: response["combatEvents"].update({"overflowCount": 1}), "overflow"),
+        (lambda response: response["combatEvents"]["capability"].update({"status": "pending"}), "capability status"),
+        (lambda response: response["combatEvents"]["events"][0].update({"actualAmount": 99}), "delta"),
+        (lambda response: response["combatEvents"]["events"][0]["target"].update({"validated": False}), "unvalidated"),
     ],
 )
-def test_observe_rich_rejects_incomplete_or_incoherent_combat_ring(
-    mutation: Any,
-    message: str,
-) -> None:
+def test_observe_rich_rejects_incomplete_or_incoherent_combat_ring(mutation: Any, message: str) -> None:
     response = _rich_response()
     _add_damage_combat_event(response)
     mutation(response)

@@ -3,33 +3,18 @@ from __future__ import annotations
 import pytest
 
 from native_runner.card_specs import build_card_catalog
-from native_runner.contracts import (
-    CausalGroupKind,
-    CausalGroupRefV1,
-    EntityStateV1,
-)
-from native_runner.training.v4.grouping import build_causal_groups
+from native_runner.contracts import CausalGroupKind, CausalGroupRefV1, EntityStateV1
 from native_runner.training.v4.catalog import normal_mode_card_specs
-
+from native_runner.training.v4.grouping import build_causal_groups
 
 # This is a coverage ledger, not production card-specific logic.  Each row is
 # one representative normal-mode root whose children may differ in form,
 # archetype, position, or lifetime while sharing one exact public handle.
 COMPLEX_TOPOLOGY_CASES = (
     ("SkeletonArmy", 26_000_012, CausalGroupKind.DEPLOYMENT, (26_000_010,) * 4),
-    (
-        "GoblinGang",
-        26_000_041,
-        CausalGroupKind.DEPLOYMENT,
-        (26_000_002, 26_000_019) * 2,
-    ),
+    ("GoblinGang", 26_000_041, CausalGroupKind.DEPLOYMENT, (26_000_002, 26_000_019) * 2),
     ("Rascals", 26_000_053, CausalGroupKind.DEPLOYMENT, (26_000_053,) * 3),
-    (
-        "GoblinGiant",
-        26_000_060,
-        CausalGroupKind.DEPLOYMENT,
-        (26_000_060, 26_000_019, 26_000_019),
-    ),
+    ("GoblinGiant", 26_000_060, CausalGroupKind.DEPLOYMENT, (26_000_060, 26_000_019, 26_000_019)),
     ("Goblinstein", 26_000_099, CausalGroupKind.DEPLOYMENT, (26_000_099,) * 2),
     ("Golem", 26_000_009, CausalGroupKind.SPAWN_WAVE, (26_000_009,) * 2),
     ("LavaHound", 26_000_029, CausalGroupKind.SPAWN_WAVE, (26_000_029,) * 6),
@@ -50,15 +35,9 @@ COMPLEX_TOPOLOGY_CASES = (
 NORMAL_MODE_SPECS = normal_mode_card_specs(build_card_catalog().by_id)
 
 
-@pytest.mark.parametrize(
-    ("name", "source_card_id", "kind", "child_card_ids"),
-    COMPLEX_TOPOLOGY_CASES,
-)
+@pytest.mark.parametrize(("name", "source_card_id", "kind", "child_card_ids"), COMPLEX_TOPOLOGY_CASES)
 def test_representative_complex_card_uses_one_explicit_public_root(
-    name: str,
-    source_card_id: int,
-    kind: CausalGroupKind,
-    child_card_ids: tuple[int, ...],
+    name: str, source_card_id: int, kind: CausalGroupKind, child_card_ids: tuple[int, ...]
 ) -> None:
     assert NORMAL_MODE_SPECS[source_card_id].name == name
     reference = CausalGroupRefV1(
@@ -84,6 +63,4 @@ def test_representative_complex_card_uses_one_explicit_public_root(
     assert len(groups) == 1
     assert groups[0].key.kind == kind
     assert groups[0].source_card_id == source_card_id
-    assert groups[0].child_entity_ids == tuple(
-        range(1_000, 1_000 + len(child_card_ids))
-    )
+    assert groups[0].child_entity_ids == tuple(range(1_000, 1_000 + len(child_card_ids)))

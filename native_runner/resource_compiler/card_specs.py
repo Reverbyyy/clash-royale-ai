@@ -9,20 +9,21 @@ unknowns instead of being filled from stale third-party values.
 
 from __future__ import annotations
 
-from native_runner.paths import WORKSPACE_ROOT
-
-from collections.abc import Iterable, Mapping
 import csv
-from dataclasses import dataclass, field
-from functools import lru_cache
 import hashlib
 import io
 import json
-from pathlib import Path
 import re
 import tomllib
-from . import toml_assets
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
+
+from native_runner.paths import WORKSPACE_ROOT
+
+from . import toml_assets
 
 try:  # Repository tooling dependency; plaintext captures remain a fallback.
     from sc_compression import decompress as _sc_decompress
@@ -44,7 +45,6 @@ from native_runner.contracts import (
     content_hash,
     frozen_mapping,
 )
-
 from native_runner.normal_form_evidence import (
     NORMAL_MODE_DIRECT_HERO_BINDINGS_BY_CARD_ID,
     NORMAL_MODE_HERO_FORM_BINDINGS_BY_CARD_ID,
@@ -1735,7 +1735,7 @@ class CardSpecCatalog(ContractMixin):
         return _cached_ability_specs_hash(self.abilities)
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "CardSpecCatalog":
+    def from_mapping(cls, value: Mapping[str, Any]) -> CardSpecCatalog:
         if value.get("version") != CATALOG_VERSION:
             raise ContractError(f"unsupported card catalog version: {value.get('version')}")
         return cls(
@@ -1761,7 +1761,7 @@ class CardSpecCatalog(ContractMixin):
         return destination
 
     @classmethod
-    def load(cls, path: str | Path) -> "CardSpecCatalog":
+    def load(cls, path: str | Path) -> CardSpecCatalog:
         value = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls.from_mapping(value)
 

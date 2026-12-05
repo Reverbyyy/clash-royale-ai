@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import threading
+from dataclasses import dataclass, field
 from types import SimpleNamespace
 
-import native_runner.training.v4.producer as producer_module
 import pytest
+
+import native_runner.training.v4.producer as producer_module
 from native_runner.contracts import ActionKind, EnvironmentConfigV1, EpisodeConfigV1
 from native_runner.semantic_subset import SEMANTIC_BASELINE_DECK
 
@@ -43,9 +44,7 @@ class _FakeCoordinator:
                 self._condition.notify_all()
             else:
                 self._condition.wait_for(
-                    lambda: self._submitted == set(self._expected)
-                    or self.aborted is not None,
-                    timeout=2.0,
+                    lambda: self._submitted == set(self._expected) or self.aborted is not None, timeout=2.0
                 )
             if self.aborted is not None:
                 raise self.aborted
@@ -61,11 +60,7 @@ class _FakeCoordinator:
     @property
     def round_succeeded(self) -> bool:
         with self._condition:
-            return (
-                bool(self._expected)
-                and self._submitted == set(self._expected)
-                and self.aborted is None
-            )
+            return bool(self._expected) and self._submitted == set(self._expected) and self.aborted is None
 
     def finish_round(self) -> None:
         with self._condition:
@@ -76,11 +71,7 @@ class _FakeCoordinator:
 
 class _FakeEnvironment:
     def __init__(
-        self,
-        env_id: int,
-        coordinator: _FakeCoordinator,
-        *,
-        fail_after_submit_call: int | None = None,
+        self, env_id: int, coordinator: _FakeCoordinator, *, fail_after_submit_call: int | None = None
     ) -> None:
         self.native = SimpleNamespace(env_id=env_id, coordinator=coordinator)
         self.fail_after_submit_call = fail_after_submit_call
@@ -121,18 +112,10 @@ def test_il_lane_uses_true_headless_driver_without_raster() -> None:
         def __init__(self) -> None:
             self.environment_config = environment_config
 
-        def reset(
-            self,
-            episode: EpisodeConfigV1,
-            *,
-            options: object,
-        ) -> tuple[dict[int, object], dict[str, object]]:
+        def reset(self, episode: EpisodeConfigV1, *, options: object) -> tuple[dict[int, object], dict[str, object]]:
             captured["episode"] = episode
             captured["options"] = options
-            players = (
-                SimpleNamespace(owner=0, elixir_exact=6.0),
-                SimpleNamespace(owner=1, elixir_exact=6.0),
-            )
+            players = (SimpleNamespace(owner=0, elixir_exact=6.0), SimpleNamespace(owner=1, elixir_exact=6.0))
             return (
                 {
                     0: SimpleNamespace(tick=producer_module.FIRST_POLICY_DECISION_TICK, players=players),
@@ -153,9 +136,7 @@ def test_il_lane_uses_true_headless_driver_without_raster() -> None:
     tensorizers = (_Tensorizer(), _Tensorizer())
     lane = SimpleNamespace(
         environment=_Environment(),
-        prepared=SimpleNamespace(
-            replay=SimpleNamespace(episode_config=source_episode),
-        ),
+        prepared=SimpleNamespace(replay=SimpleNamespace(episode_config=source_episode)),
         source_end_tick=200,
         replay_commands=(),
         replay_schedule_sequences=(),
@@ -199,15 +180,10 @@ class _FakeLane:
 
 def _patch_lane_pipeline(monkeypatch: object, *, fail_lane: int | None = None) -> None:
     def build_lane(
-        environment: _FakeEnvironment,
-        prepared: object,
-        tensorizers: tuple[_FakeTensorizer, _FakeTensorizer],
+        environment: _FakeEnvironment, prepared: object, tensorizers: tuple[_FakeTensorizer, _FakeTensorizer]
     ) -> _FakeLane:
         return _FakeLane(
-            environment=environment,
-            prepared=prepared,
-            tensorizers=tensorizers,
-            stop_after=int(prepared.stop_after),
+            environment=environment, prepared=prepared, tensorizers=tensorizers, stop_after=int(prepared.stop_after)
         )
 
     def prepare_lane(lane: _FakeLane, *, validate_tensors: bool) -> dict[int, tuple]:
@@ -216,11 +192,7 @@ def _patch_lane_pipeline(monkeypatch: object, *, fail_lane: int | None = None) -
             raise ValueError("scripted replay reconstruction failure")
         return producer_module._wait_group(producer_module.POLICY_DECISION_TICKS)
 
-    def accept_step(
-        lane: _FakeLane,
-        _step_result: object,
-        **_kwargs: object,
-    ) -> None:
+    def accept_step(lane: _FakeLane, _step_result: object, **_kwargs: object) -> None:
         lane.frames += 1
         lane.current_tick += 5
         if lane.frames >= lane.stop_after:
@@ -231,25 +203,15 @@ def _patch_lane_pipeline(monkeypatch: object, *, fail_lane: int | None = None) -
     monkeypatch.setattr(producer_module, "_initialize_il_lane", lambda lane: None)
     monkeypatch.setattr(producer_module, "_prepare_il_lane", prepare_lane)
     monkeypatch.setattr(producer_module, "_accept_il_step", accept_step)
-    monkeypatch.setattr(
-        producer_module,
-        "_reconcile_renderer_schedule",
-        lambda lane: None,
-    )
-    monkeypatch.setattr(
-        producer_module,
-        "_finalize_il_lane",
-        lambda lane, **_kwargs: lane,
-    )
+    monkeypatch.setattr(producer_module, "_reconcile_renderer_schedule", lambda lane: None)
+    monkeypatch.setattr(producer_module, "_finalize_il_lane", lambda lane, **_kwargs: lane)
 
 
 def test_vector_producer_batches_only_active_lanes(monkeypatch: object) -> None:
     coordinator = _FakeCoordinator()
     environments = tuple(_FakeEnvironment(index, coordinator) for index in range(3))
     tensorizers = tuple((_FakeTensorizer(), _FakeTensorizer()) for _ in range(3))
-    prepared = tuple(
-        SimpleNamespace(stop_after=stop_after) for stop_after in (1, 2, 3)
-    )
+    prepared = tuple(SimpleNamespace(stop_after=stop_after) for stop_after in (1, 2, 3))
     _patch_lane_pipeline(monkeypatch)
 
     results = producer_module.produce_il_replay_batch(
@@ -277,11 +239,7 @@ def test_vector_producer_isolates_prepare_failure(monkeypatch: object) -> None:
     _patch_lane_pipeline(monkeypatch, fail_lane=0)
 
     results = producer_module.produce_il_replay_batch(
-        environments,
-        prepared,
-        tensorizers,
-        gamma_per_decision=0.99,
-        batch_coordinator=coordinator,
+        environments, prepared, tensorizers, gamma_per_decision=0.99, batch_coordinator=coordinator
     )
 
     failed, survivor = results
@@ -296,28 +254,19 @@ def test_vector_producer_isolates_prepare_failure(monkeypatch: object) -> None:
 
 def test_vector_producer_isolates_post_step_lane_failure(monkeypatch: object) -> None:
     coordinator = _FakeCoordinator()
-    environments = (
-        _FakeEnvironment(0, coordinator, fail_after_submit_call=2),
-        _FakeEnvironment(1, coordinator),
-    )
+    environments = (_FakeEnvironment(0, coordinator, fail_after_submit_call=2), _FakeEnvironment(1, coordinator))
     tensorizers = tuple((_FakeTensorizer(), _FakeTensorizer()) for _ in range(2))
     prepared = tuple(SimpleNamespace(stop_after=3) for _ in range(2))
     _patch_lane_pipeline(monkeypatch)
 
     results = producer_module.produce_il_replay_batch(
-        environments,
-        prepared,
-        tensorizers,
-        gamma_per_decision=0.99,
-        batch_coordinator=coordinator,
+        environments, prepared, tensorizers, gamma_per_decision=0.99, batch_coordinator=coordinator
     )
 
     failed, survivor = results
     assert coordinator.rounds == [(0, 1), (0, 1), (1,)]
     assert failed.frames == 1
-    assert failed.failure_reason == (
-        "ValueError: scripted lane-local post-processing failure"
-    )
+    assert failed.failure_reason == ("ValueError: scripted lane-local post-processing failure")
     assert survivor.frames == 3
     assert survivor.completed is True
 
@@ -339,13 +288,7 @@ def test_observation_pass_submits_wait_only(monkeypatch: object) -> None:
 
     sequences = [object(), object()]
 
-    def build_label(
-        _batch: object,
-        _windows: object,
-        *,
-        perspectives: tuple[object],
-        **_kwargs: object,
-    ) -> object:
+    def build_label(_batch: object, _windows: object, *, perspectives: tuple[object], **_kwargs: object) -> object:
         return sequences[int(perspectives[0].actor_owner)]
 
     monkeypatch.setattr(producer_module, "build_expert_action_batch", build_label)
@@ -372,16 +315,8 @@ def test_observation_pass_submits_wait_only(monkeypatch: object) -> None:
 
 def test_renderer_schedule_rejection_masks_only_its_owner() -> None:
     receipts = {
-        11: {
-            "state": "succeeded",
-            "error": "none",
-            "queuedAtTick": 132,
-        },
-        12: {
-            "state": "failed",
-            "error": "card-unavailable",
-            "queuedAtTick": 132,
-        },
+        11: {"state": "succeeded", "error": "none", "queuedAtTick": 132},
+        12: {"state": "failed", "error": "card-unavailable", "queuedAtTick": 132},
     }
     status_calls: list[int] = []
 
@@ -393,21 +328,15 @@ def test_renderer_schedule_rejection_masks_only_its_owner() -> None:
         replay_schedule_index=0,
         replay_schedule_reconciled_index=0,
         replay_commands=(
-            SimpleNamespace(
-                kind="play_card", owner=0, request_tick=130, target_tick=133
-            ),
-            SimpleNamespace(
-                kind="play_card", owner=1, request_tick=130, target_tick=133
-            ),
+            SimpleNamespace(kind="play_card", owner=0, request_tick=130, target_tick=133),
+            SimpleNamespace(kind="play_card", owner=1, request_tick=130, target_tick=133),
         ),
         replay_schedule_sequences=(11, 12),
         executed_expert_action_count=0,
         pending_gate_loss=(True, True),
         decision_ticks=[130],
         gate_loss_rows=[[True], [True]],
-        environment=SimpleNamespace(
-            native=SimpleNamespace(replay_schedule_status=schedule_status)
-        ),
+        environment=SimpleNamespace(native=SimpleNamespace(replay_schedule_status=schedule_status)),
     )
 
     producer_module._consume_renderer_schedule(lane, through_tick=135)
@@ -423,11 +352,7 @@ def test_renderer_schedule_pending_after_target_fails_closed() -> None:
     lane = SimpleNamespace(
         replay_schedule_index=0,
         replay_schedule_reconciled_index=0,
-        replay_commands=(
-            SimpleNamespace(
-                kind="ability", owner=0, request_tick=130, target_tick=133
-            ),
-        ),
+        replay_commands=(SimpleNamespace(kind="ability", owner=0, request_tick=130, target_tick=133),),
         replay_schedule_sequences=(11,),
         executed_expert_action_count=0,
         pending_gate_loss=(True, True),
@@ -435,11 +360,7 @@ def test_renderer_schedule_pending_after_target_fails_closed() -> None:
         gate_loss_rows=[[True], [True]],
         environment=SimpleNamespace(
             native=SimpleNamespace(
-                replay_schedule_status=lambda _sequence: {
-                    "state": "pending",
-                    "error": "none",
-                    "queuedAtTick": -1,
-                }
+                replay_schedule_status=lambda _sequence: {"state": "pending", "error": "none", "queuedAtTick": -1}
             )
         ),
     )
@@ -451,7 +372,7 @@ def test_renderer_schedule_pending_after_target_fails_closed() -> None:
 
 def test_source_timeline_completion_keeps_observation_without_fake_terminal() -> None:
     class _Frame:
-        def to_storage(self, *_args: object, **_kwargs: object) -> "_Frame":
+        def to_storage(self, *_args: object, **_kwargs: object) -> _Frame:
             return self
 
     lane = SimpleNamespace(
@@ -479,21 +400,10 @@ def test_source_timeline_completion_keeps_observation_without_fake_terminal() ->
         first_untrusted_tick=None,
         environment=SimpleNamespace(native=object()),
     )
-    next_observations = {
-        0: SimpleNamespace(tick=135),
-        1: SimpleNamespace(tick=135),
-    }
+    next_observations = {0: SimpleNamespace(tick=135), 1: SimpleNamespace(tick=135)}
 
     producer_module._accept_il_step(
-        lane,
-        (
-            next_observations,
-            {0: 0.0, 1: 0.0},
-            {0: False, 1: False},
-            {0: True, 1: True},
-            {},
-        ),
-        max_frames=None,
+        lane, (next_observations, {0: 0.0, 1: 0.0}, {0: False, 1: False}, {0: True, 1: True}, {}), max_frames=None
     )
 
     assert lane.completed is True
@@ -504,11 +414,9 @@ def test_source_timeline_completion_keeps_observation_without_fake_terminal() ->
     assert lane.truncated_rows == [False]
 
 
-def test_early_native_terminal_still_records_result_fidelity(
-    monkeypatch: object,
-) -> None:
+def test_early_native_terminal_still_records_result_fidelity(monkeypatch: object) -> None:
     class _Frame:
-        def to_storage(self, *_args: object, **_kwargs: object) -> "_Frame":
+        def to_storage(self, *_args: object, **_kwargs: object) -> _Frame:
             return self
 
     def record_fidelity(lane: object) -> None:
@@ -520,9 +428,7 @@ def test_early_native_terminal_still_records_result_fidelity(
         current_tick=130,
         source_end_tick=300,
         replay_schedule_index=0,
-        replay_commands=(
-            SimpleNamespace(kind="play_card", owner=0, target_tick=200),
-        ),
+        replay_commands=(SimpleNamespace(kind="play_card", owner=0, target_tick=200),),
         replay_schedule_sequences=(11,),
         executed_expert_action_count=0,
         pending_frame_batches=(_Frame(), _Frame()),
@@ -545,21 +451,10 @@ def test_early_native_terminal_still_records_result_fidelity(
         crowns_match=None,
         environment=SimpleNamespace(native=object()),
     )
-    next_observations = {
-        0: SimpleNamespace(tick=135),
-        1: SimpleNamespace(tick=135),
-    }
+    next_observations = {0: SimpleNamespace(tick=135), 1: SimpleNamespace(tick=135)}
 
     producer_module._accept_il_step(
-        lane,
-        (
-            next_observations,
-            {0: 0.0, 1: 0.0},
-            {0: True, 1: True},
-            {0: False, 1: False},
-            {},
-        ),
-        max_frames=None,
+        lane, (next_observations, {0: 0.0, 1: 0.0}, {0: True, 1: True}, {0: False, 1: False}, {}), max_frames=None
     )
 
     assert lane.completed is False

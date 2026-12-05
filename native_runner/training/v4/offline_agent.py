@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict, fields, replace
 import json
+from collections.abc import Callable
+from dataclasses import asdict, fields, replace
 from pathlib import Path
-from typing import Callable
 
 import torch
 
@@ -36,11 +36,7 @@ def _rendered_action(action: ActionV1) -> ActionV1:
     metadata = dict(action.metadata)
     metadata.pop("native_command_age_ticks", None)
     metadata.update(execute_offset_ticks=1, model_delay_ignored=True)
-    return replace(
-        action,
-        execute_offset_ticks=1,
-        metadata=metadata,
-    )
+    return replace(action, execute_offset_ticks=1, metadata=metadata)
 
 
 def _native_environment_config() -> EnvironmentConfigV1:
@@ -89,9 +85,7 @@ def run_offline_match(
     ruleset_manifest = None
     if native_profile is not None:
         ruleset_manifest = build_native_ruleset_manifest(
-            client_version=client_version,
-            catalog=bundle.native_card_catalog,
-            environment_config=environment_config,
+            client_version=client_version, catalog=bundle.native_card_catalog, environment_config=environment_config
         )
     # 16.635.1 omits the combat-ring card-play feed; requesting it fails closed
     # at reset. Model actions still emit action-executed events.

@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields, replace
 import math
-from typing import Sequence
+from collections.abc import Sequence
+from dataclasses import dataclass, fields, replace
 
 import torch
-from torch import Tensor
 import torch.nn.functional as F
+from torch import Tensor
 
 from .learning import RecurrentEvaluationV4
-from .tensors import ActionSequenceV4, GATE_ACT, UniversalSemanticBatchV4, concatenate_tensor_records
-
+from .tensors import GATE_ACT, ActionSequenceV4, UniversalSemanticBatchV4, concatenate_tensor_records
 
 DEFAULT_IL_GATE_ACT_WEIGHT = 8.0
 DEFAULT_IL_DELAY_NEIGHBOR_WEIGHT = 0.2
@@ -66,7 +65,7 @@ class ILSequenceV4:
             if tuple(action.gate.shape) != (batch_size,):
                 raise ValueError("IL action batch size changed within a sequence")
 
-    def to(self, device: torch.device | str) -> "ILSequenceV4":
+    def to(self, device: torch.device | str) -> ILSequenceV4:
         return replace(
             self,
             observations=tuple(item.to_model_input(device) for item in self.observations),

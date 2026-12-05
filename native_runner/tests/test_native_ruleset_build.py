@@ -1,18 +1,13 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from native_runner.attestation import verify_runner_attestation
 from native_runner.contracts import ContractError, RunnerAttestationV1, content_hash
-from native_runner.ruleset import (
-    build_native_ruleset_manifest,
-    load_native_build_profile,
-    native_build_release_path,
-)
-
+from native_runner.ruleset import build_native_ruleset_manifest, load_native_build_profile, native_build_release_path
 
 CLIENT = "16.635.1"
 
@@ -49,11 +44,7 @@ def _attestation_from_profile(profile) -> RunnerAttestationV1:
     }
     digest = content_hash({**identity, "version": RunnerAttestationV1.VERSION})
     return RunnerAttestationV1(
-        **identity,
-        content_ready=True,
-        content_assets_mapped=True,
-        production_ready=True,
-        attestation_digest=digest,
+        **identity, content_ready=True, content_assets_mapped=True, production_ready=True, attestation_digest=digest
     )
 
 

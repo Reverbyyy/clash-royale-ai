@@ -1,18 +1,16 @@
 from __future__ import annotations
 
-import socket
 import signal
+import socket
 from dataclasses import dataclass
 
 import pytest
 import torch
 
 from native_runner.training.v4 import remote_ppo_worker_server
-from native_runner.training.v4.remote_worker_transport import RemoteWorkerConnection
-from native_runner.training.v4.async_cluster_self_play import (
-    _RowPackedTensorRecordV4,
-)
+from native_runner.training.v4.async_cluster_self_play import _RowPackedTensorRecordV4
 from native_runner.training.v4.remote_ppo_worker_server import _worker_cpu_group
+from native_runner.training.v4.remote_worker_transport import RemoteWorkerConnection
 from native_runner.training.v4.tensors import ActionSequenceV4
 
 
@@ -34,75 +32,35 @@ class _MixedRecord:
     floating: torch.Tensor
 
 
-def test_remote_worker_child_drops_parent_listener_and_signal_handlers(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_remote_worker_child_drops_parent_listener_and_signal_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
     closed: list[int] = []
     handlers: list[tuple[signal.Signals, object]] = []
     monkeypatch.setattr(remote_ppo_worker_server.os, "close", closed.append)
     monkeypatch.setattr(
-        remote_ppo_worker_server.signal,
-        "signal",
-        lambda signum, handler: handlers.append((signum, handler)),
+        remote_ppo_worker_server.signal, "signal", lambda signum, handler: handlers.append((signum, handler))
     )
 
     remote_ppo_worker_server._prepare_worker_process(91)
 
     assert closed == [91]
-    assert handlers == [
-        (signal.SIGINT, signal.SIG_DFL),
-        (signal.SIGTERM, signal.SIG_DFL),
-    ]
+    assert handlers == [(signal.SIGINT, signal.SIG_DFL), (signal.SIGTERM, signal.SIG_DFL)]
 
 
 def test_remote_worker_cpu_groups_pair_complementary_engine_cpus() -> None:
     allowed = tuple(range(64))
 
-    assert _worker_cpu_group(
-        allowed,
-        local_index=0,
-        engine_count=64,
-        width=2,
-    ) == (0, 32)
-    assert _worker_cpu_group(
-        allowed,
-        local_index=47,
-        engine_count=64,
-        width=2,
-    ) == (47, 15)
+    assert _worker_cpu_group(allowed, local_index=0, engine_count=64, width=2) == (0, 32)
+    assert _worker_cpu_group(allowed, local_index=47, engine_count=64, width=2) == (47, 15)
 
 
 def test_remote_worker_cpu_groups_share_a_smaller_pool_when_enabled() -> None:
     allowed = tuple(range(56, 64))
 
-    assert _worker_cpu_group(
-        allowed,
-        local_index=0,
-        engine_count=26,
-        width=1,
-        allow_sharing=True,
-    ) == (56,)
-    assert _worker_cpu_group(
-        allowed,
-        local_index=8,
-        engine_count=26,
-        width=1,
-        allow_sharing=True,
-    ) == (56,)
-    assert _worker_cpu_group(
-        allowed,
-        local_index=25,
-        engine_count=26,
-        width=1,
-        allow_sharing=True,
-    ) == (57,)
+    assert _worker_cpu_group(allowed, local_index=0, engine_count=26, width=1, allow_sharing=True) == (56,)
+    assert _worker_cpu_group(allowed, local_index=8, engine_count=26, width=1, allow_sharing=True) == (56,)
+    assert _worker_cpu_group(allowed, local_index=25, engine_count=26, width=1, allow_sharing=True) == (57,)
     with pytest.raises(ValueError, match="CPU grouping"):
-        _worker_cpu_group(
-            allowed,
-            local_index=0,
-            engine_count=26,
-            width=1,
-        )
+        _worker_cpu_group(allowed, local_index=0, engine_count=26, width=1)
 
 
 def test_remote_frame_transport_reuses_receiver_tensor_storage() -> None:
@@ -154,21 +112,11 @@ def test_remote_frame_transport_replaces_changed_tensor_shapes() -> None:
     left_socket, right_socket = socket.socketpair()
     sender = RemoteWorkerConnection(left_socket)
     receiver = RemoteWorkerConnection(right_socket)
-    sender.send(
-        {
-            "kind": "frame",
-            "row_packed_batch": _RowPackedTensorRecordV4(_actions(0)),
-        }
-    )
+    sender.send({"kind": "frame", "row_packed_batch": _RowPackedTensorRecordV4(_actions(0))})
     first = receiver.recv()
     assert isinstance(first, dict) and "batch" in first
 
-    sender.send(
-        {
-            "kind": "frame",
-            "row_packed_batch": _RowPackedTensorRecordV4(_actions(1, rows=3)),
-        }
-    )
+    sender.send({"kind": "frame", "row_packed_batch": _RowPackedTensorRecordV4(_actions(1, rows=3))})
     second = receiver.recv()
     assert isinstance(second, dict)
     assert isinstance(second["batch"], ActionSequenceV4)
@@ -182,11 +130,7 @@ def test_remote_frame_transport_can_derive_storage_from_the_model_batch() -> Non
     sender = RemoteWorkerConnection(left_socket)
     receiver = RemoteWorkerConnection(right_socket)
     sender.send(
-        {
-            "kind": "frame",
-            "remote_storage_from_batch": True,
-            "row_packed_batch": _RowPackedTensorRecordV4(_actions(1)),
-        }
+        {"kind": "frame", "remote_storage_from_batch": True, "row_packed_batch": _RowPackedTensorRecordV4(_actions(1))}
     )
 
     packet = receiver.recv()
@@ -209,14 +153,7 @@ def test_remote_row_packed_frame_preserves_layout_and_reuses_receiver() -> None:
     )
     packed = _RowPackedTensorRecordV4(record)
 
-    sender.send(
-        {
-            "kind": "frame",
-            "actor_rows": (0, 1),
-            "remote_storage_from_batch": True,
-            "row_packed_batch": packed,
-        }
-    )
+    sender.send({"kind": "frame", "actor_rows": (0, 1), "remote_storage_from_batch": True, "row_packed_batch": packed})
     first = receiver.recv()
     assert isinstance(first, dict)
     received_packed = first["row_packed_batch"]
@@ -227,14 +164,7 @@ def test_remote_row_packed_frame_preserves_layout_and_reuses_receiver() -> None:
 
     packed.record.integer.add_(10)
     packed.record.floating.add_(20)
-    sender.send(
-        {
-            "kind": "frame",
-            "actor_rows": (0, 1),
-            "remote_storage_from_batch": True,
-            "row_packed_batch": packed,
-        }
-    )
+    sender.send({"kind": "frame", "actor_rows": (0, 1), "remote_storage_from_batch": True, "row_packed_batch": packed})
     second = receiver.recv()
     assert isinstance(second, dict)
     assert "batch" not in second
@@ -251,13 +181,7 @@ def test_remote_packed_action_transport_preserves_actor_rows_and_matrix() -> Non
     receiver = RemoteWorkerConnection(right_socket)
     packed = torch.arange(54, dtype=torch.long).reshape(3, 18)
 
-    sender.send(
-        {
-            "kind": "act_packed",
-            "actor_rows": (7, 3, 11),
-            "packed_actions": packed,
-        }
-    )
+    sender.send({"kind": "act_packed", "actor_rows": (7, 3, 11), "packed_actions": packed})
     received = receiver.recv()
 
     assert isinstance(received, dict)

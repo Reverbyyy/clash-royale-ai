@@ -24,12 +24,13 @@ form evidence) are built once against the default release.
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-import json
 from pathlib import Path
-from typing import Any, Iterator, Mapping
+from typing import Any
 
 PACKAGE_ROOT = Path(__file__).resolve().parent
 RELEASE_DIR = PACKAGE_ROOT / "releases"
@@ -147,9 +148,8 @@ def current_identity() -> ReleaseIdentity:
     release = active_release()
     if release is not None:
         return release.identity
+    from . import normal_form_evidence, runtime_scope
     from . import semantic_subset as legacy
-    from . import normal_form_evidence
-    from . import runtime_scope
     from .training.v4.catalog import NORMAL_MODE_POLICY_CARD_COUNT
     from .training.v4.config import CARD_RUNTIME_FEATURE_NAMES, ModelConfigV4
 

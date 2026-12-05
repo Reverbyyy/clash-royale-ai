@@ -25,6 +25,7 @@ Forward the control port first::
     .venv/bin/python tools/native_analysis/native_match_throughput.py \
         --matches 5 --mode raw --output /tmp/opencode/throughput_raw.json
 """
+
 from __future__ import annotations
 
 import argparse
@@ -38,9 +39,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from multi_decision_match import choose_actions, validate_decision  # noqa: E402
-from native_runner.cr_native_env import NativeClashEnv, RunnerError  # noqa: E402
-from native_runner.match_factory import MatchConfig  # noqa: E402
+from multi_decision_match import choose_actions, validate_decision
+
+from native_runner.cr_native_env import NativeClashEnv, RunnerError
+from native_runner.match_factory import MatchConfig
 
 
 def run_one(env: NativeClashEnv, mode: str, batch_ticks: int, advance: int) -> dict[str, Any]:

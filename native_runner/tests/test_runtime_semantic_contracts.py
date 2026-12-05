@@ -36,24 +36,22 @@ from native_runner.contracts import (
 
 def _native(fields: frozenset[str], tick: int = 10) -> SemanticProvenanceV1:
     return SemanticProvenanceV1(
-        {
-            name: SemanticEvidenceLevel.NATIVE_AUTHORITATIVE
-            for name in sorted(fields)
-        },
-        observed_tick=tick,
+        {name: SemanticEvidenceLevel.NATIVE_AUTHORITATIVE for name in sorted(fields)}, observed_tick=tick
     )
 
 
 def _entity_runtime_provenance() -> SemanticProvenanceV1:
-    return SemanticProvenanceV1({
-        "shield_state": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
-        "effect_states": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
-        "attack_state": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
-        "projectile_state": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
-        "visibility_state": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
-        "ability_states": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
-        "evolution_state": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
-    })
+    return SemanticProvenanceV1(
+        {
+            "shield_state": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
+            "effect_states": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
+            "attack_state": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
+            "projectile_state": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
+            "visibility_state": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
+            "ability_states": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
+            "evolution_state": SemanticEvidenceLevel.NATIVE_AUTHORITATIVE,
+        }
+    )
 
 
 def test_typed_runtime_state_round_trips_without_losing_provenance() -> None:
@@ -182,24 +180,13 @@ def test_typed_runtime_state_round_trips_without_losing_provenance() -> None:
     unknown_domains = ENTITY_RUNTIME_SEMANTIC_FIELDS.difference(declared_domains)
     assert set(restored.runtime_provenance.unknown_fields) == unknown_domains
     with pytest.raises(ContractError, match="movement_runtime"):
-        restored.assert_runtime_semantics(
-            unknown_domains,
-            require_authoritative=True,
-        )
+        restored.assert_runtime_semantics(unknown_domains, require_authoritative=True)
 
 
 def test_runtime_defaults_are_explicitly_unknown_and_fail_closed() -> None:
-    entity = EntityStateV1(
-        entity_id=1,
-        owner=0,
-        card_id=26_000_000,
-        entity_kind="troop",
-        position=(1, 2),
-    )
+    entity = EntityStateV1(entity_id=1, owner=0, card_id=26_000_000, entity_kind="troop", position=(1, 2))
 
-    assert set(entity.runtime_provenance.unknown_fields) == set(
-        ENTITY_RUNTIME_SEMANTIC_FIELDS
-    )
+    assert set(entity.runtime_provenance.unknown_fields) == set(ENTITY_RUNTIME_SEMANTIC_FIELDS)
     assert entity.visible is None
     with pytest.raises(ContractError, match="fails closed"):
         entity.assert_runtime_semantics(("visibility_state",))
@@ -235,18 +222,11 @@ def test_runtime_nested_mappings_reject_unknown_fields() -> None:
 
 def test_typed_state_requires_positive_aggregate_provenance() -> None:
     effect = EffectStateV1(
-        effect_id="slow:1",
-        kind=EffectKind.SLOW,
-        provenance=SemanticProvenanceV1.unknown_all(EFFECT_STATE_FIELDS),
+        effect_id="slow:1", kind=EffectKind.SLOW, provenance=SemanticProvenanceV1.unknown_all(EFFECT_STATE_FIELDS)
     )
     with pytest.raises(ContractError, match="without positive provenance"):
         EntityStateV1(
-            entity_id=1,
-            owner=0,
-            card_id=26_000_000,
-            entity_kind="troop",
-            position=(1, 2),
-            effect_states=(effect,),
+            entity_id=1, owner=0, card_id=26_000_000, entity_kind="troop", position=(1, 2), effect_states=(effect,)
         )
 
 

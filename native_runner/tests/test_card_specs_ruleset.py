@@ -13,21 +13,15 @@ from native_runner.card_specs import (
     CardSpecCatalog,
     build_card_catalog,
 )
-from native_runner.contracts import (
-    CardKind,
-    ContractError,
-    SemanticEvidenceLevel,
-    TargetKind,
-)
+from native_runner.contracts import CardKind, ContractError, SemanticEvidenceLevel, TargetKind
 from native_runner.match_factory import MatchConfig
 from native_runner.normal_form_evidence import (
     NORMAL_MODE_DIRECT_HERO_BINDINGS_BY_CARD_ID,
     NORMAL_MODE_HERO_FORM_BINDINGS_BY_CARD_ID,
 )
+from native_runner.paths import PACKAGE_ROOT
+from native_runner.paths import WORKSPACE_ROOT as WORKSPACE
 from native_runner.ruleset import RulesetManifestV1, build_ruleset_manifest
-
-
-from native_runner.paths import WORKSPACE_ROOT as WORKSPACE, PACKAGE_ROOT
 
 
 def test_match_config_rejects_duplicate_cards() -> None:
@@ -88,21 +82,14 @@ def test_workspace_catalog_uses_engine_card_id_rows_and_explicit_unknowns(tmp_pa
     assert (knight.range_tiles, knight.move_speed, knight.deploy_time_ms) == (1.2, 60.0, 1000)
     assert knight.shield_hitpoints is None
     assert knight.ability_ids == ("Knight_hero_Ability",)
-    knight_ability = next(
-        ability
-        for ability in catalog.abilities
-        if ability.ability_id == "Knight_hero_Ability"
-    )
+    knight_ability = next(ability for ability in catalog.abilities if ability.ability_id == "Knight_hero_Ability")
     assert knight_ability.source_card_id == 26000000
     assert knight_ability.elixir_cost == 2.0
     assert knight_ability.cooldown_ms is None
     assert knight_ability.charges == 1
     assert "Cooldown" not in knight_ability.attributes["definition"]
     assert knight_ability.cast_time_ms == 1_200
-    assert any(
-        effect.custom_op == "Knight_hero_OnAbilityActivationGroup"
-        for effect in knight_ability.effect_graph
-    )
+    assert any(effect.custom_op == "Knight_hero_OnAbilityActivationGroup" for effect in knight_ability.effect_graph)
     mini_pekka = catalog.by_id[26000018]
     assert (mini_pekka.hitpoints, mini_pekka.damage, mini_pekka.hit_speed_ms) == (543.0, 295.0, 1600)
     fireball = catalog.by_id[28000000]
@@ -126,16 +113,14 @@ def test_workspace_catalog_uses_engine_card_id_rows_and_explicit_unknowns(tmp_pa
     magic_archer = catalog.by_id[26000062]
     assert magic_archer.ability_ids == ("EliteArcherHero_Ability",)
     magic_archer_ability = next(
-        ability
-        for ability in catalog.abilities
-        if ability.ability_id == "EliteArcherHero_Ability"
+        ability for ability in catalog.abilities if ability.ability_id == "EliteArcherHero_Ability"
     )
     assert magic_archer_ability.source_card_id == 26000062
-    assert (
-        magic_archer_ability.elixir_cost,
-        magic_archer_ability.cooldown_ms,
-        magic_archer_ability.cast_time_ms,
-    ) == (2.0, None, 950)
+    assert (magic_archer_ability.elixir_cost, magic_archer_ability.cooldown_ms, magic_archer_ability.cast_time_ms) == (
+        2.0,
+        None,
+        950,
+    )
     abilities_by_id = {ability.ability_id: ability for ability in catalog.abilities}
     for card_id, binding in NORMAL_MODE_HERO_FORM_BINDINGS_BY_CARD_ID.items():
         spec = catalog.by_id[card_id]
@@ -185,8 +170,7 @@ def test_workspace_catalog_uses_engine_card_id_rows_and_explicit_unknowns(tmp_pa
     zap = catalog.by_id[28000008]
     assert (zap.damage, zap.radius_tiles) == (75.0, 2.5)
     assert any(
-        mechanic.effect == "Damage"
-        and mechanic.parameters["source"] == "resolved_area_effect"
+        mechanic.effect == "Damage" and mechanic.parameters["source"] == "resolved_area_effect"
         for mechanic in zap.mechanics
     )
     assert any(
@@ -218,9 +202,7 @@ def test_nullable_card_fields_distinguish_unknown_from_not_applicable() -> None:
     for spec in catalog.specs:
         categorical = spec.categorical_features
         applicability = categorical["field_applicability"]
-        assert categorical["field_applicability_version"] == (
-            FIELD_APPLICABILITY_VERSION
-        )
+        assert categorical["field_applicability_version"] == (FIELD_APPLICABILITY_VERSION)
         assert set(applicability) == set(spec.numeric_features)
         assert all(item["evidence"] for item in applicability.values())
         normalized_unknowns = {
@@ -228,57 +210,48 @@ def test_nullable_card_fields_distinguish_unknown_from_not_applicable() -> None:
             for field_name, item in applicability.items()
             if item["status"] == SemanticEvidenceLevel.UNKNOWN.value
         }
-        assert normalized_unknowns == (
-            set(spec.unknown_fields) & set(spec.numeric_features)
-        )
+        assert normalized_unknowns == (set(spec.unknown_fields) & set(spec.numeric_features))
         assert set(categorical["not_applicable"]) == {
             field_name
             for field_name, item in applicability.items()
             if item["status"] == SemanticEvidenceLevel.NOT_APPLICABLE.value
         }
         assert set(categorical["compound_declared"]) == {
-            field_name
-            for field_name, item in applicability.items()
-            if item["status"] == COMPOUND_DECLARED
+            field_name for field_name, item in applicability.items() if item["status"] == COMPOUND_DECLARED
         }
         assert set(categorical["raw_static_only"]) == {
-            field_name
-            for field_name, item in applicability.items()
-            if item["status"] == RAW_STATIC_ONLY
+            field_name for field_name, item in applicability.items() if item["status"] == RAW_STATIC_ONLY
         }
 
     knight = next(item for item in catalog.specs if item.name == "Knight")
-    for field_name in (
-        "duration_ms", "knockback", "projectile_speed", "radius_tiles",
-        "shield_hitpoints",
-    ):
+    for field_name in ("duration_ms", "knockback", "projectile_speed", "radius_tiles", "shield_hitpoints"):
         assert field_name not in knight.unknown_fields
-        assert knight.categorical_features["field_applicability"][field_name][
-            "status"
-        ] == SemanticEvidenceLevel.NOT_APPLICABLE.value
+        assert (
+            knight.categorical_features["field_applicability"][field_name]["status"]
+            == SemanticEvidenceLevel.NOT_APPLICABLE.value
+        )
 
     cannon = next(item for item in catalog.specs if item.name == "Cannon")
     assert cannon.duration_ms == 30_000
-    assert cannon.categorical_features["field_applicability"]["duration_ms"][
-        "status"
-    ] == SemanticEvidenceLevel.STATIC_DECLARED.value
-    assert cannon.categorical_features["field_applicability"]["move_speed"][
-        "status"
-    ] == SemanticEvidenceLevel.NOT_APPLICABLE.value
+    assert (
+        cannon.categorical_features["field_applicability"]["duration_ms"]["status"]
+        == SemanticEvidenceLevel.STATIC_DECLARED.value
+    )
+    assert (
+        cannon.categorical_features["field_applicability"]["move_speed"]["status"]
+        == SemanticEvidenceLevel.NOT_APPLICABLE.value
+    )
 
     fireball = next(item for item in catalog.specs if item.name == "Fireball")
     for field_name in ("projectile_speed", "radius_tiles", "knockback"):
-        assert fireball.categorical_features["field_applicability"][field_name][
-            "status"
-        ] == SemanticEvidenceLevel.STATIC_DECLARED.value
+        assert (
+            fireball.categorical_features["field_applicability"][field_name]["status"]
+            == SemanticEvidenceLevel.STATIC_DECLARED.value
+        )
 
-    assert {spec.name for spec in catalog.specs if spec.unknown_fields} == {
-        "IceWizard", "ElectroWizard"
-    }
+    assert {spec.name for spec in catalog.specs if spec.unknown_fields} == {"IceWizard", "ElectroWizard"}
 
-    three_musketeers = next(
-        item for item in catalog.specs if item.name == "ThreeMusketeers"
-    )
+    three_musketeers = next(item for item in catalog.specs if item.name == "ThreeMusketeers")
     assert three_musketeers.count == 3
     assert three_musketeers.summoned_forms == (
         "ThreeMusketeer_Rework_Character_1",
@@ -293,82 +266,49 @@ def test_nullable_card_fields_distinguish_unknown_from_not_applicable() -> None:
         assert spec.count == 1
         assert spec.hitpoints is None
         assert "hitpoints" in spec.unknown_fields
-        assert spec.attributes["deploy_form_resolution"]["method"] == (
-            "typed_deploy_aeo_action_chain"
-        )
+        assert spec.attributes["deploy_form_resolution"]["method"] == ("typed_deploy_aeo_action_chain")
 
-    tri_wizards = next(
-        item for item in catalog.specs if item.name == "TriWizards"
-    )
-    assert tri_wizards.summoned_forms == (
-        "TriWizard", "ElectroWizard", "IceWizard"
-    )
+    tri_wizards = next(item for item in catalog.specs if item.name == "TriWizards")
+    assert tri_wizards.summoned_forms == ("TriWizard", "ElectroWizard", "IceWizard")
     assert tri_wizards.count is None
-    assert tri_wizards.categorical_features["field_applicability"]["count"][
-        "status"
-    ] == RAW_STATIC_ONLY
-    assert "SpawnInterval=300:periodic" in " ".join(
-        tri_wizards.attributes["deploy_form_resolution"]["evidence"]
-    )
+    assert tri_wizards.categorical_features["field_applicability"]["count"]["status"] == RAW_STATIC_ONLY
+    assert "SpawnInterval=300:periodic" in " ".join(tri_wizards.attributes["deploy_form_resolution"]["evidence"])
 
-    expected_compound_counts = {
-        "GoblinGang": 6,
-        "Rascals": 3,
-        "Goblinstein": 2,
-    }
+    expected_compound_counts = {"GoblinGang": 6, "Rascals": 3, "Goblinstein": 2}
     for card_name, expected_count in expected_compound_counts.items():
         spec = next(item for item in catalog.specs if item.name == card_name)
         assert spec.count == expected_count
-        assert spec.categorical_features["field_applicability"]["hitpoints"][
-            "status"
-        ] == COMPOUND_DECLARED
+        assert spec.categorical_features["field_applicability"]["hitpoints"]["status"] == COMPOUND_DECLARED
         assert "hitpoints" not in spec.unknown_fields
 
-    recruits_chess = next(
-        item for item in catalog.specs if item.name == "RoyalRecruits_Chess"
-    )
-    recruits_speed = recruits_chess.categorical_features[
-        "field_applicability"
-    ]["move_speed"]
+    recruits_chess = next(item for item in catalog.specs if item.name == "RoyalRecruits_Chess")
+    recruits_speed = recruits_chess.categorical_features["field_applicability"]["move_speed"]
     assert recruits_chess.move_speed == 0.0
     assert recruits_speed["status"] == SemanticEvidenceLevel.STATIC_DECLARED.value
     assert "unit.Speed" not in recruits_speed["evidence"]
     assert any(
-        item.startswith("native_loader_default:LogicCharacterData.Speed=0")
-        for item in recruits_speed["evidence"]
+        item.startswith("native_loader_default:LogicCharacterData.Speed=0") for item in recruits_speed["evidence"]
     )
     assert any(
-        item.startswith("libg.arm64.sha256:110aa2b5cac391c498645e072b0d8872")
-        for item in recruits_speed["evidence"]
+        item.startswith("libg.arm64.sha256:110aa2b5cac391c498645e072b0d8872") for item in recruits_speed["evidence"]
     )
     assert "Speed" not in recruits_chess.attributes["resolved_summoned_form"]
 
-    dark_elixir = next(
-        item for item in catalog.specs if item.name == "DarkElixir_Bottle"
-    )
-    dark_hitpoints = dark_elixir.categorical_features[
-        "field_applicability"
-    ]["hitpoints"]
+    dark_elixir = next(item for item in catalog.specs if item.name == "DarkElixir_Bottle")
+    dark_hitpoints = dark_elixir.categorical_features["field_applicability"]["hitpoints"]
     assert dark_elixir.hitpoints == 0.0
     assert dark_hitpoints["status"] == SemanticEvidenceLevel.STATIC_DECLARED.value
     assert "unit.Hitpoints" not in dark_hitpoints["evidence"]
     assert any(
-        item.startswith("native_loader_default:LogicCharacterData.Hitpoints=0")
-        for item in dark_hitpoints["evidence"]
+        item.startswith("native_loader_default:LogicCharacterData.Hitpoints=0") for item in dark_hitpoints["evidence"]
     )
-    assert any(
-        item == "source_release:nr_15.535.13_release_ff1c6c29"
-        for item in dark_hitpoints["evidence"]
-    )
+    assert any(item == "source_release:nr_15.535.13_release_ff1c6c29" for item in dark_hitpoints["evidence"])
     assert "Hitpoints" not in dark_elixir.attributes["resolved_summoned_form"]
 
 
 def test_ability_max_charges_is_projected_without_card_name_inference() -> None:
     catalog = build_card_catalog(WORKSPACE)
-    ability = next(
-        item for item in catalog.abilities
-        if item.ability_id == "BossBandit_ability"
-    )
+    ability = next(item for item in catalog.abilities if item.ability_id == "BossBandit_ability")
 
     assert ability.charges == 2
     assert ability.attributes["definition"]["MaxCharges"] == 2
@@ -395,22 +335,14 @@ def test_runtime_file_replacement_drops_removed_august_fields() -> None:
     assert mega_minion.cooldown_ms == 1_000
     assert mega_minion.attributes["definition"]["Cooldown"] == 1_000
     assert all(item.cooldown_ms is None for item in abilities.values())
-    assert all(
-        "Cooldown" not in item.attributes["definition"]
-        for item in abilities.values()
-    )
+    assert all("Cooldown" not in item.attributes["definition"] for item in abilities.values())
 
 
 def test_ruleset_is_content_addressed_persistent_and_file_verifiable(tmp_path: Path) -> None:
     catalog = build_card_catalog(WORKSPACE)
     extra = tmp_path / "extra-rule.txt"
     extra.write_text("rule-v1", encoding="utf-8")
-    manifest = build_ruleset_manifest(
-        WORKSPACE,
-        catalog=catalog,
-        config={"test_marker": 1},
-        data_paths=(extra,),
-    )
+    manifest = build_ruleset_manifest(WORKSPACE, catalog=catalog, config={"test_marker": 1}, data_paths=(extra,))
     assert len(manifest.ruleset_id) == 64
     assert manifest.card_specs_hash == catalog.specs_hash
     assert manifest.card_spec_count == len(catalog.specs)
@@ -430,9 +362,7 @@ def test_ruleset_is_content_addressed_persistent_and_file_verifiable(tmp_path: P
         "native_runner/runtime_scope.py",
     ):
         assert required.replace("native_runner/", package_relative + "/", 1) in simulator_files
-    ability_path = manifest.config["legal_actions"][
-        "ability_activation_native_path"
-    ]
+    ability_path = manifest.config["legal_actions"]["ability_activation_native_path"]
     assert ability_path["available"] is True
     assert ability_path["target_arguments"] is False
     assert ability_path["fail_closed"] is True
@@ -449,6 +379,7 @@ def test_ruleset_is_content_addressed_persistent_and_file_verifiable(tmp_path: P
     assert runtime_scope["eligible_card_count"] == 122
     assert runtime_scope["inventory_role"] == "topology-capture-only"
     from native_runner.runtime_scope import NORMAL_MODE_CASE_SCOPE_SHA256
+
     assert runtime_scope["case_scope_id"] == NORMAL_MODE_CASE_SCOPE_SHA256
     assert "normal_mode_case_scope" not in runtime_scope
 

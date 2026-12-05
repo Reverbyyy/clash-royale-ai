@@ -3,19 +3,16 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
 from native_runner.paths import PACKAGE_ROOT
 
 
-@pytest.mark.parametrize(
-    "fixture",
-    ["test_phase_runtime_layout.cpp", "test_phase_runtime_telemetry_compile.cpp"],
-)
+@pytest.mark.parametrize("fixture", ["test_phase_runtime_layout.cpp", "test_phase_runtime_telemetry_compile.cpp"])
 def test_phase_native_layout_and_epoch_cache(tmp_path: Path, fixture: str) -> None:
     compiler = shutil.which("g++")
     if compiler is None:
@@ -35,7 +32,7 @@ def test_hook_table_verification_and_installation(tmp_path: Path) -> None:
         pytest.skip("g++ is unavailable for native hook validation")
     source = tmp_path / "hooks.cpp"
     source.write_text(
-        r'''
+        r"""
 #include <atomic>
 #include <cassert>
 #include <cstddef>
@@ -93,7 +90,7 @@ int main() {
     assert(first_installed && !second_installed && !third_installed);
     assert((installed_offsets == std::vector<std::uintptr_t>{8, 24}));
 }
-''',
+""",
         encoding="utf-8",
     )
     executable = tmp_path / ("hooks.exe" if os.name == "nt" else "hooks")

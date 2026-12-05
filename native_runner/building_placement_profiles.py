@@ -9,12 +9,11 @@ mode-only deploys have no profile and remain blocked.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Mapping
 
 from .building_semantics import BuildingPlacementKind
-
 
 BUILDING_PLACEMENT_PROFILE_VERSION = "building-placement-profile.v2"
 NATIVE_PLACEMENT_BUILD = "15.535.13"

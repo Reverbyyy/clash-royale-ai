@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from native_runner.tests.asset_helpers import user_apk_bytes
-
 import hashlib
 import struct
 
+from native_runner.tests.asset_helpers import user_apk_bytes
 from native_runner.visibility_runtime import (
     ATTACK_COMPONENT_TYPE,
     ATTACK_COMPONENT_VTABLE_OFFSET,
@@ -126,33 +125,22 @@ def test_exact_build_fingerprints_and_vtables() -> None:
     # identity and the character +0x148 contextual area predicate.
     relocations: dict[int, int] = {}
     for position in range(0x73B8, 0x73B8 + 2_791_824, 24):
-        relocation_offset, _info, addend = struct.unpack_from(
-            "<QQq", data, position
-        )
+        relocation_offset, _info, addend = struct.unpack_from("<QQq", data, position)
         if relocation_offset in (0x1882500, 0x189C4E8 + 0x148):
             relocations[relocation_offset] = addend
-    assert relocations == {
-        0x1882500: 0xD9614C,
-        0x189C4E8 + 0x148: 0xF1CB90,
-    }
+    assert relocations == {0x1882500: 0xD9614C, 0x189C4E8 + 0x148: 0xF1CB90}
 
 
 def test_phase_edge_emits_only_zero_to_positive_and_positive_to_zero() -> None:
     became_invisible = resolve_visibility_transition(_transition_raw())
     assert became_invisible is not None
     assert became_invisible.phase is VisibilityPhase.INVISIBLE
-    assert (
-        became_invisible.transition
-        is VisibilityTransitionKind.BECAME_INVISIBLE
-    )
+    assert became_invisible.transition is VisibilityTransitionKind.BECAME_INVISIBLE
     assert became_invisible.is_royal_ghost is True
 
     became_visible = resolve_visibility_transition(
         _transition_raw(
-            hook_offset=BUFF_REMOVE_OFFSET,
-            invisible_count_before=1,
-            invisible_count_after=0,
-            active_entry_count=0,
+            hook_offset=BUFF_REMOVE_OFFSET, invisible_count_before=1, invisible_count_after=0, active_entry_count=0
         )
     )
     assert became_visible is not None
@@ -161,21 +149,14 @@ def test_phase_edge_emits_only_zero_to_positive_and_positive_to_zero() -> None:
 
     assert (
         resolve_visibility_transition(
-            _transition_raw(
-                invisible_count_before=1,
-                invisible_count_after=2,
-                active_entry_count=2,
-            )
+            _transition_raw(invisible_count_before=1, invisible_count_after=2, active_entry_count=2)
         )
         is None
     )
     assert (
         resolve_visibility_transition(
             _transition_raw(
-                hook_offset=BUFF_REMOVE_OFFSET,
-                invisible_count_before=2,
-                invisible_count_after=1,
-                active_entry_count=1,
+                hook_offset=BUFF_REMOVE_OFFSET, invisible_count_before=2, invisible_count_after=1, active_entry_count=1
             )
         )
         is None
@@ -183,27 +164,9 @@ def test_phase_edge_emits_only_zero_to_positive_and_positive_to_zero() -> None:
 
 
 def test_visibility_transition_rejects_wrong_identity_or_count_delta() -> None:
-    assert (
-        resolve_visibility_transition(
-            _transition_raw(component_owner_matches_subject=False)
-        )
-        is None
-    )
-    assert (
-        resolve_visibility_transition(
-            _transition_raw(invisible_count_after=2, active_entry_count=2)
-        )
-        is None
-    )
-    assert (
-        resolve_visibility_transition(
-            _transition_raw(
-                buff_invisible=False,
-                invisible_count_after=0,
-            )
-        )
-        is None
-    )
+    assert resolve_visibility_transition(_transition_raw(component_owner_matches_subject=False)) is None
+    assert resolve_visibility_transition(_transition_raw(invisible_count_after=2, active_entry_count=2)) is None
+    assert resolve_visibility_transition(_transition_raw(buff_invisible=False, invisible_count_after=0)) is None
 
 
 def test_contextual_ordinary_gate_rejects_invisible_candidate() -> None:
@@ -229,69 +192,27 @@ def test_contextual_gate_can_pass_without_claiming_final_targetability() -> None
         )
     )
     assert absent_component is not None
-    assert (
-        absent_component.outcome
-        is OrdinaryTargetGateOutcome.PASSED_INVISIBILITY_GATE
-    )
+    assert absent_component.outcome is OrdinaryTargetGateOutcome.PASSED_INVISIBILITY_GATE
     assert absent_component.invisible_count == 0
     assert absent_component.final_selection_complete is False
 
     assert (
         resolve_ordinary_target_eligibility(
             _target_raw(
-                selector_offset=PRIMARY_SELECTOR_OFFSET,
-                invisibility_gate_offset=SECONDARY_INVISIBILITY_GATE_OFFSET,
+                selector_offset=PRIMARY_SELECTOR_OFFSET, invisibility_gate_offset=SECONDARY_INVISIBILITY_GATE_OFFSET
             )
         )
         is None
     )
-    assert (
-        resolve_ordinary_target_eligibility(
-            _target_raw(pre_invisibility_filters_passed=False)
-        )
-        is None
-    )
+    assert resolve_ordinary_target_eligibility(_target_raw(pre_invisibility_filters_passed=False)) is None
 
 
 def test_owner_public_and_snapshot_targetable_remain_unavailable() -> None:
-    assert (
-        resolve_public_by_owner_from_snapshot(
-            observer_owner=0,
-            subject_owner=1,
-            invisible_count=0,
-        )
-        is None
-    )
-    assert (
-        resolve_public_by_owner_from_snapshot(
-            observer_owner=1,
-            subject_owner=1,
-            invisible_count=1,
-        )
-        is None
-    )
-    assert (
-        resolve_targetable_by_owner_from_snapshot(
-            observer_owner=0,
-            subject_owner=1,
-            invisible_count=1,
-        )
-        is None
-    )
+    assert resolve_public_by_owner_from_snapshot(observer_owner=0, subject_owner=1, invisible_count=0) is None
+    assert resolve_public_by_owner_from_snapshot(observer_owner=1, subject_owner=1, invisible_count=1) is None
+    assert resolve_targetable_by_owner_from_snapshot(observer_owner=0, subject_owner=1, invisible_count=1) is None
     status = closure_status()
-    assert (
-        status["entity.invisibility_phase_transition"]
-        is ClosureStatus.EXACT_PATH_READY
-    )
-    assert (
-        status["target_eligibility.ordinary_attack_invisibility_gate"]
-        is ClosureStatus.CONTEXTUAL_ONLY
-    )
-    assert (
-        status["entity.public_by_owner"]
-        is ClosureStatus.BLOCKED_NATIVE_PRODUCER
-    )
-    assert (
-        status["entity.targetable_by_owner"]
-        is ClosureStatus.BLOCKED_NATIVE_PRODUCER
-    )
+    assert status["entity.invisibility_phase_transition"] is ClosureStatus.EXACT_PATH_READY
+    assert status["target_eligibility.ordinary_attack_invisibility_gate"] is ClosureStatus.CONTEXTUAL_ONLY
+    assert status["entity.public_by_owner"] is ClosureStatus.BLOCKED_NATIVE_PRODUCER
+    assert status["entity.targetable_by_owner"] is ClosureStatus.BLOCKED_NATIVE_PRODUCER

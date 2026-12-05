@@ -200,11 +200,7 @@ def _as_mapping(value: object) -> Mapping[str, Any] | None:
 
 
 def load_resume_state(
-    path: str | Path,
-    model: nn.Module,
-    optimizer: torch.optim.Optimizer,
-    *,
-    device: str | torch.device = "cpu",
+    path: str | Path, model: nn.Module, optimizer: torch.optim.Optimizer, *, device: str | torch.device = "cpu"
 ) -> CrforgeResumeState:
     """Load a crforge checkpoint's weights, optimizer and counters for a resume.
 
@@ -229,8 +225,7 @@ def load_resume_state(
         )
     if payload.get("optimizer_state_dict") is None:
         raise ValueError(
-            f"{checkpoint_path} carries no optimizer state, so a resume would restart Adam "
-            "with stale momentum"
+            f"{checkpoint_path} carries no optimizer state, so a resume would restart Adam with stale momentum"
         )
     # Strict contract check plus the weight/buffer load; the optimizer is filled in
     # the same call, so the moments come from the same file as the weights.
@@ -240,9 +235,7 @@ def load_resume_state(
     weight_digest = weights_digest(model)
     recorded_digest = extra.get("weights_digest")
     if recorded_digest is not None and str(recorded_digest) != weight_digest:
-        raise ValueError(
-            f"{checkpoint_path} weights hash to {weight_digest}, its record says {recorded_digest}"
-        )
+        raise ValueError(f"{checkpoint_path} weights hash to {weight_digest}, its record says {recorded_digest}")
     optimizer_hash, tensor_bytes = optimizer_signature(optimizer)
     updates = int(loop.get("updates", 0))
     if updates < 1:
@@ -419,7 +412,6 @@ class CrforgeTrainer:
         """Updates this process ran, which is what the training gate counts."""
 
         return int(self.updates - self.resumed_updates)
-
 
     # -- the boundary policy --------------------------------------------------
 
@@ -701,9 +693,7 @@ class OverlapUpdater:
 
         def run() -> None:
             try:
-                self.trainer.enqueue(
-                    rollout, segment=segment, expected_policy_state_id=expected_policy_state_id
-                )
+                self.trainer.enqueue(rollout, segment=segment, expected_policy_state_id=expected_policy_state_id)
             except BaseException as error:  # noqa: BLE001 - re-raised on the collector thread
                 errors.append(error)
 
@@ -773,9 +763,7 @@ class OverlapUpdater:
         self.sync_events.append(event)
         return event
 
-    def submit(
-        self, rollout: StoredRolloutV4, *, segment: int, expected_policy_state_id: str
-    ) -> dict[str, Any]:
+    def submit(self, rollout: StoredRolloutV4, *, segment: int, expected_policy_state_id: str) -> dict[str, Any]:
         """Close a segment: join the previous update, sync weights, start this one.
 
         Returns the boundary's clocks for the producer's per-segment ledger.  The
@@ -811,9 +799,7 @@ class OverlapUpdater:
             "enabled": True,
             "boundaries": len(self.sync_events),
             "collection_identity_checks": self.identity_checks,
-            "collection_identity_unchanged": all(
-                bool(event["collection_identity_unchanged"]) for event in checked
-            ),
+            "collection_identity_unchanged": all(bool(event["collection_identity_unchanged"]) for event in checked),
             "weights_verified": all(bool(event["weights_match"]) for event in self.sync_events),
             "join_wall_s": self.join_wall_s,
             "sync_wall_s": self.sync_wall_s,

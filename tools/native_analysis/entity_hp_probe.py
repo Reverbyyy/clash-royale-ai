@@ -27,6 +27,7 @@ The static layout behind these fields is the 16.635.1 hitpoint accessor
 ``0x0108b474``, byte-identical to the 15.535.13 accessor ``0x00f2db90``
 (components[2], current HP at component+0x10, max HP at +0x14).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -40,21 +41,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from multi_decision_match import choose_actions  # noqa: E402
-from native_runner.cr_native_env import HandAction, NativeClashEnv  # noqa: E402
-from native_runner.match_factory import STANDARD_DECK, MatchConfig  # noqa: E402
-from scripted_xbow_match import CARD_NAMES, HERO_TO_BASE, XBOW_DECK, XBOW_FORMS  # noqa: E402
+from scripted_xbow_match import CARD_NAMES, HERO_TO_BASE, XBOW_DECK, XBOW_FORMS
+
+from native_runner.cr_native_env import HandAction, NativeClashEnv
+from native_runner.match_factory import STANDARD_DECK, MatchConfig
 
 TOWER_CARD_ID = -1
 # The four fixed native 1v1 tower cells (king + two princesses per owner).
-TOWER_CELLS = {
-    (9000, 3000),
-    (9000, 29000),
-    (3500, 6500),
-    (14500, 6500),
-    (3500, 25500),
-    (14500, 25500),
-}
+TOWER_CELLS = {(9000, 3000), (9000, 29000), (3500, 6500), (14500, 6500), (3500, 25500), (14500, 25500)}
 # Default unit-HP parity targets: the X-Bow deck's non-spell cards.
 XBOW_UNITS = tuple(card_id for card_id in XBOW_DECK if CARD_NAMES.get(card_id) not in {"Fireball", "Log"})
 
@@ -126,19 +120,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--decisions", type=int, default=1, help="deployment rounds (one observe/play per round)")
     parser.add_argument("--samples", type=int, default=8, help="passive samples after the deployment rounds")
     parser.add_argument("--sample-ticks", type=int, default=40)
-    parser.add_argument("--level", type=int, default=0, help="normalize cards and King Towers to this level (0 = template)")
+    parser.add_argument(
+        "--level", type=int, default=0, help="normalize cards and King Towers to this level (0 = template)"
+    )
     parser.add_argument("--deck", choices=("standard", "xbow"), default="standard")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument(
-        "--deploy-cards",
-        default=None,
-        help="comma list of base card ids to deploy; omit to deploy any affordable card",
+        "--deploy-cards", default=None, help="comma list of base card ids to deploy; omit to deploy any affordable card"
     )
-    parser.add_argument(
-        "--owners",
-        default="0,1",
-        help="comma list drawn from 0,1 (default both owners)",
-    )
+    parser.add_argument("--owners", default="0,1", help="comma list drawn from 0,1 (default both owners)")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
 
@@ -192,19 +182,12 @@ def main(argv: list[str] | None = None) -> int:
             "objects": objects,
         }
         report["samples"].append(sample)
-        towers = [
-            item
-            for item in objects
-            if item["cardId"] == TOWER_CARD_ID and (item["x"], item["y"]) in TOWER_CELLS
-        ]
+        towers = [item for item in objects if item["cardId"] == TOWER_CARD_ID and (item["x"], item["y"]) in TOWER_CELLS]
         ownerless = [
-            item
-            for item in objects
-            if item["cardId"] == TOWER_CARD_ID and (item["x"], item["y"]) not in TOWER_CELLS
+            item for item in objects if item["cardId"] == TOWER_CARD_ID and (item["x"], item["y"]) not in TOWER_CELLS
         ]
         units = [item for item in objects if item["cardId"] != TOWER_CARD_ID]
         tower_hp = [item["hp"] for item in towers]
-        unit_hp = [item["hp"] for item in units]
         print(
             f"sample {index} tick {sample['tick']:5} objects {len(objects):3} "
             f"towers {len(towers)} hp {tower_hp} units {[(u['cardId'], u['hp'], u['maxHp']) for u in units]} "
@@ -255,13 +238,9 @@ def main(argv: list[str] | None = None) -> int:
         if actions:
             for action in actions:
                 player_state = next(
-                    (p for p in before["players"] if int(p.get("owner", -1)) == action.owner),
-                    {"hand": []},
+                    (p for p in before["players"] if int(p.get("owner", -1)) == action.owner), {"hand": []}
                 )
-                card = next(
-                    (c for c in player_state["hand"] if int(c["handIndex"]) == action.hand_index),
-                    None,
-                )
+                card = next((c for c in player_state["hand"] if int(c["handIndex"]) == action.hand_index), None)
                 report["deployments"].append(
                     {
                         "index": index,

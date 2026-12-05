@@ -6,18 +6,18 @@ candidate addresses rather than pretending to know the final layout: the
 same address must be correlated with controlled values before it is promoted
 to a native probe field.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import re
 import struct
 import subprocess
 import sys
 import tempfile
 import time
-
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CAPTURE = HERE / "capture_android_memory.py"
@@ -29,9 +29,20 @@ def snapshot(adb: str, serial: str, package: str, module: str, root: Path) -> di
     output = root / "snapshot.bin"
     segments = root / "segments"
     cmd = [
-        sys.executable, str(CAPTURE), "--adb", adb, "--serial", serial,
-        "--package", package, "--module", module, "--output", str(output),
-        "--segments-dir", str(segments),
+        sys.executable,
+        str(CAPTURE),
+        "--adb",
+        adb,
+        "--serial",
+        serial,
+        "--package",
+        package,
+        "--module",
+        module,
+        "--output",
+        str(output),
+        "--segments-dir",
+        str(segments),
     ]
     subprocess.run(cmd, check=True)
     result: dict[int, bytes] = {}
@@ -89,7 +100,14 @@ def main() -> int:
             time.sleep(args.interval)
             current = snapshot(args.adb, args.serial, args.package, args.module, Path(temp) / f"s{index}")
             changed = candidates(previous, current)
-            report["samples"].append({"index": index, "segments_before": len(previous), "segments_after": len(current), "candidates": changed})
+            report["samples"].append(
+                {
+                    "index": index,
+                    "segments_before": len(previous),
+                    "segments_after": len(current),
+                    "candidates": changed,
+                }
+            )
             previous = current
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
 import json
-from types import SimpleNamespace
 import zlib
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import pytest
 
@@ -18,9 +18,7 @@ from native_runner.resident_batch_channel import (
     ResidentBatchChannelV1,
 )
 from native_runner.resident_batch_vector import ResidentBatchCoordinatorV1
-from native_runner.tests.test_native_runtime_telemetry_api import (
-    _atomic_response,
-)
+from native_runner.tests.test_native_runtime_telemetry_api import _atomic_response
 from native_runner.tests.test_training_capture import _capture
 from native_runner.training_capture import TrainingAtomicCaptureV1
 
@@ -43,10 +41,7 @@ class _ScriptedSocket:
         self.sent += payload
 
     def recv(self, maximum: int) -> bytes:
-        result, self.responses = (
-            self.responses[:maximum],
-            self.responses[maximum:],
-        )
+        result, self.responses = (self.responses[:maximum], self.responses[maximum:])
         return result
 
     def shutdown(self, _how: int) -> None:
@@ -57,7 +52,7 @@ class _ScriptedSocket:
 
 
 class _InMemoryBatchChannel:
-    instances: list["_InMemoryBatchChannel"] = []
+    instances: list[_InMemoryBatchChannel] = []
 
     def __init__(
         self,
@@ -76,75 +71,38 @@ class _InMemoryBatchChannel:
         self.training_capture = training_capture
         self.compressed_json = compressed_json
         self.validate_json_capture = validate_json_capture
-        self.allow_legacy_training_capture_v1 = (
-            allow_legacy_training_capture_v1
-        )
+        self.allow_legacy_training_capture_v1 = allow_legacy_training_capture_v1
         self.closed = False
         self.requests: list[tuple[dict[int, tuple[object, ...]], int]] = []
         type(self).instances.append(self)
 
     def step_partitioned(
-        self,
-        actions_by_env: dict[int, tuple[object, ...]],
-        *,
-        ticks: int,
+        self, actions_by_env: dict[int, tuple[object, ...]], *, ticks: int
     ) -> dict[int, BatchStepResultV1]:
         self.requests.append((dict(actions_by_env), ticks))
         return {
             env_id: BatchStepResultV1(
-                env_id=env_id,
-                receipts=(),
-                capture={
-                    "ordinary": {"tick": ticks},
-                    "rich": {"tick": ticks},
-                },
+                env_id=env_id, receipts=(), capture={"ordinary": {"tick": ticks}, "rich": {"tick": ticks}}
             )
             for env_id in actions_by_env
         }
 
     def profile(self) -> dict[str, int | str]:
-        return {
-            "version": "resident-batch-channel-profile.v1",
-            "batches": len(self.requests),
-        }
+        return {"version": "resident-batch-channel-profile.v1", "batches": len(self.requests)}
 
     def close(self) -> None:
         self.closed = True
 
 
-def _successful_stream(
-    env_id: int,
-    receipts: tuple[bytes, ...] = (),
-    *,
-    compressed: bool = False,
-) -> bytes:
-    payload = json.dumps(
-        _atomic_response(),
-        separators=(",", ":"),
-    ).encode("utf-8")
+def _successful_stream(env_id: int, receipts: tuple[bytes, ...] = (), *, compressed: bool = False) -> bytes:
+    payload = json.dumps(_atomic_response(), separators=(",", ":")).encode("utf-8")
     wire_payload = zlib.compress(payload, level=1) if compressed else payload
     return b"".join(
         (
-            batch_module._HANDSHAKE.pack(
-                batch_module._HANDSHAKE_MAGIC,
-                1,
-                0,
-                16,
-                0,
-            ),
-            batch_module._HEADER.pack(
-                batch_module._RESPONSE_MAGIC,
-                1,
-                0,
-                1,
-                1,
-            ),
+            batch_module._HANDSHAKE.pack(batch_module._HANDSHAKE_MAGIC, 1, 0, 16, 0),
+            batch_module._HEADER.pack(batch_module._RESPONSE_MAGIC, 1, 0, 1, 1),
             batch_module._RESPONSE_ENTRY.pack(
-                env_id,
-                0,
-                len(receipts),
-                batch_module._ENTRY_ZLIB if compressed else 0,
-                len(wire_payload),
+                env_id, 0, len(receipts), batch_module._ENTRY_ZLIB if compressed else 0, len(wire_payload)
             ),
             *receipts,
             wire_payload,
@@ -152,43 +110,21 @@ def _successful_stream(
     )
 
 
-def _response_frame(
-    sequence: int,
-    entries: tuple[tuple[int, int, bytes], ...],
-) -> bytes:
+def _response_frame(sequence: int, entries: tuple[tuple[int, int, bytes], ...]) -> bytes:
     return b"".join(
         (
-            batch_module._HEADER.pack(
-                batch_module._RESPONSE_MAGIC,
-                1,
-                0,
-                sequence,
-                len(entries),
-            ),
+            batch_module._HEADER.pack(batch_module._RESPONSE_MAGIC, 1, 0, sequence, len(entries)),
             *(
-                batch_module._RESPONSE_ENTRY.pack(
-                    env_id,
-                    status,
-                    0,
-                    0,
-                    len(payload),
-                )
-                + payload
+                batch_module._RESPONSE_ENTRY.pack(env_id, status, 0, 0, len(payload)) + payload
                 for env_id, status, payload in entries
             ),
         )
     )
 
 
-def test_persistent_batch_channel_round_trip_and_profile(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_persistent_batch_channel_round_trip_and_profile(monkeypatch: pytest.MonkeyPatch) -> None:
     scripted = _ScriptedSocket(_successful_stream(3))
-    monkeypatch.setattr(
-        batch_module.socket,
-        "create_connection",
-        lambda *_args, **_kwargs: scripted,
-    )
+    monkeypatch.setattr(batch_module.socket, "create_connection", lambda *_args, **_kwargs: scripted)
 
     with ResidentBatchChannelV1(timeout=2.0) as channel:
         captures = {key: result.capture for key, result in channel.step({3: ()}, ticks=2).items()}
@@ -197,20 +133,12 @@ def test_persistent_batch_channel_round_trip_and_profile(
     assert scripted.sent == b"".join(
         (
             b"batch-v1\n",
-            batch_module._HEADER.pack(
-                batch_module._REQUEST_MAGIC,
-                1,
-                0,
-                1,
-                1,
-            ),
+            batch_module._HEADER.pack(batch_module._REQUEST_MAGIC, 1, 0, 1, 1),
             batch_module._REQUEST_ENTRY.pack(3, 0, 2),
         )
     )
     assert scripted.timeout == 2.0
-    assert scripted.socket_options == [
-        (batch_module.socket.IPPROTO_TCP, batch_module.socket.TCP_NODELAY, 1)
-    ]
+    assert scripted.socket_options == [(batch_module.socket.IPPROTO_TCP, batch_module.socket.TCP_NODELAY, 1)]
     assert scripted.closed is True
     assert captures[3]["ordinary"]["tick"] == 530
     assert profile["batches"] == 1
@@ -221,15 +149,9 @@ def test_persistent_batch_channel_round_trip_and_profile(
     assert profile["last_request_ack_ns"] > 0
 
 
-def test_persistent_batch_channel_decompresses_full_json(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_persistent_batch_channel_decompresses_full_json(monkeypatch: pytest.MonkeyPatch) -> None:
     scripted = _ScriptedSocket(_successful_stream(3, compressed=True))
-    monkeypatch.setattr(
-        batch_module.socket,
-        "create_connection",
-        lambda *_args, **_kwargs: scripted,
-    )
+    monkeypatch.setattr(batch_module.socket, "create_connection", lambda *_args, **_kwargs: scripted)
 
     with ResidentBatchChannelV1(compressed_json=True) as channel:
         captures = {key: result.capture for key, result in channel.step({3: ()}, ticks=5).items()}
@@ -240,49 +162,22 @@ def test_persistent_batch_channel_decompresses_full_json(
     assert profile["decoded_response_bytes"] > profile["response_bytes"]
 
 
-def test_persistent_batch_channel_decompresses_compact_training_capture(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_persistent_batch_channel_decompresses_compact_training_capture(monkeypatch: pytest.MonkeyPatch) -> None:
     payload = _capture()
     wire_payload = zlib.compress(payload, level=1)
     scripted = _ScriptedSocket(
         b"".join(
             (
-                batch_module._HANDSHAKE.pack(
-                    batch_module._HANDSHAKE_MAGIC,
-                    1,
-                    0,
-                    16,
-                    0,
-                ),
-                batch_module._HEADER.pack(
-                    batch_module._RESPONSE_MAGIC,
-                    1,
-                    0,
-                    1,
-                    1,
-                ),
-                batch_module._RESPONSE_ENTRY.pack(
-                    3,
-                    0,
-                    0,
-                    batch_module._ENTRY_ZLIB,
-                    len(wire_payload),
-                ),
+                batch_module._HANDSHAKE.pack(batch_module._HANDSHAKE_MAGIC, 1, 0, 16, 0),
+                batch_module._HEADER.pack(batch_module._RESPONSE_MAGIC, 1, 0, 1, 1),
+                batch_module._RESPONSE_ENTRY.pack(3, 0, 0, batch_module._ENTRY_ZLIB, len(wire_payload)),
                 wire_payload,
             )
         )
     )
-    monkeypatch.setattr(
-        batch_module.socket,
-        "create_connection",
-        lambda *_args, **_kwargs: scripted,
-    )
+    monkeypatch.setattr(batch_module.socket, "create_connection", lambda *_args, **_kwargs: scripted)
 
-    with ResidentBatchChannelV1(
-        training_capture=True,
-        compressed_json=True,
-    ) as channel:
+    with ResidentBatchChannelV1(training_capture=True, compressed_json=True) as channel:
         captures = {key: result.capture for key, result in channel.step({3: ()}, ticks=5).items()}
         profile = channel.profile()
 
@@ -291,89 +186,33 @@ def test_persistent_batch_channel_decompresses_compact_training_capture(
     assert profile["decoded_response_bytes"] > profile["response_bytes"]
 
 
-def test_batch_trusted_hot_path_defers_json_validation_to_battle_env(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_batch_trusted_hot_path_defers_json_validation_to_battle_env(monkeypatch: pytest.MonkeyPatch) -> None:
     scripted = _ScriptedSocket(_successful_stream(3, compressed=True))
-    monkeypatch.setattr(
-        batch_module.socket,
-        "create_connection",
-        lambda *_args, **_kwargs: scripted,
-    )
+    monkeypatch.setattr(batch_module.socket, "create_connection", lambda *_args, **_kwargs: scripted)
     monkeypatch.setattr(
         batch_module,
         "_validate_atomic_observation",
         lambda *_args, **_kwargs: pytest.fail("duplicate validation was called"),
     )
 
-    with ResidentBatchChannelV1(
-        compressed_json=True,
-        validate_json_capture=False,
-    ) as channel:
+    with ResidentBatchChannelV1(compressed_json=True, validate_json_capture=False) as channel:
         captures = {key: result.capture for key, result in channel.step({3: ()}, ticks=5).items()}
 
     assert captures[3]["rich"]["tick"] == 530
 
 
-def test_persistent_batch_channel_encodes_mixed_actions_and_receipts(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    play_receipt = batch_module._RECEIPT.pack(
-        1,
-        0,
-        0,
-        0,
-        0,
-        537,
-        26_000_001,
-        0x60000001,
-        0,
-        6,
-        2,
-        1,
-        0,
-    )
-    ability_receipt = batch_module._RECEIPT.pack(
-        2,
-        0,
-        1,
-        0,
-        0,
-        535,
-        0,
-        0,
-        -1,
-        -1,
-        -1,
-        -2,
-        500,
-    )
-    scripted = _ScriptedSocket(
-        _successful_stream(3, (play_receipt, ability_receipt))
-    )
-    monkeypatch.setattr(
-        batch_module.socket,
-        "create_connection",
-        lambda *_args, **_kwargs: scripted,
-    )
+def test_persistent_batch_channel_encodes_mixed_actions_and_receipts(monkeypatch: pytest.MonkeyPatch) -> None:
+    play_receipt = batch_module._RECEIPT.pack(1, 0, 0, 0, 0, 537, 26_000_001, 0x60000001, 0, 6, 2, 1, 0)
+    ability_receipt = batch_module._RECEIPT.pack(2, 0, 1, 0, 0, 535, 0, 0, -1, -1, -1, -2, 500)
+    scripted = _ScriptedSocket(_successful_stream(3, (play_receipt, ability_receipt)))
+    monkeypatch.setattr(batch_module.socket, "create_connection", lambda *_args, **_kwargs: scripted)
 
     with ResidentBatchChannelV1() as channel:
         results = channel.step(
             {
                 3: (
-                    BatchPlayActionV1(
-                        0,
-                        1,
-                        12_000,
-                        18_000,
-                        execute_offset_ticks=7,
-                    ),
-                    BatchAbilityActionV1(
-                        0,
-                        -2,
-                        500,
-                        execute_offset_ticks=5,
-                    ),
+                    BatchPlayActionV1(0, 1, 12_000, 18_000, execute_offset_ticks=7),
+                    BatchAbilityActionV1(0, -2, 500, execute_offset_ticks=5),
                 )
             }
         )
@@ -381,32 +220,10 @@ def test_persistent_batch_channel_encodes_mixed_actions_and_receipts(
     assert scripted.sent == b"".join(
         (
             b"batch-v1\n",
-            batch_module._HEADER.pack(
-                batch_module._REQUEST_MAGIC,
-                1,
-                0,
-                1,
-                1,
-            ),
+            batch_module._HEADER.pack(batch_module._REQUEST_MAGIC, 1, 0, 1, 1),
             batch_module._REQUEST_ENTRY.pack(3, 2, 2),
-            batch_module._ACTION.pack(
-                1,
-                0,
-                7,
-                1,
-                12_000,
-                18_000,
-                0,
-            ),
-            batch_module._ACTION.pack(
-                2,
-                0,
-                5,
-                -2,
-                500,
-                0,
-                0,
-            ),
+            batch_module._ACTION.pack(1, 0, 7, 1, 12_000, 18_000, 0),
+            batch_module._ACTION.pack(2, 0, 5, -2, 500, 0, 0),
         )
     )
     assert results[3].receipts[0].card_id == 26_000_001
@@ -414,16 +231,8 @@ def test_persistent_batch_channel_encodes_mixed_actions_and_receipts(
     assert results[3].receipts[1].argument1 == 500
 
 
-def test_batch_channel_partitions_failed_lane_and_keeps_stream_aligned(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    handshake = batch_module._HANDSHAKE.pack(
-        batch_module._HANDSHAKE_MAGIC,
-        1,
-        0,
-        16,
-        0,
-    )
+def test_batch_channel_partitions_failed_lane_and_keeps_stream_aligned(monkeypatch: pytest.MonkeyPatch) -> None:
+    handshake = batch_module._HANDSHAKE.pack(batch_module._HANDSHAKE_MAGIC, 1, 0, 16, 0)
     failed = json.dumps(
         {
             "ok": False,
@@ -434,20 +243,11 @@ def test_batch_channel_partitions_failed_lane_and_keeps_stream_aligned(
         },
         separators=(",", ":"),
     ).encode()
-    succeeded = json.dumps(
-        _atomic_response(),
-        separators=(",", ":"),
-    ).encode()
+    succeeded = json.dumps(_atomic_response(), separators=(",", ":")).encode()
     scripted = _ScriptedSocket(
-        handshake
-        + _response_frame(1, ((2, 1, failed), (5, 0, succeeded)))
-        + _response_frame(2, ((5, 0, succeeded),))
+        handshake + _response_frame(1, ((2, 1, failed), (5, 0, succeeded))) + _response_frame(2, ((5, 0, succeeded),))
     )
-    monkeypatch.setattr(
-        batch_module.socket,
-        "create_connection",
-        lambda *_args, **_kwargs: scripted,
-    )
+    monkeypatch.setattr(batch_module.socket, "create_connection", lambda *_args, **_kwargs: scripted)
 
     with ResidentBatchChannelV1(validate_json_capture=False) as channel:
         first = channel.step_partitioned({2: (), 5: ()}, ticks=5)
@@ -459,16 +259,8 @@ def test_batch_channel_partitions_failed_lane_and_keeps_stream_aligned(
     assert second[5].capture["ordinary"]["tick"] == 530
 
 
-def test_batch_phase_validation_history_is_lane_local(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    handshake = batch_module._HANDSHAKE.pack(
-        batch_module._HANDSHAKE_MAGIC,
-        1,
-        0,
-        16,
-        0,
-    )
+def test_batch_phase_validation_history_is_lane_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    handshake = batch_module._HANDSHAKE.pack(batch_module._HANDSHAKE_MAGIC, 1, 0, 16, 0)
 
     def payload(marker: int, next_sequence: int) -> bytes:
         return json.dumps(
@@ -487,18 +279,10 @@ def test_batch_phase_validation_history_is_lane_local(
         + _response_frame(1, ((2, 0, payload(2, 20)), (5, 0, payload(5, 50))))
         + _response_frame(2, ((2, 0, payload(2, 21)), (5, 0, payload(5, 51))))
     )
-    monkeypatch.setattr(
-        batch_module.socket,
-        "create_connection",
-        lambda *_args, **_kwargs: scripted,
-    )
+    monkeypatch.setattr(batch_module.socket, "create_connection", lambda *_args, **_kwargs: scripted)
     floors: list[tuple[int, int | None]] = []
 
-    def validate(
-        raw: dict[str, object],
-        *,
-        phase_event_floor: int | None,
-    ) -> dict[str, object]:
+    def validate(raw: dict[str, object], *, phase_event_floor: int | None) -> dict[str, object]:
         floors.append((int(raw["marker"]), phase_event_floor))
         return raw
 
@@ -511,25 +295,9 @@ def test_batch_phase_validation_history_is_lane_local(
     assert floors == [(2, None), (5, None), (2, 20), (5, 50)]
 
 
-
-
-def test_batch_channel_rejects_server_handshake_failure(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    scripted = _ScriptedSocket(
-        batch_module._HANDSHAKE.pack(
-            batch_module._HANDSHAKE_MAGIC,
-            1,
-            1,
-            16,
-            0,
-        )
-    )
-    monkeypatch.setattr(
-        batch_module.socket,
-        "create_connection",
-        lambda *_args, **_kwargs: scripted,
-    )
+def test_batch_channel_rejects_server_handshake_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    scripted = _ScriptedSocket(batch_module._HANDSHAKE.pack(batch_module._HANDSHAKE_MAGIC, 1, 1, 16, 0))
+    monkeypatch.setattr(batch_module.socket, "create_connection", lambda *_args, **_kwargs: scripted)
 
     with pytest.raises(RunnerError, match="handshake failed"):
         ResidentBatchChannelV1()
@@ -537,34 +305,17 @@ def test_batch_channel_rejects_server_handshake_failure(
     assert scripted.closed is True
 
 
-def test_batch_coordinator_barriers_one_request_for_all_slots(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_batch_coordinator_barriers_one_request_for_all_slots(monkeypatch: pytest.MonkeyPatch) -> None:
     _InMemoryBatchChannel.instances.clear()
-    monkeypatch.setattr(
-        vector_module,
-        "ResidentBatchChannelV1",
-        _InMemoryBatchChannel,
-    )
-    natives = [
-        SimpleNamespace(
-            env_id=env_id,
-            host="127.0.0.1",
-            port=26789,
-        )
-        for env_id in (2, 5)
-    ]
+    monkeypatch.setattr(vector_module, "ResidentBatchChannelV1", _InMemoryBatchChannel)
+    natives = [SimpleNamespace(env_id=env_id, host="127.0.0.1", port=26789) for env_id in (2, 5)]
     coordinator = ResidentBatchCoordinatorV1(  # type: ignore[arg-type]
-        natives,
-        timeout=2.0,
+        natives, timeout=2.0
     )
     coordinator.start_session()
     coordinator.begin_round((2, 5))
     with ThreadPoolExecutor(max_workers=2) as executor:
-        futures = [
-            executor.submit(coordinator.submit, env_id, (), 2)
-            for env_id in (2, 5)
-        ]
+        futures = [executor.submit(coordinator.submit, env_id, (), 2) for env_id in (2, 5)]
         results = [future.result(timeout=2.0) for future in futures]
     coordinator.finish_round()
 
@@ -576,36 +327,17 @@ def test_batch_coordinator_barriers_one_request_for_all_slots(
     assert channel.closed is True
 
 
-
-
-def test_batch_coordinator_releases_all_waiters_on_tick_mismatch(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_batch_coordinator_releases_all_waiters_on_tick_mismatch(monkeypatch: pytest.MonkeyPatch) -> None:
     _InMemoryBatchChannel.instances.clear()
-    monkeypatch.setattr(
-        vector_module,
-        "ResidentBatchChannelV1",
-        _InMemoryBatchChannel,
-    )
-    natives = [
-        SimpleNamespace(
-            env_id=env_id,
-            host="127.0.0.1",
-            port=26789,
-        )
-        for env_id in (0, 1)
-    ]
+    monkeypatch.setattr(vector_module, "ResidentBatchChannelV1", _InMemoryBatchChannel)
+    natives = [SimpleNamespace(env_id=env_id, host="127.0.0.1", port=26789) for env_id in (0, 1)]
     coordinator = ResidentBatchCoordinatorV1(  # type: ignore[arg-type]
-        natives,
-        timeout=2.0,
+        natives, timeout=2.0
     )
     coordinator.start_session()
     coordinator.begin_round((0, 1))
     with ThreadPoolExecutor(max_workers=2) as executor:
-        futures = (
-            executor.submit(coordinator.submit, 0, (), 2),
-            executor.submit(coordinator.submit, 1, (), 3),
-        )
+        futures = (executor.submit(coordinator.submit, 0, (), 2), executor.submit(coordinator.submit, 1, (), 3))
         for future in futures:
             with pytest.raises(RuntimeError, match="equal ticks"):
                 future.result(timeout=2.0)
@@ -615,32 +347,19 @@ def test_batch_coordinator_releases_all_waiters_on_tick_mismatch(
     assert _InMemoryBatchChannel.instances[0].requests == []
 
 
-def test_batch_coordinator_returns_success_when_another_lane_failed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_batch_coordinator_returns_success_when_another_lane_failed(monkeypatch: pytest.MonkeyPatch) -> None:
     class PartiallyFailingChannel(_InMemoryBatchChannel):
         def step_partitioned(
-            self,
-            actions_by_env: dict[int, tuple[object, ...]],
-            *,
-            ticks: int,
+            self, actions_by_env: dict[int, tuple[object, ...]], *, ticks: int
         ) -> dict[int, BatchStepResultV1 | BatchStepFailureV1]:
             results = super().step_partitioned(actions_by_env, ticks=ticks)
             results[2] = BatchStepFailureV1(2, RunnerError("lane two failed"))
             return results
 
-    monkeypatch.setattr(
-        vector_module,
-        "ResidentBatchChannelV1",
-        PartiallyFailingChannel,
-    )
-    natives = [
-        SimpleNamespace(env_id=env_id, host="127.0.0.1", port=26789)
-        for env_id in (2, 5)
-    ]
+    monkeypatch.setattr(vector_module, "ResidentBatchChannelV1", PartiallyFailingChannel)
+    natives = [SimpleNamespace(env_id=env_id, host="127.0.0.1", port=26789) for env_id in (2, 5)]
     coordinator = ResidentBatchCoordinatorV1(  # type: ignore[arg-type]
-        natives,
-        timeout=2.0,
+        natives, timeout=2.0
     )
     coordinator.start_session()
     coordinator.begin_round((2, 5))

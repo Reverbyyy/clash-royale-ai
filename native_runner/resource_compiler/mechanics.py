@@ -7,26 +7,27 @@ runtime Buff global IDs; it does not infer mechanics from card names.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
 import math
 import re
-from typing import Any, Mapping, Sequence, TYPE_CHECKING
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any
 
 import torch
 from torch import Tensor
 
-from native_runner.resource_compiler.card_logic import StaticCardLogicCatalogV1, classify_native_action
 from native_runner.contracts import CardSpecV1, content_hash
-from native_runner.resource_compiler.effect_catalog import NativeEffectCatalogV1, NativeEffectDefinitionV1
+from native_runner.resource_compiler.card_logic import StaticCardLogicCatalogV1, classify_native_action
 from native_runner.resource_compiler.catalog import (
+    PAD_ENTITY_ARCHETYPE_VOCAB_ID,
+    UNKNOWN_ENTITY_ARCHETYPE_VOCAB_ID,
     AbilityCatalogV1,
     CardCatalogV1,
     EntityArchetypeCatalogV1,
-    PAD_ENTITY_ARCHETYPE_VOCAB_ID,
-    UNKNOWN_ENTITY_ARCHETYPE_VOCAB_ID,
     _competitive_static_nodes,
     _level_11_static_value,
 )
+from native_runner.resource_compiler.effect_catalog import NativeEffectCatalogV1, NativeEffectDefinitionV1
 
 if TYPE_CHECKING:
     from native_runner.resource_compiler.projectile_catalog import NativeProjectileCatalogV1
@@ -418,7 +419,7 @@ class EffectSemanticCatalogV1:
         *,
         static_logic: StaticCardLogicCatalogV1,
         native_effect_catalog: NativeEffectCatalogV1,
-    ) -> "EffectSemanticCatalogV1":
+    ) -> EffectSemanticCatalogV1:
         scope = tuple(sorted(int(value) for value in card_specs))
         reachable = _competitive_static_nodes(card_specs, static_logic)
         application_sources = reachable.union(_NORMAL_MODE_SYSTEM_EFFECT_SOURCES)
@@ -443,7 +444,7 @@ class EffectSemanticCatalogV1:
             if isinstance(registered, int) and not isinstance(registered, bool):
                 return registered
             value = offset
-            for byte in f"{prefix}{name}".encode("utf-8"):
+            for byte in f"{prefix}{name}".encode():
                 value = ((value ^ byte) * prime) & 0xFFFFFFFF
             return value
 
@@ -471,7 +472,7 @@ class EffectSemanticCatalogV1:
         return cls(scope, tuple(row[0] for row in rows), tuple(row[1] for row in rows), tuple(row[2] for row in rows))
 
     @classmethod
-    def empty(cls, card_scope: Sequence[int]) -> "EffectSemanticCatalogV1":
+    def empty(cls, card_scope: Sequence[int]) -> EffectSemanticCatalogV1:
         return cls(tuple(sorted(int(value) for value in card_scope)), (), (), ())
 
     @property
@@ -2175,8 +2176,8 @@ class MechanicProfileCatalogV1:
         effect_catalog: EffectSemanticCatalogV1,
         static_logic: StaticCardLogicCatalogV1,
         native_effect_catalog: NativeEffectCatalogV1,
-        projectile_catalog: "NativeProjectileCatalogV1",
-    ) -> "MechanicProfileCatalogV1":
+        projectile_catalog: NativeProjectileCatalogV1,
+    ) -> MechanicProfileCatalogV1:
         scope = tuple(sorted(int(value) for value in card_specs))
         if not (
             card_catalog.raw_card_ids
@@ -2309,7 +2310,7 @@ class MechanicProfileCatalogV1:
         card_catalog: CardCatalogV1,
         ability_catalog: AbilityCatalogV1,
         entity_archetype_catalog: EntityArchetypeCatalogV1,
-    ) -> "MechanicProfileCatalogV1":
+    ) -> MechanicProfileCatalogV1:
         return cls(
             card_catalog.raw_card_ids,
             (),
