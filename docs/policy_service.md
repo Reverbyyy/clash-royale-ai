@@ -36,24 +36,31 @@ import subprocess
 import sys
 
 process = subprocess.Popen(
-    [sys.executable, "-m", "native_runner.training.v4.serve_policy",
-     "--checkpoint", "model.pt"],
-    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
+    [sys.executable, "-m", "native_runner.training.v4.serve_policy", "--checkpoint", "model.pt"],
+    stdin=subprocess.PIPE,
+    stdout=subprocess.PIPE,
+    text=True,
+    encoding="utf-8",
 )
+
 
 def request(payload):
     process.stdin.write(json.dumps(payload) + "\n")
     process.stdin.flush()
     return json.loads(process.stdout.readline())
 
+
 initial_elixir = {
-    str(owner): next(p.elixir_exact for p in obs.players if p.owner == owner)
-    for owner, obs in observations.items()
+    str(owner): next(p.elixir_exact for p in obs.players if p.owner == owner) for owner, obs in observations.items()
 }
-identity = request({
-    "op": "start", "episode": environment.episode_config.to_dict(),
-    "observation": observations[0].to_dict(), "initial_elixir": initial_elixir,
-})
+identity = request(
+    {
+        "op": "start",
+        "episode": environment.episode_config.to_dict(),
+        "observation": observations[0].to_dict(),
+        "initial_elixir": initial_elixir,
+    }
+)
 ```
 
 Send `observe` before `FIRST_POLICY_DECISION_TICK`, then `act` every
