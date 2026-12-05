@@ -11,7 +11,6 @@ from torch import Tensor
 from .config import ModelConfigV4
 from .mechanics import ACTIVE_EFFECT_RUNTIME_FEATURE_NAMES
 
-
 GATE_WAIT = 0
 GATE_ACT = 1
 
@@ -204,13 +203,13 @@ def _validate_vocab_ids(ids: Tensor, mask: Tensor, *, vocab_size: int, label: st
     _require_range(ids, 0, vocab_size, f"{label} contains an out-of-range vocabulary ID")
 
 
-def _require_padding_value(tensor: Tensor, mask: Tensor, value: int | float | bool, label: str) -> None:
+def _require_padding_value(tensor: Tensor, mask: Tensor, value: float | bool, label: str) -> None:
     if torch.any(tensor[~mask] != value):
         raise ValueError(f"{label} has non-canonical padding")
 
 
 def _require_range(
-    values: Tensor, minimum: int | float, maximum: int | float, message: str, *, inclusive_max: bool = False
+    values: Tensor, minimum: float, maximum: float, message: str, *, inclusive_max: bool = False
 ) -> None:
     above = values > maximum if inclusive_max else values >= maximum
     if torch.any((values < minimum) | above):
@@ -240,7 +239,7 @@ def _validate_fields(
             validate_type(value, field_label)
 
 
-def _validate_padding(record: TensorRecordV4, label: str, mask: Tensor, names: str, **overrides: int | float) -> None:
+def _validate_padding(record: TensorRecordV4, label: str, mask: Tensor, names: str, **overrides: float) -> None:
     for name in names.split():
         _require_padding_value(getattr(record, name), mask, overrides.get(name, 0), f"{label}.{name}")
 

@@ -5,9 +5,9 @@ from dataclasses import fields
 import pytest
 import torch
 
-from native_runner.tests.test_training_v4_model import _batch
-from native_runner.tests.test_training_v4_learning import _clone_tensor_tree
 from native_runner.tests.test_training_v4_collector_protocol import collect_recorded_segments
+from native_runner.tests.test_training_v4_learning import _clone_tensor_tree
+from native_runner.tests.test_training_v4_model import _batch
 from native_runner.training.v4.async_cluster_self_play import _pad_active_effects, _pad_batch_rows
 from native_runner.training.v4.cluster_self_play import _padded_records, _scatter_storage_rows
 from native_runner.training.v4.config import ModelConfigV4

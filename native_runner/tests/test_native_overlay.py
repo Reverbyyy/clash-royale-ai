@@ -11,19 +11,19 @@ from native_runner.battle_env import TOWER_LAYOUT
 from native_runner.card_specs import build_card_catalog
 from native_runner.native_overlay import (
     ARENA_RECT,
+    WORLD_PROJECTION_RECT,
     NativeOverlayApp,
     PlayResult,
     Rect,
     Selection,
-    WORLD_PROJECTION_RECT,
     ability_control,
     all_card_hits,
     arena_source_to_world,
     hit_card_source,
     largest_portrait_viewport,
     model_hud_mask_rects,
-    nearest_legal_placement,
     native_speed,
+    nearest_legal_placement,
     source_rect_to_viewport,
     viewport_to_source,
 )
@@ -35,10 +35,18 @@ class NativeOverlayGeometryTests(unittest.TestCase):
         app = object.__new__(NativeOverlayApp)
         app.viewport = Rect(0, 0, 1080, 1920)
         app.latest_status = {"mode": "native-render"}
-        app.latest_observation = {"players": [{"owner": 1, "elixirRaw": 100_000, "hand": [
-            {"handIndex": 0, "cardId": 26_000_001, "cost": 3},
-            {"handIndex": 1, "cardId": 26_000_002, "cost": 3},
-        ]}]}
+        app.latest_observation = {
+            "players": [
+                {
+                    "owner": 1,
+                    "elixirRaw": 100_000,
+                    "hand": [
+                        {"handIndex": 0, "cardId": 26_000_001, "cost": 3},
+                        {"handIndex": 1, "cardId": 26_000_002, "cost": 3},
+                    ],
+                }
+            ]
+        }
         app.owner = None
         app.card_names = {26_000_001: "Archers", 26_000_002: "Knight"}
         app.selection = None
@@ -102,10 +110,19 @@ class NativeOverlayGeometryTests(unittest.TestCase):
         first_future.set_result(PlayResult("accepted", first, 9_500, 15_500, "native hand rotated"))
         app._consume_action()
         self.assertEqual(app.selection, second)
-        fresh = {"players": [{"owner": 1, "elixirRaw": 70_000, "hand": [
-            {"handIndex": 0, "cardId": 26_000_003, "cost": 3},
-            {"handIndex": 1, "cardId": 26_000_002, "cost": 3},
-        ]}], "queuedCommands": 1}
+        fresh = {
+            "players": [
+                {
+                    "owner": 1,
+                    "elixirRaw": 70_000,
+                    "hand": [
+                        {"handIndex": 0, "cardId": 26_000_003, "cost": 3},
+                        {"handIndex": 1, "cardId": 26_000_002, "cost": 3},
+                    ],
+                }
+            ],
+            "queuedCommands": 1,
+        }
         app.latest_observation = fresh
         app._dispatch_pending_play()
         self.assertEqual(len(submitted), 1)
@@ -150,10 +167,14 @@ class NativeOverlayGeometryTests(unittest.TestCase):
         building = {"cardId": 27_000_006, "commandCardId": 27_000_006, "formCode": 0}
         target = nearest_legal_placement(observation, building, 0, 9_500, 6_500, specs)
         self.assertNotEqual(target, (9_000, 6_000))
-        self.assertTrue(card_placement_legal_world(
-            specs[27_000_006], 0, target,
-            occupied_building_footprints=(OccupiedFootprintV1(9_000, 6_000, 2, 2, "existing"),),
-        ))
+        self.assertTrue(
+            card_placement_legal_world(
+                specs[27_000_006],
+                0,
+                target,
+                occupied_building_footprints=(OccupiedFootprintV1(9_000, 6_000, 2, 2, "existing"),),
+            )
+        )
 
     def test_clicks_behind_own_towers_stay_behind_them(self) -> None:
         specs = build_card_catalog().by_id
@@ -172,9 +193,13 @@ class NativeOverlayGeometryTests(unittest.TestCase):
     def test_manual_play_submits_snapped_native_coordinates(self) -> None:
         specs = build_card_catalog().by_id
         before = self._tower_observation()
-        before["players"] = [{"owner": 0, "elixirRaw": 100_000, "hand": [
-            {"handIndex": 0, "cardId": 27_000_006, "commandCardId": 27_000_006, "formCode": 0, "cost": 4}
-        ]}]
+        before["players"] = [
+            {
+                "owner": 0,
+                "elixirRaw": 100_000,
+                "hand": [{"handIndex": 0, "cardId": 27_000_006, "commandCardId": 27_000_006, "formCode": 0, "cost": 4}],
+            }
+        ]
         after = {"players": [{"owner": 0, "hand": [{"handIndex": 0, "cardId": 26_000_001}]}]}
 
         class StubEnv:
@@ -279,28 +304,17 @@ class NativeOverlayGeometryTests(unittest.TestCase):
     def test_measured_grid_cell_centers_round_trip(self) -> None:
         def source_for_cell(column: int, row: int) -> tuple[float, float]:
             return (
-                WORLD_PROJECTION_RECT.left
-                + (column + 0.5) / 18 * WORLD_PROJECTION_RECT.width,
-                WORLD_PROJECTION_RECT.top
-                + (row + 0.5) / 32 * WORLD_PROJECTION_RECT.height,
+                WORLD_PROJECTION_RECT.left + (column + 0.5) / 18 * WORLD_PROJECTION_RECT.width,
+                WORLD_PROJECTION_RECT.top + (row + 0.5) / 32 * WORLD_PROJECTION_RECT.height,
             )
 
         self.assertEqual(arena_source_to_world(*source_for_cell(0, 0)), (500, 500))
-        self.assertEqual(
-            arena_source_to_world(*source_for_cell(17, 31)),
-            (17_500, 31_500),
-        )
-        self.assertEqual(
-            arena_source_to_world(*source_for_cell(9, 16)),
-            (9_500, 16_500),
-        )
+        self.assertEqual(arena_source_to_world(*source_for_cell(17, 31)), (17_500, 31_500))
+        self.assertEqual(arena_source_to_world(*source_for_cell(9, 16)), (9_500, 16_500))
 
     def test_visual_padding_clamps_to_outer_cells(self) -> None:
         self.assertEqual(arena_source_to_world(ARENA_RECT.left, 1350), (500, 24_500))
-        self.assertEqual(
-            arena_source_to_world(ARENA_RECT.right - 0.001, 1350),
-            (17_500, 24_500),
-        )
+        self.assertEqual(arena_source_to_world(ARENA_RECT.right - 0.001, 1350), (17_500, 24_500))
 
     def test_back_center_click_reaches_last_row(self) -> None:
         self.assertEqual(arena_source_to_world(540, 1647), (9_500, 31_500))
@@ -440,10 +454,7 @@ class NativeOverlayGeometryTests(unittest.TestCase):
 
         result = app._run_ability(0)
 
-        self.assertEqual(
-            (env.action.owner, env.action.object_index, env.action.secondary_index),
-            (0, -2, 5_000_028),
-        )
+        self.assertEqual((env.action.owner, env.action.object_index, env.action.secondary_index), (0, -2, 5_000_028))
         self.assertEqual(result["abilityName"], "Knight_hero_Ability")
 
 

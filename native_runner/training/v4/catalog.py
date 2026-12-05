@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Mapping, Sequence
+from typing import TYPE_CHECKING
 
 import torch
 from torch import Tensor
@@ -158,7 +159,7 @@ class AbilityCatalogV1:
     @classmethod
     def from_specs(
         cls, card_specs: Mapping[int, CardSpecV1], ability_specs: Sequence[AbilitySpecV1]
-    ) -> "AbilityCatalogV1":
+    ) -> AbilityCatalogV1:
         _require_compiled_specs(card_specs)
         _require_compiled_abilities(card_specs, ability_specs)
         data = _compiled_fields("ability_catalog")
@@ -167,13 +168,13 @@ class AbilityCatalogV1:
         return cls(tuple(sorted(card_specs)), identities, tuple(rows[name] for name in identities))
 
     @classmethod
-    def from_card_spec_catalog(cls, card_catalog: CardSpecCatalog) -> "AbilityCatalogV1":
+    def from_card_spec_catalog(cls, card_catalog: CardSpecCatalog) -> AbilityCatalogV1:
         return cls.from_specs(
             normal_mode_card_specs(card_catalog.by_id, require_frozen_baseline=True), card_catalog.abilities
         )
 
     @classmethod
-    def empty(cls, card_scope: Sequence[int]) -> "AbilityCatalogV1":
+    def empty(cls, card_scope: Sequence[int]) -> AbilityCatalogV1:
         """Build an explicit no-Ability catalog for synthetic card fixtures."""
 
         return cls(tuple(sorted(int(value) for value in card_scope)), (), ())
@@ -323,10 +324,10 @@ class EntityArchetypeCatalogV1:
         cls,
         card_specs: Mapping[int, CardSpecV1],
         *,
-        static_logic: "StaticCardLogicCatalogV1 | None" = None,
-        projectile_catalog: "NativeProjectileCatalogV1 | None" = None,
+        static_logic: StaticCardLogicCatalogV1 | None = None,
+        projectile_catalog: NativeProjectileCatalogV1 | None = None,
         character_global_ids: Mapping[str, int] | None = None,
-    ) -> "EntityArchetypeCatalogV1":
+    ) -> EntityArchetypeCatalogV1:
         _require_compiled_specs(card_specs, complete=True)
         _require_compiled_source("card_logic", static_logic)
         _require_compiled_source("projectiles", projectile_catalog)
@@ -343,9 +344,9 @@ class EntityArchetypeCatalogV1:
         cls,
         card_catalog: CardSpecCatalog,
         *,
-        static_logic: "StaticCardLogicCatalogV1",
-        projectile_catalog: "NativeProjectileCatalogV1",
-    ) -> "EntityArchetypeCatalogV1":
+        static_logic: StaticCardLogicCatalogV1,
+        projectile_catalog: NativeProjectileCatalogV1,
+    ) -> EntityArchetypeCatalogV1:
         return cls.from_card_specs(
             normal_mode_card_specs(card_catalog.by_id, require_frozen_baseline=True),
             static_logic=static_logic,
@@ -462,7 +463,7 @@ class CardCatalogV1:
         feature_rows: Mapping[int, CardFeatureRow],
         *,
         config: ModelConfigV4 | None = None,
-    ) -> "CardCatalogV1":
+    ) -> CardCatalogV1:
         """Build the canonical catalog from the existing exact card features."""
 
         actual = config or ModelConfigV4()
@@ -488,7 +489,7 @@ class CardCatalogV1:
         *,
         static_logic: StaticCardLogicCatalogV1 | None = None,
         config: ModelConfigV4 | None = None,
-    ) -> "CardCatalogV1":
+    ) -> CardCatalogV1:
         """Build every global row from exact static and Ability evidence."""
 
         exact_logic = static_logic or build_static_card_logic_catalog(card_catalog=card_catalog)
@@ -505,7 +506,7 @@ class CardCatalogV1:
         *,
         static_dim: int = len(CARD_STATIC_FEATURE_NAMES),
         mechanic_dim: int = len(CARD_MECHANIC_FEATURE_NAMES),
-    ) -> "CardCatalogV1":
+    ) -> CardCatalogV1:
         """Create a zero-feature catalog for tests and explicit fixtures."""
 
         ordered = tuple(sorted({int(card_id) for card_id in raw_card_ids}))

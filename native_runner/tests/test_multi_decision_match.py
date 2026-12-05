@@ -9,7 +9,6 @@ free or mispriced card into a passing run.
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 
 from native_runner.paths import REPOSITORY_ROOT
 
@@ -23,10 +22,7 @@ def player(owner: int, elixir: float, hand: list[tuple[int, int, int]], next_car
     return {
         "owner": owner,
         "elixir": elixir,
-        "hand": [
-            {"handIndex": hand_index, "cardId": card_id, "cost": cost}
-            for hand_index, card_id, cost in hand
-        ],
+        "hand": [{"handIndex": hand_index, "cardId": card_id, "cost": cost} for hand_index, card_id, cost in hand],
         "nextCard": {"deckSlot": 0, "cardId": next_card},
     }
 

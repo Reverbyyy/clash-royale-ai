@@ -8,14 +8,13 @@ V4 tensorizer applies the coordinate signs while writing scene tensors.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields
-import math
 from typing import Any
 
 from .arena import GRID_HEIGHT, GRID_WIDTH
 from .contracts import ActionMaskV1, ActionV1, ObservationTier, ObservationV1, content_hash, frozen_mapping
-
 
 PERSPECTIVE_TRANSFORM_VERSION = "owner-perspective-transform.v1"
 
@@ -96,7 +95,7 @@ class PerspectiveTransformV1:
         }
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any] | "PerspectiveTransformV1") -> "PerspectiveTransformV1":
+    def from_mapping(cls, value: Mapping[str, Any] | PerspectiveTransformV1) -> PerspectiveTransformV1:
         if isinstance(value, cls):
             return value
         data = dict(value)

@@ -8,6 +8,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: python -m pip install ruff
+      - run: ruff check --select F,E9 native_runner crforge_bridge tools
+      - run: ruff format --check native_runner crforge_bridge tools
       - run: python -m pip install pytest
       - run: python tools/check_release.py
       - run: python -m compileall -q native_runner

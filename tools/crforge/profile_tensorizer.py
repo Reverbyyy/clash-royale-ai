@@ -135,9 +135,7 @@ def _capture(
                 commands[owner] = tuple(decision.decoded.actions)
                 if owner == 0:
                     captured.append((observation, seen[-1] if seen else None))
-            observations, _, terminated, truncated, _ = environment.step(
-                commands, record_trace=False
-            )
+            observations, _, terminated, truncated, _ = environment.step(commands, record_trace=False)
             if bool(terminated["__all__"]) or bool(truncated["__all__"]):
                 break
     finally:
@@ -180,11 +178,7 @@ def _replay(
 
 
 def _time_replay(
-    tensorizer,
-    captured: Sequence[tuple[Any, Any]],
-    initial_elixir: dict[int, float],
-    *,
-    repeats: int,
+    tensorizer, captured: Sequence[tuple[Any, Any]], initial_elixir: dict[int, float], *, repeats: int
 ) -> dict[str, Any]:
     totals: list[float] = []
     cpu_totals: list[float] = []
@@ -210,11 +204,7 @@ def _time_replay(
 
 
 def _profile(
-    tensorizer,
-    captured: Sequence[tuple[Any, Any]],
-    initial_elixir: dict[int, float],
-    *,
-    dump_path: Path | None = None,
+    tensorizer, captured: Sequence[tuple[Any, Any]], initial_elixir: dict[int, float], *, dump_path: Path | None = None
 ) -> dict[str, Any]:
     profiler = cProfile.Profile()
     profiler.enable()
@@ -247,9 +237,7 @@ def _profile(
         modules[module] = modules.get(module, 0.0) + total
         if function in _TENSORIZER_SECTIONS:
             name = f"{module}:{function}"
-            row = sections.setdefault(
-                name, {"cumulative_ms": 0.0, "self_ms": 0.0, "calls": 0.0}
-            )
+            row = sections.setdefault(name, {"cumulative_ms": 0.0, "self_ms": 0.0, "calls": 0.0})
             # A section can appear through several callers; keep the largest
             # single cumulative frame so nesting is not double counted.
             row["cumulative_ms"] = max(row["cumulative_ms"], cumulative)
@@ -270,9 +258,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--port", type=int, default=26789)
     parser.add_argument(
-        "--resident",
-        action="store_true",
-        help="use the in-process resident adapter instead of the socket bridge",
+        "--resident", action="store_true", help="use the in-process resident adapter instead of the socket bridge"
     )
     parser.add_argument(
         "--deck",
@@ -280,9 +266,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         default="evaluator",
         help="evaluator deck (the C0 soak shape) or the locked X-Bow learner deck",
     )
-    parser.add_argument(
-        "--checkpoint", default=".resource/RoyaleFish/models/B-general-v275.pt"
-    )
+    parser.add_argument("--checkpoint", default=".resource/RoyaleFish/models/B-general-v275.pt")
     parser.add_argument("--decisions", type=int, default=200)
     parser.add_argument("--profile-decisions", type=int, default=120)
     parser.add_argument("--repeats", type=int, default=3)
@@ -290,10 +274,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument(
-        "--profile-dump",
-        type=Path,
-        default=None,
-        help="write the raw cProfile dump for callee analysis",
+        "--profile-dump", type=Path, default=None, help="write the raw cProfile dump for callee analysis"
     )
     args = parser.parse_args(argv)
 
@@ -333,11 +314,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # ``--profile-decisions 0`` means "timing only": cProfile costs several
     # times the work it measures, so an A/B timing run skips it.
     profile_set = captured[: args.profile_decisions] if args.profile_decisions > 0 else []
-    profiled = (
-        _profile(tensorizer, profile_set, starting_elixir, dump_path=args.profile_dump)
-        if profile_set
-        else None
-    )
+    profiled = _profile(tensorizer, profile_set, starting_elixir, dump_path=args.profile_dump) if profile_set else None
 
     report = {
         "tool": "crforge-tensorizer-profile.v1",
@@ -370,13 +347,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     if profiled is not None:
         print("sections (cumulative ms/decision):", flush=True)
-        for name, row in sorted(
-            profiled["sections"].items(), key=lambda item: item[1]["cumulative_ms"], reverse=True
-        ):
-            print(
-                f"  {name:<56} {row['cumulative_ms']:7.3f}  self {row['self_ms']:6.3f}",
-                flush=True,
-            )
+        for name, row in sorted(profiled["sections"].items(), key=lambda item: item[1]["cumulative_ms"], reverse=True):
+            print(f"  {name:<56} {row['cumulative_ms']:7.3f}  self {row['self_ms']:6.3f}", flush=True)
         print("top self:", flush=True)
         for row in profiled["top_self"][:12]:
             print(

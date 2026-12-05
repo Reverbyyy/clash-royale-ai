@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Mapping, Sequence
+from typing import TYPE_CHECKING, Any
 
 import torch
 from torch import Tensor
 
+from native_runner.contracts import AbilitySpecV1, CardSpecV1, TargetKind, content_hash
 from native_runner.resource_compiler.card_features import (
     CARD_FEATURE_SCHEMA_VERSION,
     CARD_MECHANIC_FEATURE_NAMES,
@@ -21,8 +23,7 @@ from native_runner.resource_compiler.card_features import (
 )
 from native_runner.resource_compiler.card_logic import StaticCardLogicCatalogV1, build_static_card_logic_catalog
 from native_runner.resource_compiler.card_specs import CardSpecCatalog
-from native_runner.contracts import AbilitySpecV1, CardSpecV1, TargetKind, content_hash
-from native_runner.training.v4.config import ABILITY_FEATURE_NAMES, ModelConfigV4, UNIVERSAL_CARD_CATALOG_VERSION
+from native_runner.training.v4.config import ABILITY_FEATURE_NAMES, UNIVERSAL_CARD_CATALOG_VERSION, ModelConfigV4
 
 if TYPE_CHECKING:
     from native_runner.resource_compiler.card_logic import StaticCardLogicCatalogV1
@@ -110,7 +111,7 @@ _DIRECT_ATTACK_PROJECTILE_FIELDS = frozenset(
 )
 
 
-def _effective_root_namespace(node_id: str, static_logic: "StaticCardLogicCatalogV1") -> str:
+def _effective_root_namespace(node_id: str, static_logic: StaticCardLogicCatalogV1) -> str:
     node = static_logic.nodes.get(str(node_id))
     if not isinstance(node, Mapping):
         return ""
@@ -118,7 +119,7 @@ def _effective_root_namespace(node_id: str, static_logic: "StaticCardLogicCatalo
     return root.split(".", 1)[0]
 
 
-def _effective_record(node_id: str, static_logic: "StaticCardLogicCatalogV1") -> Mapping[str, Any] | None:
+def _effective_record(node_id: str, static_logic: StaticCardLogicCatalogV1) -> Mapping[str, Any] | None:
     node = static_logic.nodes.get(str(node_id))
     if not isinstance(node, Mapping):
         return None
@@ -138,7 +139,7 @@ def _entity_archetype_key(node_id: str, global_id: int, root_namespace: str) -> 
 
 
 def _level_11_static_value(
-    record: Mapping[str, Any], field_name: str, static_logic: "StaticCardLogicCatalogV1"
+    record: Mapping[str, Any], field_name: str, static_logic: StaticCardLogicCatalogV1
 ) -> tuple[float, bool]:
     value = record.get(field_name)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -157,11 +158,11 @@ def _level_11_static_value(
     return float(math.trunc(float(value) * multiplier / 100.0)), True
 
 
-def _level_11_static_damage(record: Mapping[str, Any], static_logic: "StaticCardLogicCatalogV1") -> tuple[float, bool]:
+def _level_11_static_damage(record: Mapping[str, Any], static_logic: StaticCardLogicCatalogV1) -> tuple[float, bool]:
     return _level_11_static_value(record, "Damage", static_logic)
 
 
-def _direct_projectile_damage(node_id: str, static_logic: "StaticCardLogicCatalogV1") -> tuple[float, bool]:
+def _direct_projectile_damage(node_id: str, static_logic: StaticCardLogicCatalogV1) -> tuple[float, bool]:
     values: set[float] = set()
     for reference in static_logic.references:
         if str(reference.get("source_node_id")) != node_id or str(reference.get("status")) != "resolved":
@@ -187,8 +188,8 @@ def _entity_archetype_metadata(
     key: str,
     node_id: str,
     *,
-    static_logic: "StaticCardLogicCatalogV1",
-    projectile_catalog: "NativeProjectileCatalogV1 | None",
+    static_logic: StaticCardLogicCatalogV1,
+    projectile_catalog: NativeProjectileCatalogV1 | None,
 ) -> EntityArchetypeMetadataV1:
     del projectile_catalog  # Exact effective records cover direct and EXT rows.
     namespace = _effective_root_namespace(node_id, static_logic)
@@ -410,7 +411,7 @@ def _runtime_entity_resource_field(leaf: str, root_namespace: str) -> bool:
 
 
 def _competitive_static_nodes(
-    card_specs: Mapping[int, CardSpecV1], static_logic: "StaticCardLogicCatalogV1"
+    card_specs: Mapping[int, CardSpecV1], static_logic: StaticCardLogicCatalogV1
 ) -> frozenset[str]:
     """Return the exact native graph reachable by competitive card variants."""
 
@@ -465,7 +466,7 @@ def _competitive_static_nodes(
     return frozenset(nodes)
 
 
-def _runtime_reference_form_names(static_logic: "StaticCardLogicCatalogV1", reachable: frozenset[str]) -> set[str]:
+def _runtime_reference_form_names(static_logic: StaticCardLogicCatalogV1, reachable: frozenset[str]) -> set[str]:
     result: set[str] = set()
     for reference in static_logic.references:
         if str(reference.get("source_node_id")) not in reachable or str(reference.get("status")) != "resolved":
@@ -603,7 +604,7 @@ class AbilityCatalogV1:
     @classmethod
     def from_specs(
         cls, card_specs: Mapping[int, CardSpecV1], ability_specs: Sequence[AbilitySpecV1]
-    ) -> "AbilityCatalogV1":
+    ) -> AbilityCatalogV1:
         scoped = {int(card_id): spec for card_id, spec in card_specs.items()}
         ability_ids = tuple(sorted({str(ability_id) for spec in scoped.values() for ability_id in spec.ability_ids}))
         by_id = {spec.ability_id: spec for spec in ability_specs}
@@ -619,14 +620,14 @@ class AbilityCatalogV1:
     @classmethod
     def from_card_spec_catalog(
         cls, card_catalog: CardSpecCatalog, *, require_frozen_baseline: bool = True
-    ) -> "AbilityCatalogV1":
+    ) -> AbilityCatalogV1:
         return cls.from_specs(
             normal_mode_card_specs(card_catalog.by_id, require_frozen_baseline=require_frozen_baseline),
             card_catalog.abilities,
         )
 
     @classmethod
-    def empty(cls, card_scope: Sequence[int]) -> "AbilityCatalogV1":
+    def empty(cls, card_scope: Sequence[int]) -> AbilityCatalogV1:
         """Build an explicit no-Ability catalog for synthetic card fixtures."""
 
         return cls(tuple(sorted(int(value) for value in card_scope)), (), ())
@@ -776,10 +777,10 @@ class EntityArchetypeCatalogV1:
         cls,
         card_specs: Mapping[int, CardSpecV1],
         *,
-        static_logic: "StaticCardLogicCatalogV1 | None" = None,
-        projectile_catalog: "NativeProjectileCatalogV1 | None" = None,
+        static_logic: StaticCardLogicCatalogV1 | None = None,
+        projectile_catalog: NativeProjectileCatalogV1 | None = None,
         character_global_ids: Mapping[str, int] | None = None,
-    ) -> "EntityArchetypeCatalogV1":
+    ) -> EntityArchetypeCatalogV1:
         scoped = {int(card_id): spec for card_id, spec in card_specs.items()}
         if static_logic is None:
             forms = {form for spec in scoped.values() for form in _spawned_form_names(spec)}
@@ -903,10 +904,10 @@ class EntityArchetypeCatalogV1:
         cls,
         card_catalog: CardSpecCatalog,
         *,
-        static_logic: "StaticCardLogicCatalogV1",
-        projectile_catalog: "NativeProjectileCatalogV1",
+        static_logic: StaticCardLogicCatalogV1,
+        projectile_catalog: NativeProjectileCatalogV1,
         require_frozen_baseline: bool = True,
-    ) -> "EntityArchetypeCatalogV1":
+    ) -> EntityArchetypeCatalogV1:
         return cls.from_card_specs(
             normal_mode_card_specs(card_catalog.by_id, require_frozen_baseline=require_frozen_baseline),
             static_logic=static_logic,
@@ -1023,7 +1024,7 @@ class CardCatalogV1:
         feature_rows: Mapping[int, CardFeatureRow],
         *,
         config: ModelConfigV4 | None = None,
-    ) -> "CardCatalogV1":
+    ) -> CardCatalogV1:
         """Build the canonical catalog from the existing exact card features."""
 
         actual = config or ModelConfigV4()
@@ -1050,13 +1051,11 @@ class CardCatalogV1:
         static_logic: StaticCardLogicCatalogV1 | None = None,
         config: ModelConfigV4 | None = None,
         require_frozen_baseline: bool = True,
-    ) -> "CardCatalogV1":
+    ) -> CardCatalogV1:
         """Build every global row from exact static and Ability evidence."""
 
         exact_logic = static_logic or build_static_card_logic_catalog(card_catalog=card_catalog)
-        scoped_specs = normal_mode_card_specs(
-            card_catalog.by_id, require_frozen_baseline=require_frozen_baseline
-        )
+        scoped_specs = normal_mode_card_specs(card_catalog.by_id, require_frozen_baseline=require_frozen_baseline)
         feature_rows = build_card_feature_rows(
             scoped_specs, static_logic=exact_logic, ability_specs=card_catalog.abilities
         )
@@ -1069,7 +1068,7 @@ class CardCatalogV1:
         *,
         static_dim: int = len(CARD_STATIC_FEATURE_NAMES),
         mechanic_dim: int = len(CARD_MECHANIC_FEATURE_NAMES),
-    ) -> "CardCatalogV1":
+    ) -> CardCatalogV1:
         """Create a zero-feature catalog for tests and explicit fixtures."""
 
         ordered = tuple(sorted({int(card_id) for card_id in raw_card_ids}))

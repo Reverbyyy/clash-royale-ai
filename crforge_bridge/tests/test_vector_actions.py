@@ -50,8 +50,7 @@ def _tensorizer(seat: int = 0) -> UniversalObservationTensorizerV4:
         tracker=None,
         deck_roles=deck_roles_from_form_availability(LEARNER_DECK, LEARNER_FORMS),
         config=ModelConfigV4(
-            ability_vocab_size=identity.ability_vocab_size,
-            child_archetype_count=identity.child_archetype_count,
+            ability_vocab_size=identity.ability_vocab_size, child_archetype_count=identity.child_archetype_count
         ),
         reject_unknown_public_semantics=True,
     )

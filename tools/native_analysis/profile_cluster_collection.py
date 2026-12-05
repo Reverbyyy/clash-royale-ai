@@ -24,33 +24,28 @@ much larger is trainer-side.
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait as wait_futures
 import json
 import math
-from pathlib import Path
 import statistics
 import subprocess
 import sys
 import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor
+from concurrent.futures import wait as wait_futures
+from pathlib import Path
 
 import torch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from native_runner.training.v4.async_cluster_self_play import (  # noqa: E402
-    AsyncResidentEngineSpecV4,
-)
-from native_runner.training.v4.cluster_self_play import ClusterMatchAssignmentV4  # noqa: E402
-from native_runner.training.v4.deck_pool import DeckPoolManifestV4  # noqa: E402
-from native_runner.training.v4.matchmaking import (  # noqa: E402
-    MATCH_TAIL_TAIL,
-    POLICY_CURRENT,
-    ScheduledMatchupV4,
-)
-from native_runner.training.v4.ppo_runtime import ppo_environment_config_v4  # noqa: E402
-from native_runner.training.v4.remote_worker_transport import RemoteWorkerConnection  # noqa: E402
-from native_runner.training.v4.tensors import GATE_WAIT  # noqa: E402
+from native_runner.training.v4.async_cluster_self_play import AsyncResidentEngineSpecV4
+from native_runner.training.v4.cluster_self_play import ClusterMatchAssignmentV4
+from native_runner.training.v4.deck_pool import DeckPoolManifestV4
+from native_runner.training.v4.matchmaking import MATCH_TAIL_TAIL, POLICY_CURRENT, ScheduledMatchupV4
+from native_runner.training.v4.ppo_runtime import ppo_environment_config_v4
+from native_runner.training.v4.remote_worker_transport import RemoteWorkerConnection
+from native_runner.training.v4.tensors import GATE_WAIT
 
 
 def _wait_matrix(rows: int, *, micro_actions: int = 2) -> torch.Tensor:

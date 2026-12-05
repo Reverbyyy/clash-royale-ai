@@ -112,9 +112,7 @@ def engine_cell_from_game(col: int, row: int, *, seat: int, cols: int, rows: int
     return engine_col, engine_row
 
 
-def plan_window_ticks(
-    offsets: np.ndarray, window: int
-) -> tuple[np.ndarray, int, int]:
+def plan_window_ticks(offsets: np.ndarray, window: int) -> tuple[np.ndarray, int, int]:
     """Spread one decision's micro-actions over the engine ticks of its window.
 
     The engine takes **one** action per seat per tick, while a V4 decision may
@@ -345,8 +343,7 @@ class VectorActionDecoder:
             if np.any(matches_per_row != 1):
                 bad = int(np.flatnonzero(matches_per_row != 1)[0])
                 raise ValueError(
-                    "previous action candidate UID is missing or duplicated: "
-                    f"lane={int(active_lanes[bad])} step={step}"
+                    f"previous action candidate UID is missing or duplicated: lane={int(active_lanes[bad])} step={step}"
                 )
             chosen = matches.argmax(axis=1)
             rows_found[active_lanes, step] = chosen
@@ -374,9 +371,7 @@ class VectorActionDecoder:
             outside = (cells < 0) | (cells >= self.cols * self.rows)
             if np.any(outside):
                 bad = int(np.flatnonzero(outside)[0])
-                raise ValueError(
-                    f"target cell is outside the model grid: lane={int(active_lanes[bad])} step={step}"
-                )
+                raise ValueError(f"target cell is outside the model grid: lane={int(active_lanes[bad])} step={step}")
             model_col = cells % self.cols
             model_row = cells // self.cols
             engine_col = self.cols - 1 - model_col if flip_x else model_col
@@ -402,9 +397,7 @@ class VectorActionDecoder:
         masked = np.zeros_like(played)
         if played.any():
             lane_rows, step_rows = np.nonzero(played)
-            masked[lane_rows, step_rows] = (
-                batch.masks[lane_rows, seat, actions[lane_rows, step_rows]] != 0
-            )
+            masked[lane_rows, step_rows] = batch.masks[lane_rows, seat, actions[lane_rows, step_rows]] != 0
 
         return VectorActionPlan(
             seat=seat,

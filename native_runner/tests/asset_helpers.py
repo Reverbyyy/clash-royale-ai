@@ -1,13 +1,16 @@
 """Independent resource readers for source-to-compiled-data regression tests."""
+
 import csv
-from functools import lru_cache
 import io
-from pathlib import Path
 import re
 import zipfile
-from sc_compression import decompress as _sc_decompress
-from native_runner.contracts import ContractError
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
+
+from sc_compression import decompress as _sc_decompress
+
+from native_runner.contracts import ContractError
 from native_runner.local_config import setting
 
 
@@ -15,11 +18,13 @@ from native_runner.local_config import setting
 def user_apk_bytes(name: str) -> bytes:
     """Optional original-input checks never require a private decoded directory."""
     import pytest
+
     apk = setting("CR_INPUT_APK")
     if not apk:
         pytest.skip("Original-input check requires the user-provided CR_INPUT_APK")
     with zipfile.ZipFile(apk) as archive:
         return archive.read(name)
+
 
 _INT = re.compile(r"^[+-]?\d+$")
 

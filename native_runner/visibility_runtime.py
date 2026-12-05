@@ -16,11 +16,10 @@ safe native bridge.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from enum import Enum
 from types import MappingProxyType
-from typing import Mapping
-
 
 VISIBILITY_RUNTIME_SCHEMA = "native-visibility-runtime.v1"
 EXACT_LIBG_SHA256 = "110aa2b5cac391c498645e072b0d88729428c2c2845e7e2737ca8ee979059783"
@@ -332,14 +331,12 @@ def resolve_public_by_owner_from_snapshot(*, observer_owner: int, subject_owner:
     """There is no proven owner-conditioned public/render producer."""
 
     del observer_owner, subject_owner, invisible_count
-    return None
 
 
 def resolve_targetable_by_owner_from_snapshot(*, observer_owner: int, subject_owner: int, invisible_count: int) -> None:
     """Target eligibility is call-contextual and cannot be snapshot-inferred."""
 
     del observer_owner, subject_owner, invisible_count
-    return None
 
 
 def closure_status() -> Mapping[str, ClosureStatus]:

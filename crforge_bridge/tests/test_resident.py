@@ -42,9 +42,7 @@ def test_resident_status_identifies_the_adapter(resident_env: CrforgeResidentEnv
     assert status["transport"] == "in-process"
 
 
-def test_configure_observe_and_step_match_the_bridge_exactly(
-    resident_env: CrforgeResidentEnv, engine: Engine
-) -> None:
+def test_configure_observe_and_step_match_the_bridge_exactly(resident_env: CrforgeResidentEnv, engine: Engine) -> None:
     """The same commands on the same seed produce the same receipts, 50 steps long."""
 
     from crforge_bridge.server import dispatch

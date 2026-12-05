@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 import torch
 
@@ -13,15 +13,14 @@ from ..replay_archive import TrainingReplayV1
 from .config import ModelConfigV4
 from .decoding import ShadowCandidateLegality, elixir_multiplier_from_match_scalars
 from .tensors import (
-    ActionSequenceV4,
     CANDIDATE_ABILITY,
     CANDIDATE_DEPLOY,
     GATE_ACT,
     GATE_WAIT,
     TARGET_GRID,
+    ActionSequenceV4,
     UniversalSemanticBatchV4,
 )
-
 
 FIRST_POLICY_DECISION_TICK = 90
 POLICY_DECISION_TICKS = 5

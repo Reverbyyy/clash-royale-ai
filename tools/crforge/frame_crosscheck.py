@@ -81,13 +81,7 @@ def _native_play(host: str, port: int, *, seed: int, timeout: float) -> dict[str
     env = NativeClashEnv(host, port, timeout=timeout)
     status = env.status()
     observation = env.create_match(
-        MatchConfig(
-            deck0=DECK,
-            deck1=DECK,
-            deck0_form_availability=FORMS,
-            deck1_form_availability=FORMS,
-            seed=seed,
-        )
+        MatchConfig(deck0=DECK, deck1=DECK, deck0_form_availability=FORMS, deck1_form_availability=FORMS, seed=seed)
     )
     hand = observation["players"][SEAT]["hand"]
     slot = next((int(item["handIndex"]) for item in hand if int(item["cardId"]) == CARD_ID), None)
@@ -260,11 +254,7 @@ def main(argv: list[str] | None = None) -> int:
             "tolerance": args.tolerance,
             "seed": args.seed,
         },
-        "substrate": {
-            "native": f"{args.native_host}:{args.native_port}",
-            "release": "16.635.1",
-            "tables": "16.635.8",
-        },
+        "substrate": {"native": f"{args.native_host}:{args.native_port}", "release": "16.635.1", "tables": "16.635.8"},
     }
 
     if not _engine_available(args.native_host, args.native_port):

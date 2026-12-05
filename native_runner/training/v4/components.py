@@ -2,31 +2,31 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 
 import torch
 from torch import Tensor, nn
 
-from .catalog import CardCatalogV1, PAD_CARD_VOCAB_ID
+from .catalog import PAD_CARD_VOCAB_ID, CardCatalogV1
 from .config import ModelConfigV4
 from .mechanics import (
     ACTIVE_EFFECT_RUNTIME_FEATURE_NAMES,
     EFFECT_SEMANTIC_FEATURE_NAMES,
     MECHANIC_NUMERIC_FEATURE_NAMES,
     MECHANIC_TAG_NAMES,
+    PAD_EFFECT_VOCAB_ID,
     EffectSemanticCatalogV1,
     MechanicProfileCatalogV1,
-    PAD_EFFECT_VOCAB_ID,
 )
 from .tensors import (
-    ActiveEffectSetV4,
+    EFFECT_PARENT_CHILD,
+    EFFECT_PARENT_TOWER,
     ActionCandidatesV4,
+    ActiveEffectSetV4,
     BattleGroupSetV4,
     CardSetV4,
     EventSetV4,
-    EFFECT_PARENT_CHILD,
-    EFFECT_PARENT_TOWER,
     PreviousActionV4,
     RelationEdgesV4,
     TowerSetV4,

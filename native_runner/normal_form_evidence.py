@@ -215,25 +215,18 @@ NATIVE_CHAMPION_ABILITY_BINDINGS_SHA256 = content_hash(NATIVE_CHAMPION_ABILITY_B
 
 
 def build_normal_mode_policy_form_evidence(
-    catalog: "CardSpecCatalog", *, readiness: "NormalModePolicyReadinessV1 | None" = None
-) -> "NormalModePolicyFormEvidenceV1":
+    catalog: CardSpecCatalog, *, readiness: NormalModePolicyReadinessV1 | None = None
+) -> NormalModePolicyFormEvidenceV1:
     """Bind the compiled 62-form evidence to the exact active catalog."""
     # Lazy imports keep the shared native bindings safe during initialization.
     from .competitive_data import load_competitive_data
     from .competitive_release import current_identity
-    from .semantic_subset import (
-        NormalModePolicyFormEvidenceV1,
-        SemanticSubsetError,
-        load_normal_mode_policy_readiness,
-    )
+    from .semantic_subset import NormalModePolicyFormEvidenceV1, SemanticSubsetError, load_normal_mode_policy_readiness
 
     identity = current_identity()
     if catalog.source_release != identity.source_release:
         raise SemanticSubsetError("normal-mode form evidence source-release identity mismatch")
-    if (
-        catalog.specs_hash != identity.card_specs_hash
-        or catalog.ability_specs_hash != identity.ability_specs_hash
-    ):
+    if catalog.specs_hash != identity.card_specs_hash or catalog.ability_specs_hash != identity.ability_specs_hash:
         raise SemanticSubsetError("normal-mode form evidence catalog identity mismatch")
     canonical_readiness = load_normal_mode_policy_readiness()
     if readiness is not None and readiness != canonical_readiness:

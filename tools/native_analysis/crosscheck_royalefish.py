@@ -25,6 +25,7 @@ Usage:
         --json-out docs/native/16.635.1/royalefish-crosscheck.json \
         --md-out docs/native/16.635.1/ROYALEFISH_CROSSCHECK.md
 """
+
 from __future__ import annotations
 
 import argparse
@@ -35,16 +36,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cr_elf import Binary  # noqa: E402
+from cr_elf import Binary
 
 NAMED_RE = re.compile(
     r"constexpr\s+std::uintptr_t\s+(k\w+)\s*=\s*(0x[0-9a-fA-F]+)\s*"
     r"/\*\s*arm\s+(0x[0-9a-fA-F]+)\s*\*/"
 )
 PAIR_RE = re.compile(r"\{0x([0-9a-fA-F]+),\s*0x([0-9a-fA-F]+)\}")
-WINDOW_RE = re.compile(
-    r"\{0x([0-9a-fA-F]+),\s*0x([0-9a-fA-F]+),\s*0x([0-9a-fA-F]+)\}"
-)
+WINDOW_RE = re.compile(r"\{0x([0-9a-fA-F]+),\s*0x([0-9a-fA-F]+),\s*0x([0-9a-fA-F]+)\}")
 
 
 @dataclass
@@ -61,7 +60,7 @@ class NamedMapping:
 
     @property
     def anchor(self) -> str:
-        return self.name[:-len("Offset")] if self.name.endswith("Offset") else self.name
+        return self.name.removesuffix("Offset")
 
 
 def parse_named(text: str) -> list[NamedMapping]:
@@ -108,10 +107,7 @@ def parse_tables(text: str) -> tuple[dict[int, int], dict[int, int], list[tuple[
 
 
 def table_lookup(
-    x86: int,
-    funcs: dict[int, int],
-    offsets: dict[int, int],
-    windows: list[tuple[int, int, int]],
+    x86: int, funcs: dict[int, int], offsets: dict[int, int], windows: list[tuple[int, int, int]]
 ) -> tuple[str, int | None]:
     """Return (kind, mapped arm) using the patch's own generated tables."""
     if x86 in funcs:
@@ -136,8 +132,7 @@ def annotate(rows: list[NamedMapping], funcs, offsets, windows, arm: Binary) -> 
         if row.mapped and row.executable and row.aligned:
             raw = arm.read(row.arm, 16)
             row.first_instructions = [
-                f"{ins.address:#x}: {ins.mnemonic} {ins.op_str}".rstrip()
-                for ins in arm.dis.disasm(raw, row.arm)
+                f"{ins.address:#x}: {ins.mnemonic} {ins.op_str}".rstrip() for ins in arm.dis.disasm(raw, row.arm)
             ][:4]
 
 
@@ -147,12 +142,7 @@ def load_diff(path: Path) -> dict[str, dict]:
 
 
 def classify(rows: list[NamedMapping], anchors: dict[str, dict]) -> dict[str, list[dict]]:
-    buckets: dict[str, list[dict]] = {
-        "agree": [],
-        "conflict": [],
-        "resolved": [],
-        "no_anchor": [],
-    }
+    buckets: dict[str, list[dict]] = {"agree": [], "conflict": [], "resolved": [], "no_anchor": []}
     for row in rows:
         anchor = anchors.get(row.anchor)
         base = {
@@ -243,13 +233,7 @@ def render_markdown(buckets, summary, arm_sha, x86_sha) -> str:
             f"{row['delta']:+#x} | {row['our_confidence']} | `{insn}` |"
         )
 
-    lines += [
-        "",
-        "## Agreements",
-        "",
-        "| Anchor | Offset | Our conf. |",
-        "| --- | --- | --- |",
-    ]
+    lines += ["", "## Agreements", "", "| Anchor | Offset | Our conf. |", "| --- | --- | --- |"]
     for row in buckets["agree"]:
         lines.append(f"| `{row['anchor']}` | `{row['arm']}` | {row['our_confidence']} |")
 
@@ -262,9 +246,7 @@ def render_markdown(buckets, summary, arm_sha, x86_sha) -> str:
             "| --- | --- | --- | --- |",
         ]
         for row in buckets["no_anchor"]:
-            lines.append(
-                f"| `{row['name']}` | `{row['x86']}` | `{row['arm']}` | {row['table_kind'] or '-'} |"
-            )
+            lines.append(f"| `{row['name']}` | `{row['x86']}` | `{row['arm']}` | {row['table_kind'] or '-'} |")
 
     lines.append("")
     return "\n".join(lines)
@@ -272,14 +254,9 @@ def render_markdown(buckets, summary, arm_sha, x86_sha) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--patch",
-        default=".resource/RoyaleFish/patches/probe_x86_64_16635.diff",
-    )
+    parser.add_argument("--patch", default=".resource/RoyaleFish/patches/probe_x86_64_16635.diff")
     parser.add_argument("--diff", default="docs/native/16.635.1/offset-diff.json")
-    parser.add_argument(
-        "--arm", default=".resource/native/16.635.1/reference/libg.so"
-    )
+    parser.add_argument("--arm", default=".resource/native/16.635.1/reference/libg.so")
     parser.add_argument("--x86", default=".resource/Clashback/game/engine/libg.so")
     parser.add_argument("--json-out", default="")
     parser.add_argument("--md-out", default="")
@@ -295,9 +272,7 @@ def main() -> int:
 
     anchors = load_diff(Path(args.diff))
     buckets = classify(rows, anchors)
-    summary = {
-        key: len(value) for key, value in buckets.items()
-    }
+    summary = {key: len(value) for key, value in buckets.items()}
     summary["total"] = len(rows)
 
     print(f"parsed {len(rows)} named mappings")
@@ -326,10 +301,7 @@ def main() -> int:
     if args.md_out:
         out = Path(args.md_out)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(
-            render_markdown(buckets, summary, arm.sha256(), x86.sha256()),
-            encoding="utf-8",
-        )
+        out.write_text(render_markdown(buckets, summary, arm.sha256(), x86.sha256()), encoding="utf-8")
         print(f"wrote {out}")
     return 0
 

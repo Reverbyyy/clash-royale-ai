@@ -96,8 +96,7 @@ def test_every_emitted_prologue_matches_the_reference_binary() -> None:
         assert flags is not False, f"{prologue_name} is emitted for an unresolved anchor"
         actual = list(mapped_bytes(binary, offsets[offset_name], 16))
         assert actual == expected, (
-            f"{anchor} prologue drift at +0x{offsets[offset_name]:08x}: "
-            f"header={expected} target={actual}"
+            f"{anchor} prologue drift at +0x{offsets[offset_name]:08x}: header={expected} target={actual}"
         )
 
 
@@ -107,9 +106,7 @@ def test_unresolved_anchors_are_explicit_and_never_have_prologues() -> None:
     assert match is not None, "header is missing kUnresolvedAnchors"
     # ``{nullptr}`` is the C++ sentinel for "no unresolved anchors".
     names = [
-        name.strip().strip('"')
-        for name in match.group(1).split(",")
-        if name.strip() and name.strip() != "nullptr"
+        name.strip().strip('"') for name in match.group(1).split(",") if name.strip() and name.strip() != "nullptr"
     ]
     resolved = {name: value == "true" for name, value in _RESOLVED.findall(header)}
     prologues = {name.removesuffix("Prologue") for name, _values in _PROLOGUE.findall(header)}
@@ -183,9 +180,7 @@ def test_header_compiles_as_cpp17(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     subprocess.run(
-        [compiler, "-std=c++17", "-fsyntax-only", "-I", str(PROBE_ROOT), str(source)],
-        check=True,
-        capture_output=True,
+        [compiler, "-std=c++17", "-fsyntax-only", "-I", str(PROBE_ROOT), str(source)], check=True, capture_output=True
     )
 
 
@@ -202,6 +197,4 @@ def test_required_core_anchor_policy_fails_loud() -> None:
         }
     }
     with pytest.raises(SystemExit):
-        gen_layout.render_core_anchor(
-            "kGameStateConstructor", rows, binary=None, data=False, allow_unresolved=False
-        )
+        gen_layout.render_core_anchor("kGameStateConstructor", rows, binary=None, data=False, allow_unresolved=False)

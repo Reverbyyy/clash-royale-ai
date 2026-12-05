@@ -1,23 +1,17 @@
 """Evaluate two checkpoints in complete, sequential offline native matches."""
 
 import argparse
+import json
+import sys
 from contextlib import nullcontext
 from dataclasses import asdict, replace
-import json
 from pathlib import Path
-import sys
 
 import torch
 
-from ...battle_env import (
-    ENTITY_LIMIT,
-    EVENT_LIMIT,
-    EVENT_WINDOW_TICKS,
-    STANDARD_MATCH_TICKS,
-    BattleEnvV1,
-)
-from ...contracts import ActionKind, ActionV1, EnvironmentConfigV1
+from ...battle_env import ENTITY_LIMIT, EVENT_LIMIT, EVENT_WINDOW_TICKS, STANDARD_MATCH_TICKS, BattleEnvV1
 from ...competitive_release import load_release, use_release
+from ...contracts import ActionKind, ActionV1, EnvironmentConfigV1
 from ...cr_native_env import DEFAULT_HOST, DEFAULT_PORT, FIRST_PLAYABLE_TICK, NativeClashEnv
 from ...match_factory import MatchConfig
 from ...rich_telemetry_adapter import RuntimeEffectCatalog
@@ -83,9 +77,7 @@ def evaluate(
         # release bound here or the catalog hash check fails closed.
         with use_release(load_release(release_a)) if release_a else nullcontext():
             ruleset_manifest = build_native_ruleset_manifest(
-                client_version=client_version,
-                catalog=bundle.native_card_catalog,
-                environment_config=environment_config,
+                client_version=client_version, catalog=bundle.native_card_catalog, environment_config=environment_config
             )
     # Verification resolves the *default* form evidence for whichever release
     # is active, so a 16.635 subset only validates inside its own release scope.
@@ -224,9 +216,7 @@ def evaluate(
                 try:
                     final_raw = environment.native.observe()
                     for player in final_raw.get("players", ()):
-                        illegal_by_owner[int(player.get("owner", -1))] = int(
-                            player.get("illegal", 0) or 0
-                        )
+                        illegal_by_owner[int(player.get("owner", -1))] = int(player.get("illegal", 0) or 0)
                 except Exception:
                     # The native probe does not expose the crforge header's
                     # cumulative illegal counter; rejection events still do.

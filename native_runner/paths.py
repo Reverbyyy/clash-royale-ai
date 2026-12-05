@@ -1,7 +1,8 @@
 """Code lives in this repository; game assets may live in a shared workspace."""
 
-from .local_config import setting
 from pathlib import Path
+
+from .local_config import setting
 
 PACKAGE_ROOT = Path(__file__).resolve().parent
 REPOSITORY_ROOT = PACKAGE_ROOT.parent

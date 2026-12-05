@@ -36,8 +36,8 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from native_runner.cr_native_env import NativeClashEnv, RunnerError  # noqa: E402
-from native_runner.ruleset import load_native_build_profile  # noqa: E402
+from native_runner.cr_native_env import NativeClashEnv, RunnerError
+from native_runner.ruleset import load_native_build_profile
 
 PACKAGE = "nullsroyale.rel.free"
 DEFAULT_BASE_PORT = 26789
@@ -99,9 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--global-start", type=int, default=0)
     parser.add_argument("--host", default="127.0.0.1", help="engine endpoint host written to the manifest")
     parser.add_argument(
-        "--worker-host",
-        default=socket.gethostname().split(".", 1)[0],
-        help="host of the remote PPO worker service",
+        "--worker-host", default=socket.gethostname().split(".", 1)[0], help="host of the remote PPO worker service"
     )
     parser.add_argument("--worker-port", type=int, default=DEFAULT_WORKER_PORT)
     parser.add_argument("--slots", type=int, default=8, help="resident slots per engine recorded for PPO")
@@ -127,7 +125,6 @@ def main(argv: list[str] | None = None) -> int:
     digests: set[str] = set()
     client_versions: set[str] = set()
     backgrounded: list[int] = []
-    checks: dict[str, bool] = {}
 
     for offset in range(args.engines):
         engine_index = args.global_start + offset
@@ -157,12 +154,7 @@ def main(argv: list[str] | None = None) -> int:
                 build_profile = load_native_build_profile(client_version) if client_version else None
                 row_checks["build_pinned"] = build_profile is not None
                 if build_profile is not None:
-                    for key in (
-                        "libg_sha256",
-                        "probe_sha256",
-                        "content_fingerprint_sha256",
-                        "content_version",
-                    ):
+                    for key in ("libg_sha256", "probe_sha256", "content_fingerprint_sha256", "content_version"):
                         if str(attestation.get(key)) != str(build_profile.get(key)):
                             row_checks[f"build_{key}"] = False
             failed = [name for name, passed in row_checks.items() if not passed]

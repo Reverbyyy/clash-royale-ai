@@ -6,8 +6,8 @@ format is a separate migration boundary and is not defined here.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 import math
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -17,69 +17,69 @@ from torch import Tensor
 from ...arena import WORLD_HEIGHT, WORLD_WIDTH, native_building_footprint
 from ...building_placement_profiles import building_placement_profile
 from ...contracts import (
-    AbilityRuntimeStateV1,
     AbilityPhase,
+    AbilityRuntimeStateV1,
     ActionKind,
     AttackPhase,
+    CaptureTargetPhase,
     CardKind,
     CardSpecV1,
-    CaptureTargetPhase,
     CausalGroupKind,
     CombatEventKind,
     DaggerDuchessRuntimeStateV1,
-    EntityStateV1,
     EffectKind,
+    EntityStateV1,
     ObservationTier,
     ObservationV1,
     PeriodicAttackModifierPhase,
-    ProjectilePhase,
     ProjectileDragStage,
+    ProjectilePhase,
     RoyalChefRuntimeStateV1,
     TargetKind,
     ThresholdRelocationPhase,
     VisibilityPhase,
 )
-from ...perspective import PerspectiveTransformV1
 from ...cr_native_env import LIVE_COMMAND_AGE_TICKS
+from ...perspective import PerspectiveTransformV1
 from ..card_features import ENTITY_FORM_TO_BASE_CARD
 from .catalog import (
+    UNKNOWN_CARD_VOCAB_ID,
+    UNKNOWN_ENTITY_ARCHETYPE_VOCAB_ID,
     AbilityCatalogV1,
     CardCatalogV1,
     EntityArchetypeCatalogV1,
-    UNKNOWN_CARD_VOCAB_ID,
-    UNKNOWN_ENTITY_ARCHETYPE_VOCAB_ID,
 )
 from .config import (
     CARD_RUNTIME_FEATURE_NAMES_V2,
     PENDING_TICKS_REMAINING_FEATURE_INDEX_V2,
-    ModelConfigV4,
     UNIVERSAL_OBSERVATION_VERSION,
+    ModelConfigV4,
 )
 from .decoding import candidate_uid_v4
 from .grouping import CausalGroupV4, build_causal_groups
-from .native_actions import MIRROR_CARD_ID, ability_runtime_contract, mirror_play_runtime_contract
 from .mechanics import (
     ACTIVE_EFFECT_REMAINING_CAP_MS,
     ACTIVE_EFFECT_RUNTIME_FEATURE_NAMES,
-    EffectSemanticCatalogV1,
     UNKNOWN_EFFECT_VOCAB_ID,
+    EffectSemanticCatalogV1,
 )
+from .native_actions import MIRROR_CARD_ID, ability_runtime_contract, mirror_play_runtime_contract
 from .tensors import (
-    ActiveEffectSetV4,
-    ActionCandidatesV4,
-    ActionSequenceV4,
-    BattleGroupSetV4,
     CANDIDATE_ABILITY,
     CANDIDATE_DEPLOY,
-    CardSetV4,
-    EventSetV4,
     EFFECT_PARENT_CHILD,
     EFFECT_PARENT_TOWER,
     GATE_WAIT,
-    PreviousActionV4,
-    RelationEdgesV4,
     TARGET_GRID,
     TARGET_NONE,
+    ActionCandidatesV4,
+    ActionSequenceV4,
+    ActiveEffectSetV4,
+    BattleGroupSetV4,
+    CardSetV4,
+    EventSetV4,
+    PreviousActionV4,
+    RelationEdgesV4,
     TowerSetV4,
     UniversalSemanticBatchV4,
 )
@@ -286,7 +286,7 @@ class UniversalObservationTensorizerV4:
         effect_catalog: EffectSemanticCatalogV1,
         card_specs: Mapping[int, CardSpecV1],
         deck: Sequence[int],
-        tracker: "DeterministicPublicTracker | None" = None,
+        tracker: DeterministicPublicTracker | None = None,
         deck_roles: Mapping[int, tuple[bool, bool]],
         horizontal_mirror: bool = False,
         config: ModelConfigV4 | None = None,
@@ -366,9 +366,9 @@ class UniversalObservationTensorizerV4:
         # The actor's deck layout is episode-invariant: sorting it by vocabulary
         # id and resolving the vocabulary once removes a sort plus eight catalog
         # lookups from every decision.
-        self._actor_layout_cache: tuple[
-            tuple[int, ...], dict[int, int], list[tuple[bool, bool]], list[int]
-        ] | None = None
+        self._actor_layout_cache: tuple[tuple[int, ...], dict[int, int], list[tuple[bool, bool]], list[int]] | None = (
+            None
+        )
         # One player lookup per decision instead of one per card.
         self._frame_players: dict[tuple[int, int], object] = {}
 
@@ -654,16 +654,12 @@ class UniversalObservationTensorizerV4:
         self._frame_players[key] = player
         return player
 
-    def _actor_card_layout(self) -> tuple[
-        tuple[int, ...], dict[int, int], list[tuple[bool, bool]], list[int]
-    ]:
+    def _actor_card_layout(self) -> tuple[tuple[int, ...], dict[int, int], list[tuple[bool, bool]], list[int]]:
         """Actor deck rows in vocabulary order: ids, id->row, roles, vocabulary."""
 
         layout = self._actor_layout_cache
         if layout is None:
-            vocab_ids = {
-                card_id: self._vocab_id(card_id, context="actor deck card") for card_id in self.deck
-            }
+            vocab_ids = {card_id: self._vocab_id(card_id, context="actor deck card") for card_id in self.deck}
             own_order = tuple(sorted(self.deck, key=vocab_ids.__getitem__))
             card_to_row = {card_id: row for row, card_id in enumerate(own_order)}
             own_roles = [self.deck_roles[card_id] for card_id in own_order]
@@ -819,8 +815,7 @@ class UniversalObservationTensorizerV4:
         own = CardSetV4(
             card_vocab_id=torch.tensor([own_vocab], dtype=torch.long),
             runtime_form=torch.tensor(
-                [[self._own_card_runtime_form(observation, card_id) for card_id in own_order]],
-                dtype=torch.long,
+                [[self._own_card_runtime_form(observation, card_id) for card_id in own_order]], dtype=torch.long
             ),
             role_bits=torch.tensor([own_roles], dtype=torch.bool),
             runtime_features=torch.tensor(
@@ -841,17 +836,14 @@ class UniversalObservationTensorizerV4:
         if self.tracker is not None:
             self._opponent_revealed.update(int(value) for value in self.tracker.revealed_cards(enemy))
         unknown_reveals = sorted(
-            card_id
-            for card_id in self._opponent_revealed
-            if self.catalog.vocab_id(card_id) == UNKNOWN_CARD_VOCAB_ID
+            card_id for card_id in self._opponent_revealed if self.catalog.vocab_id(card_id) == UNKNOWN_CARD_VOCAB_ID
         )
         if unknown_reveals:
             raise ValueError(f"global card catalog is missing public opponent cards: {unknown_reveals}")
         if len(self._opponent_revealed) > 8:
             raise ValueError("opponent publicly revealed more than eight cards")
         revealed_vocab = {
-            card_id: self._vocab_id(card_id, context="public opponent card")
-            for card_id in self._opponent_revealed
+            card_id: self._vocab_id(card_id, context="public opponent card") for card_id in self._opponent_revealed
         }
         visible = tuple(sorted(self._opponent_revealed, key=revealed_vocab.__getitem__)[:8])
         opponent_ids = [revealed_vocab[card_id] for card_id in visible]
@@ -1145,9 +1137,9 @@ class UniversalObservationTensorizerV4:
             if velocity_count:
                 mean_vx = velocity_sum_x / velocity_count
                 mean_vy = velocity_sum_y / velocity_count
-                velocity_dispersion = sum(
-                    (value[0] - mean_vx) ** 2 + (value[1] - mean_vy) ** 2 for value in velocities
-                ) / velocity_count
+                velocity_dispersion = (
+                    sum((value[0] - mean_vx) ** 2 + (value[1] - mean_vy) ** 2 for value in velocities) / velocity_count
+                )
                 features[0, group_row, 11] = _finite(mean_vx, 10.0)
                 features[0, group_row, 12] = _finite(mean_vy, 10.0)
                 features[0, group_row, 13] = _finite(math.hypot(mean_vx, mean_vy), 10.0)
@@ -1159,20 +1151,14 @@ class UniversalObservationTensorizerV4:
                 offset_square_sum_y += offset_y**2
                 offset_cross_sum += offset_x * offset_y
             position_count = len(child_positions)
-            features[0, group_row, 15] = offset_square_sum_x / (
-                position_count * self.config.board_width**2
-            )
-            features[0, group_row, 16] = offset_square_sum_y / (
-                position_count * self.config.board_height**2
-            )
+            features[0, group_row, 15] = offset_square_sum_x / (position_count * self.config.board_width**2)
+            features[0, group_row, 16] = offset_square_sum_y / (position_count * self.config.board_height**2)
             features[0, group_row, 17] = offset_cross_sum / (
                 position_count * self.config.board_width * self.config.board_height
             )
             features[0, group_row, 18] = projectile_count / 16.0
             features[0, group_row, 19] = projectile_damage_sum / 5_000.0
-            features[0, group_row, 20] = (
-                projectile_damage_count / projectile_count if projectile_count else 0.0
-            )
+            features[0, group_row, 20] = projectile_damage_count / projectile_count if projectile_count else 0.0
             features[0, group_row, 21] = float(bool(group.parent_entity_ids))
             group_mask[0, group_row] = True
 

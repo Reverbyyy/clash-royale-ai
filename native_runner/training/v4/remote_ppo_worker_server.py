@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import replace
 import multiprocessing as mp
 import os
 import signal
 import socket
 import time
-from typing import Mapping
+from collections.abc import Mapping
+from dataclasses import replace
 
 from .async_cluster_self_play import AsyncResidentEngineSpecV4, _engine_worker
 from .remote_worker_transport import RemoteWorkerConnection

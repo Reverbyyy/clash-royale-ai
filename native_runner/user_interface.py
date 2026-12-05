@@ -11,12 +11,9 @@ from __future__ import annotations
 
 import argparse
 import ctypes
-from dataclasses import asdict, dataclass
-from datetime import datetime
 import json
 import logging
 import os
-from pathlib import Path
 import secrets
 import socket
 import subprocess
@@ -24,13 +21,17 @@ import sys
 import tempfile
 import threading
 import time
-from typing import Any, Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
 
-from .paths import REPOSITORY_ROOT, WORKSPACE_ROOT
 from .card_names import CARD_NAMES
 from .contracts import COMPETITIVE_TOWER_TROOP_IDS
-from .local_config import setting
 from .duel_modes import DUEL_MODES, resolve_duel_mode, validate_mode_towers
+from .local_config import setting
+from .paths import REPOSITORY_ROOT, WORKSPACE_ROOT
 from .visual_deck import VisualDeckMixin, scrollable_tab
 
 PACKAGE_ROOT = Path(__file__).resolve().parent
@@ -735,9 +736,12 @@ def load_saved_decks(path: Path) -> dict[str, SavedDeck]:
             if not isinstance(name, str) or not name.strip() or name != name.strip() or name in decks:
                 raise ValueError("牌组名称不正确或重复")
             if (
-                not isinstance(deck, list) or len(deck) != 8
-                or any(type(card_id) is not int for card_id in deck) or len(set(deck)) != 8
-                or not isinstance(forms, list) or len(forms) != 8
+                not isinstance(deck, list)
+                or len(deck) != 8
+                or any(type(card_id) is not int for card_id in deck)
+                or len(set(deck)) != 8
+                or not isinstance(forms, list)
+                or len(forms) != 8
                 or any(type(mask) is not int or mask not in MASK_TO_FORM for mask in forms)
             ):
                 raise ValueError(f"牌组“{name}”的卡牌或形态不正确")
@@ -760,7 +764,9 @@ def write_saved_decks(path: Path, decks: Mapping[str, SavedDeck]) -> None:
             temporary = Path(output.name)
             json.dump(
                 {"version": 1, "decks": [asdict(decks[name]) for name in sorted(decks)]},
-                output, ensure_ascii=False, indent=2,
+                output,
+                ensure_ascii=False,
+                indent=2,
             )
             output.write("\n")
         os.replace(temporary, path)
@@ -858,8 +864,13 @@ def load_replay_entries(directory: Path) -> tuple[ReplayEntry, ...]:
 
 class DeckEditor(VisualDeckMixin):
     def __init__(
-        self, parent: Any, *, title: str, options: Sequence[CardOption],
-        on_save: Callable[[DeckEditor], None], on_load: Callable[[DeckEditor], None],
+        self,
+        parent: Any,
+        *,
+        title: str,
+        options: Sequence[CardOption],
+        on_save: Callable[[DeckEditor], None],
+        on_load: Callable[[DeckEditor], None],
         on_delete: Callable[[DeckEditor], None],
     ) -> None:
         import tkinter as tk
@@ -875,7 +886,10 @@ class DeckEditor(VisualDeckMixin):
         ttk.Label(preset_row, text="内置卡组").pack(side="left", padx=(0, 6))
         self.preset_deck_var = tk.StringVar(value="")
         self.preset_deck_box = ttk.Combobox(
-            preset_row, textvariable=self.preset_deck_var, state="readonly", width=24,
+            preset_row,
+            textvariable=self.preset_deck_var,
+            state="readonly",
+            width=24,
             values=tuple(preset.name for preset in BUILTIN_DECKS),
         )
         self.preset_deck_box.pack(side="left", fill="x", expand=True, padx=(0, 6))
@@ -895,9 +909,11 @@ class DeckEditor(VisualDeckMixin):
         ttk.Label(tower, text="塔楼兵种").pack(side="left", padx=(0, 8))
         self.tower_troop_var = tk.StringVar(value=TOWER_TROOP_OPTIONS[0][0])
         self.tower_box = ttk.Combobox(
-            tower, textvariable=self.tower_troop_var,
+            tower,
+            textvariable=self.tower_troop_var,
             values=tuple(name for name, _card_id in TOWER_TROOP_OPTIONS),
-            state="readonly", width=27,
+            state="readonly",
+            width=27,
         )
         self.tower_box.pack(side="left", fill="x", expand=True)
         self.tower_ids = dict(TOWER_TROOP_BY_NAME)
@@ -976,7 +992,6 @@ class DeckEditor(VisualDeckMixin):
         return ids, tuple(masks)
 
 
-
 class CRHarnessInterface:
     def __init__(self, root: Any, *, preflight: PreflightReport, log_path: Path) -> None:
         import tkinter as tk
@@ -985,7 +1000,11 @@ class CRHarnessInterface:
         self.root = root
         self.log_path = log_path
         self.card_options = load_card_options()
-        user_data = Path(os.environ["LOCALAPPDATA"]) / "FirstLight_CR" if os.environ.get("LOCALAPPDATA") else Path.home() / ".firstlight_cr"
+        user_data = (
+            Path(os.environ["LOCALAPPDATA"]) / "FirstLight_CR"
+            if os.environ.get("LOCALAPPDATA")
+            else Path.home() / ".firstlight_cr"
+        )
         self.saved_decks_path = user_data / "custom_decks.json"
         self.saved_decks_error: ValueError | None = None
         try:
@@ -1148,19 +1167,18 @@ class CRHarnessInterface:
         ttk.Label(settings, text="Checkpoint").pack(side="left")
         self.model_checkpoint_box = self._input(settings, "model_checkpoint", values=(), width=65)
         self.model_checkpoint_box.pack(side="left", fill="x", expand=True, padx=8)
-        self._buttons(
-            settings,
-            (
-                (None, "选择文件…", self.choose_model_checkpoint, ""),
-            ),
-        )
+        self._buttons(settings, ((None, "选择文件…", self.choose_model_checkpoint, ""),))
         decks = ttk.Frame(self.model_tab)
         decks.pack(fill="both", expand=True, pady=(10, 8))
         preset = MATCH_PRESETS[0]
         for owner, title in enumerate(("模型卡组", "你的卡组")):
             editor = DeckEditor(
-                decks, title=title, options=self.card_options,
-                on_save=self.save_custom_deck, on_load=self.load_custom_deck, on_delete=self.delete_custom_deck,
+                decks,
+                title=title,
+                options=self.card_options,
+                on_save=self.save_custom_deck,
+                on_load=self.load_custom_deck,
+                on_delete=self.delete_custom_deck,
             )
             editor.frame.pack(side="left", fill="both", expand=True, padx=(6 if owner else 0, 0 if owner else 6))
             self.deck_editors.append(editor)
@@ -1198,12 +1216,17 @@ class CRHarnessInterface:
         ttk.Label(mode_row, text="双方卡组模板：").pack(side="left", padx=(10, 0))
         self.duel_preset_var = tk.StringVar(value=MATCH_PRESETS[0].name)
         self.duel_preset_box = ttk.Combobox(
-            mode_row, textvariable=self.duel_preset_var, values=tuple(p.name for p in MATCH_PRESETS),
-            state="readonly", width=30,
+            mode_row,
+            textvariable=self.duel_preset_var,
+            values=tuple(p.name for p in MATCH_PRESETS),
+            state="readonly",
+            width=30,
         )
         self.duel_preset_box.pack(side="left", padx=8)
         ttk.Button(mode_row, text="套用模板", command=self.apply_duel_preset).pack(side="left", padx=4)
-        ttk.Button(mode_row, text="🎲 随机全觉醒卡组", command=self.randomize_duel_evolution_decks).pack(side="left", padx=4)
+        ttk.Button(mode_row, text="🎲 随机全觉醒卡组", command=self.randomize_duel_evolution_decks).pack(
+            side="left", padx=4
+        )
 
         checkpoints = self._row(self.duel_tab, "双方模型")
         for owner, label in enumerate(("上方 AI Checkpoint", "下方 AI Checkpoint")):
@@ -1218,8 +1241,12 @@ class CRHarnessInterface:
         preset = MATCH_PRESETS[0]
         for owner, title in enumerate(("上方 AI 卡组", "下方 AI 卡组")):
             editor = DeckEditor(
-                decks, title=title, options=self.card_options,
-                on_save=self.save_custom_deck, on_load=self.load_custom_deck, on_delete=self.delete_custom_deck,
+                decks,
+                title=title,
+                options=self.card_options,
+                on_save=self.save_custom_deck,
+                on_load=self.load_custom_deck,
+                on_delete=self.delete_custom_deck,
             )
             editor.frame.pack(side="left", fill="both", expand=True, padx=(6 if owner else 0, 0 if owner else 6))
             self.deck_editors.append(editor)
@@ -1228,16 +1255,20 @@ class CRHarnessInterface:
             )
             setattr(self, f"duel_deck{owner}_editor", editor)
         actions = self._row(self.duel_tab)
-        self._buttons(actions, (
-            ("start_duel_button", "开始 AI 对局", self.start_ai_duel, "primary"),
-            ("stop_duel_button", "停止对局", self.stop_model_match, "stop"),
-            ("force_duel_0_button", "强制上方下牌", lambda: self.force_ai_play(0), "stop"),
-            ("force_duel_1_button", "强制下方下牌", lambda: self.force_ai_play(1), "stop"),
-            (None, "Reset 离线 VM 进程", self.reset_vm3, "right"),
-        ))
-        self._status(self.duel_tab, "duel_status", "选择双方模型和卡组，然后开始对局。", fill="x", pady=(8, 0), align="w")
+        self._buttons(
+            actions,
+            (
+                ("start_duel_button", "开始 AI 对局", self.start_ai_duel, "primary"),
+                ("stop_duel_button", "停止对局", self.stop_model_match, "stop"),
+                ("force_duel_0_button", "强制上方下牌", lambda: self.force_ai_play(0), "stop"),
+                ("force_duel_1_button", "强制下方下牌", lambda: self.force_ai_play(1), "stop"),
+                (None, "Reset 离线 VM 进程", self.reset_vm3, "right"),
+            ),
+        )
+        self._status(
+            self.duel_tab, "duel_status", "选择双方模型和卡组，然后开始对局。", fill="x", pady=(8, 0), align="w"
+        )
         self.refresh_duel_checkpoints()
-
 
     def apply_duel_preset(self) -> None:
         name = self.duel_preset_var.get()
@@ -1248,7 +1279,6 @@ class CRHarnessInterface:
                 self._append_log(f"已为 AI 对局双方套用模板：{preset.name}")
                 break
 
-
     def _duel_mode_changed(self) -> None:
         try:
             mode = resolve_duel_mode(self.duel_game_mode_var.get())
@@ -1257,8 +1287,12 @@ class CRHarnessInterface:
             return
         for editor in (self.duel_deck0_editor, self.duel_deck1_editor):
             editor.experimental = mode.evolutions
-            editor.disallowed_towers = {tower: "七倍玩法尚未验证皇家大厨，请选择其他塔兵。" for tower in mode.blocked_towers}
-            editor.tower_box.configure(values=tuple(name for name, tower in editor.tower_ids.items() if tower not in mode.blocked_towers))
+            editor.disallowed_towers = {
+                tower: "七倍玩法尚未验证皇家大厨，请选择其他塔兵。" for tower in mode.blocked_towers
+            }
+            editor.tower_box.configure(
+                values=tuple(name for name, tower in editor.tower_ids.items() if tower not in mode.blocked_towers)
+            )
             if mode.evolutions and not mode.random_decks:
                 for i, variable in enumerate(editor.card_vars):
                     option = editor.by_display.get(variable.get())
@@ -1268,7 +1302,6 @@ class CRHarnessInterface:
         if mode.random_decks:
             self.randomize_duel_evolution_decks()
         self.duel_status_var.set(f"当前玩法：{mode.name}；卡组已显示，确认后点击开始。")
-
 
     def randomize_duel_evolution_decks(self) -> None:
         card_options = getattr(self, "card_options", None)
@@ -1283,7 +1316,6 @@ class CRHarnessInterface:
         self.duel_deck1_editor.set_deck(deck1, (1,) * 8)
         self._append_log("已为上方与下方 AI 各自随机抽取 8 张全觉醒卡牌组。")
 
-
     def refresh_duel_checkpoints(self) -> None:
         values = tuple(str(path) for path in discover_model_checkpoints())
         for owner in (0, 1):
@@ -1297,7 +1329,8 @@ class CRHarnessInterface:
         from tkinter import filedialog
 
         selected = filedialog.askopenfilename(
-            parent=self.root, title=f"选择{'上方' if owner == 0 else '下方'} AI Checkpoint",
+            parent=self.root,
+            title=f"选择{'上方' if owner == 0 else '下方'} AI Checkpoint",
             initialdir=str(REPOSITORY_ROOT / "checkpoints"),
             filetypes=(("PyTorch checkpoint", "*.pt"), ("所有文件", "*.*")),
         )
@@ -1314,8 +1347,12 @@ class CRHarnessInterface:
         decks.pack(fill="both", expand=True, pady=(12, 8))
         for owner, title in enumerate(("上方 · 红方（owner 0）", "下方 · 蓝方（owner 1）")):
             editor = DeckEditor(
-                decks, title=title, options=self.card_options,
-                on_save=self.save_custom_deck, on_load=self.load_custom_deck, on_delete=self.delete_custom_deck,
+                decks,
+                title=title,
+                options=self.card_options,
+                on_save=self.save_custom_deck,
+                on_load=self.load_custom_deck,
+                on_delete=self.delete_custom_deck,
             )
             editor.frame.pack(side="left", fill="both", expand=True, padx=(6 if owner else 0, 0 if owner else 6))
             self.deck_editors.append(editor)
@@ -1404,6 +1441,7 @@ class CRHarnessInterface:
 
     def _build_collected_replay_tab(self) -> None:
         from tkinter import ttk
+
         from .royaleapi_replay import DEFAULT_DATASET_ROOT
 
         top = self._row(self.collected_replay_tab, "RoyaleAPI 采集数据集（只读）")
@@ -1553,15 +1591,15 @@ class CRHarnessInterface:
         if self.busy:
             return
         try:
-            checkpoints = tuple(
-                Path(getattr(self, f"duel_checkpoint{owner}_var").get()).resolve() for owner in (0, 1)
-            )
+            checkpoints = tuple(Path(getattr(self, f"duel_checkpoint{owner}_var").get()).resolve() for owner in (0, 1))
             for checkpoint in checkpoints:
                 if not checkpoint.is_file():
                     raise FileNotFoundError(checkpoint)
             deck0, forms0 = self.duel_deck0_editor.values()
             deck1, forms1 = self.duel_deck1_editor.values()
-            selected_mode_name = self.duel_game_mode_var.get() if hasattr(self, "duel_game_mode_var") else DUEL_MODES[0].name
+            selected_mode_name = (
+                self.duel_game_mode_var.get() if hasattr(self, "duel_game_mode_var") else DUEL_MODES[0].name
+            )
             mode = resolve_duel_mode(selected_mode_name)
             game_mode_id = mode.game_mode
             is_7x = mode.random_decks
@@ -1571,6 +1609,7 @@ class CRHarnessInterface:
                     raise ValueError("请先点击随机全觉醒卡组，预览双方卡组后再开始。")
             elif is_all_evo:
                 from .competitive_data import load_competitive_data
+
                 support_map = {
                     int(r["card_id"]): int(r.get("form_availability", 0))
                     for r in load_competitive_data("card_support")["supported_cards"]
@@ -1584,12 +1623,18 @@ class CRHarnessInterface:
             tower_troop1 = self.duel_deck1_editor.tower_troop_id()
             validate_mode_towers(mode, tower_troop0, tower_troop1)
             config = MatchConfig(
-                deck0=deck0, deck1=deck1,
-                deck0_form_availability=forms0, deck1_form_availability=forms1,
+                deck0=deck0,
+                deck1=deck1,
+                deck0_form_availability=forms0,
+                deck1_form_availability=forms1,
                 tower_troop0_id=tower_troop0,
                 tower_troop1_id=tower_troop1,
-                seed=_new_match_seed(), level_cap=11, minimum_card_level=11, king_tower_level=11,
-                owner0_name="AI-0", owner1_name="AI-1",
+                seed=_new_match_seed(),
+                level_cap=11,
+                minimum_card_level=11,
+                king_tower_level=11,
+                owner0_name="AI-0",
+                owner1_name="AI-1",
                 game_mode=game_mode_id,
                 arena=54000001,
                 location=15000199,
@@ -1598,14 +1643,17 @@ class CRHarnessInterface:
             self._show_error(error)
             return
         if mode.evolutions:
-            self._append_log("实验玩法：V4 静态特征最多标记两张觉醒、两张英雄，合计三张；超出部分会投影为普通角色，AI 策略可能下降。觉醒仍遵循卡牌循环规则。")
+            self._append_log(
+                "实验玩法：V4 静态特征最多标记两张觉醒、两张英雄，合计三张；超出部分会投影为普通角色，AI 策略可能下降。觉醒仍遵循卡牌循环规则。"
+            )
         self._append_log(f"本局规则：{mode.name} · 上方 {deck0} / 形态 {forms0} · 下方 {deck1} / 形态 {forms1}")
         if not self._confirm_replace_owned_session("AI 对局") or not self._check_operation_conflicts():
             return
         if mode.evolutions:
             try:
                 for editor, deck, forms in (
-                    (self.duel_deck0_editor, deck0, forms0), (self.duel_deck1_editor, deck1, forms1)
+                    (self.duel_deck0_editor, deck0, forms0),
+                    (self.duel_deck1_editor, deck1, forms1),
                 ):
                     if hasattr(editor, "set_deck"):
                         editor.set_deck(deck, forms)
@@ -1629,10 +1677,15 @@ class CRHarnessInterface:
             if self.model_stop_requested.is_set():
                 return None, 0
             process, log = self._launch_python(
-                "native_runner.training.v4.offline_duel", artifact / "console.log",
-                checkpoint_0=checkpoints[0], checkpoint_1=checkpoints[1],
-                match_config=artifact / "match.json", host=CONTROL_HOST, port=CONTROL_PORT,
-                speed=1.0, artifact_dir=artifact,
+                "native_runner.training.v4.offline_duel",
+                artifact / "console.log",
+                checkpoint_0=checkpoints[0],
+                checkpoint_1=checkpoints[1],
+                match_config=artifact / "match.json",
+                host=CONTROL_HOST,
+                port=CONTROL_PORT,
+                speed=1.0,
+                artifact_dir=artifact,
             )
             self.model_process, self.model_log = process, log
             announced = False
@@ -1652,8 +1705,6 @@ class CRHarnessInterface:
             self._after_model_stopped()
 
         self._background("offline-duel", run, lambda result: self._model_finished(*result), failed)
-
-
 
     def start_model_match(self) -> None:
         from .match_factory import MatchConfig
@@ -1778,7 +1829,6 @@ class CRHarnessInterface:
             self._append_log(f"对局失败：{detail}；日志：{self.model_artifact_dir / 'console.log'}")
 
         self._after_model_stopped()
-
 
     def _after_model_stopped(self) -> None:
         callback, self.model_after_stop = self.model_after_stop, None
@@ -2188,6 +2238,7 @@ class CRHarnessInterface:
 
     def _start_replay(self, kind: str) -> None:
         from tkinter import messagebox
+
         from .training.replay_viewer import ReplayRewindControl, play_training_replay
 
         if self.busy:
@@ -2268,8 +2319,8 @@ class CRHarnessInterface:
         self.owns_native_session = True
 
     def _prepare_collected_replay(self, entry: Any) -> Any:
-        from .royaleapi_replay import load_collected_replay_payload, prepare_collected_replay
         from .cr_native_env import NativeClashEnv
+        from .royaleapi_replay import load_collected_replay_payload, prepare_collected_replay
 
         prepared = prepare_collected_replay(load_collected_replay_payload(entry))
         self._progress(f"已载入 {prepared.event_count} 个事件；已为双方各随机选取一组合法牌序。")

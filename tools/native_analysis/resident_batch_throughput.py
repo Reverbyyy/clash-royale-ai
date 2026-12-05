@@ -33,6 +33,7 @@ Forward the control port(s) first::
 Each probe control server is single-client: the batch channel owns its lane
 until it is closed. Use one port per engine process.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -47,12 +48,9 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from native_runner.cr_native_env import NativeClashEnv, ResidentNativeClashEnv, RunnerError  # noqa: E402
-from native_runner.match_factory import MatchConfig  # noqa: E402
-from native_runner.resident_batch_channel import (  # noqa: E402
-    BatchPlayActionV1,
-    ResidentBatchChannelV1,
-)
+from native_runner.cr_native_env import NativeClashEnv, ResidentNativeClashEnv, RunnerError
+from native_runner.match_factory import MatchConfig
+from native_runner.resident_batch_channel import BatchPlayActionV1, ResidentBatchChannelV1
 
 # One configured regulation match without actions ends at this tick.
 MATCH_TICKS = 6068
@@ -77,12 +75,7 @@ def measure_lane(
     except RunnerError:
         pass
 
-    report: dict[str, Any] = {
-        "port": port,
-        "slots": slots_count,
-        "batches": batches,
-        "ticks": ticks,
-    }
+    report: dict[str, Any] = {"port": port, "slots": slots_count, "batches": batches, "ticks": ticks}
     slots = [ResidentNativeClashEnv(env_id, host, port, timeout=timeout) for env_id in range(slots_count)]
     payload = MatchConfig().to_json()
     configure_started = time.monotonic()
@@ -112,9 +105,7 @@ def measure_lane(
         lane_started = time.monotonic()
         try:
             for index in range(batches):
-                actions_by_env: dict[int, tuple[BatchPlayActionV1, ...]] = {
-                    slot.env_id: () for slot in slots
-                }
+                actions_by_env: dict[int, tuple[BatchPlayActionV1, ...]] = {slot.env_id: () for slot in slots}
                 if actions and index % action_every == 0:
                     for slot in slots:
                         capture = captures.get(slot.env_id)
@@ -205,9 +196,7 @@ def measure_lane(
     return report
 
 
-def aggregate_lanes(
-    lanes: list[dict[str, Any]], slots: int, ticks: int, batches: int
-) -> dict[str, Any]:
+def aggregate_lanes(lanes: list[dict[str, Any]], slots: int, ticks: int, batches: int) -> dict[str, Any]:
     """Combine per-lane measurements into aggregate throughput.
 
     ``aggregateSlotMatchesPerSecond`` is the lane-sum capacity: the number a
@@ -261,10 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=26789)
-    parser.add_argument(
-        "--ports",
-        help="comma-separated control ports for concurrent engine lanes (overrides --port)",
-    )
+    parser.add_argument("--ports", help="comma-separated control ports for concurrent engine lanes (overrides --port)")
     parser.add_argument("--timeout", type=float, default=120.0)
     parser.add_argument("--slots", type=int, default=8, help="resident slots per engine (1..16)")
     parser.add_argument("--batches", type=int, default=20)

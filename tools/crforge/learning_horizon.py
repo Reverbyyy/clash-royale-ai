@@ -119,9 +119,7 @@ def _segment_summary(segments: list[dict[str, Any]], index: int) -> dict[str, An
     return (segments[index].get("rollout") or {}).get("summary") or {}
 
 
-def _reward_metrics(
-    trace: list[dict[str, Any]], segments: list[dict[str, Any]]
-) -> dict[str, Any]:
+def _reward_metrics(trace: list[dict[str, Any]], segments: list[dict[str, Any]]) -> dict[str, Any]:
     """Per-update reward magnitude and its share of that update's return.
 
     ``reward_sum`` is identically zero (the seats' rewards are antisymmetric), so
@@ -144,10 +142,7 @@ def _reward_metrics(
             value = abs(float(recorded))
             sources.add("trace")
         else:
-            value = max(
-                abs(float(segment.get("reward_min", 0.0))),
-                abs(float(segment.get("reward_max", 0.0))),
-            )
+            value = max(abs(float(segment.get("reward_min", 0.0))), abs(float(segment.get("reward_max", 0.0))))
             sources.add("segment_summary")
         abs_max.append(value)
 
@@ -178,9 +173,7 @@ def _reward_metrics(
         "share_mean": _mean(shares) if have_share and shares else None,
         "share_max": max(shares) if have_share and shares else None,
         "updates_share_at_least_threshold": (
-            sum(1 for value in shares if value >= REWARD_SHARE_RANKING_THRESHOLD)
-            if have_share
-            else None
+            sum(1 for value in shares if value >= REWARD_SHARE_RANKING_THRESHOLD) if have_share else None
         ),
         "source": sorted(sources),
     }
@@ -211,19 +204,13 @@ def _summarize(artifact: dict[str, Any], *, policy: str, seed: int) -> dict[str,
             "reward_share_max": reward["share_max"],
             "updates_reward_share_at_least_threshold": reward["updates_share_at_least_threshold"],
             "reward_source": reward["source"],
-            "reward_abs_sum_median": (
-                statistics.median(segment_abs_sum) if segment_abs_sum else None
-            ),
+            "reward_abs_sum_median": (statistics.median(segment_abs_sum) if segment_abs_sum else None),
             "return_trend": _trend([float(row["return_mean"]) for row in trace]),
             "reward_trend": _trend([float(row["reward_sum"]) for row in trace]),
-            "value_explained_variance_trend": _trend(
-                [float(row["value_explained_variance"]) for row in trace]
-            ),
+            "value_explained_variance_trend": _trend([float(row["value_explained_variance"]) for row in trace]),
             "act_rate_trend": _trend(act_rates),
             "rollout_finite_all": all(reachable),
-            "seconds_per_update": (
-                float(summary["wall_s"]) / len(trace) if trace else 0.0
-            ),
+            "seconds_per_update": (float(summary["wall_s"]) / len(trace) if trace else 0.0),
         }
     )
     return summary
@@ -233,12 +220,7 @@ def _policy_view(rows: list[dict[str, Any]], policy: str) -> dict[str, Any]:
     selected = [row for row in rows if row["policy"] == policy]
     if not selected:
         raise ValueError(f"no runs for policy {policy!r}")
-    keys = (
-        "return_trend",
-        "reward_trend",
-        "value_explained_variance_trend",
-        "act_rate_trend",
-    )
+    keys = ("return_trend", "reward_trend", "value_explained_variance_trend", "act_rate_trend")
     aggregate: dict[str, Any] = {
         "policy": policy,
         "runs": len(selected),
@@ -250,24 +232,16 @@ def _policy_view(rows: list[dict[str, Any]], policy: str) -> dict[str, Any]:
         "seconds_per_update_mean": _mean([float(row["seconds_per_update"]) for row in selected]),
         "training_pass_all": all(bool(row["training_pass"]) for row in selected),
         "stale_updates_mean": _mean([float(row["stale_updates"]) for row in selected]),
-        "updates_with_reward_mean": _optional_mean(
-            [row.get("updates_with_reward") for row in selected]
-        ),
+        "updates_with_reward_mean": _optional_mean([row.get("updates_with_reward") for row in selected]),
         "reward_abs_max_mean": _optional_mean([row.get("reward_abs_max") for row in selected]),
-        "reward_abs_max_median_mean": _optional_mean(
-            [row.get("reward_abs_max_median") for row in selected]
-        ),
-        "reward_share_median_mean": _optional_mean(
-            [row.get("reward_share_median") for row in selected]
-        ),
+        "reward_abs_max_median_mean": _optional_mean([row.get("reward_abs_max_median") for row in selected]),
+        "reward_share_median_mean": _optional_mean([row.get("reward_share_median") for row in selected]),
         "reward_share_mean_mean": _optional_mean([row.get("reward_share_mean") for row in selected]),
         "reward_share_max_mean": _optional_mean([row.get("reward_share_max") for row in selected]),
         "updates_reward_share_at_least_threshold_mean": _optional_mean(
             [row.get("updates_reward_share_at_least_threshold") for row in selected]
         ),
-        "reward_abs_sum_median_mean": _optional_mean(
-            [row.get("reward_abs_sum_median") for row in selected]
-        ),
+        "reward_abs_sum_median_mean": _optional_mean([row.get("reward_abs_sum_median") for row in selected]),
     }
     for key in keys:
         for field in ("first_mean", "last_mean", "delta", "slope_per_update"):
@@ -280,12 +254,7 @@ def _run(command: list[str], log_path: Path) -> float:
     started = time.perf_counter()
     with log_path.open("w", encoding="utf-8") as handle:
         completed = subprocess.run(
-            command,
-            cwd=REPO_ROOT,
-            stdout=handle,
-            stderr=subprocess.STDOUT,
-            check=False,
-            env=dict(os.environ),
+            command, cwd=REPO_ROOT, stdout=handle, stderr=subprocess.STDOUT, check=False, env=dict(os.environ)
         )
     if completed.returncode != 0:
         raise SystemExit(f"producer failed ({completed.returncode}); see {log_path}")
@@ -323,16 +292,12 @@ def _paired_seeds(runs: list[dict[str, Any]]) -> dict[str, Any]:
         "reset_leads_seeds": sum(1 for delta in deltas if delta < 0),
         "mean_carry_minus_reset": _mean(deltas),
         "seeds_agree": (
-            None
-            if len(deltas) < 2
-            else all(delta > 0 for delta in deltas) or all(delta < 0 for delta in deltas)
+            None if len(deltas) < 2 else all(delta > 0 for delta in deltas) or all(delta < 0 for delta in deltas)
         ),
     }
 
 
-def build_comparison(
-    summary: dict[str, dict[str, Any]], runs: list[dict[str, Any]] | None = None
-) -> dict[str, Any]:
+def build_comparison(summary: dict[str, dict[str, Any]], runs: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     reset = summary["reset"]
     carry = summary["carry"]
     delta = carry["return_trend_last_mean_mean"] - reset["return_trend_last_mean_mean"]
@@ -366,10 +331,7 @@ def build_comparison(
             "reset": reset.get("updates_with_reward_mean"),
             "carry": carry.get("updates_with_reward_mean"),
         },
-        "reward_abs_max_mean": {
-            "reset": reset.get("reward_abs_max_mean"),
-            "carry": carry.get("reward_abs_max_mean"),
-        },
+        "reward_abs_max_mean": {"reset": reset.get("reward_abs_max_mean"), "carry": carry.get("reward_abs_max_mean")},
         "reward_abs_max_median_mean": {
             "reset": reset.get("reward_abs_max_median_mean"),
             "carry": carry.get("reward_abs_max_median_mean"),
@@ -411,10 +373,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--checkpoint", type=Path, default=Path(".resource/RoyaleFish/models/B-general-v275.pt"))
     parser.add_argument(
-        "--run-dir",
-        type=Path,
-        default=Path("runs/crforge-c4/horizon"),
-        help="per-run producer artifacts and logs",
+        "--run-dir", type=Path, default=Path("runs/crforge-c4/horizon"), help="per-run producer artifacts and logs"
     )
     parser.add_argument("--reuse", action="store_true", help="load existing per-run artifacts instead of re-running")
     parser.add_argument("--output", type=Path, default=Path("runs/crforge-c4/learning-horizon.json"))
@@ -487,9 +446,7 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("the runs do not share one substrate; the comparison is not like-for-like")
     comparison = build_comparison(summary_by_policy, runs)
     gate = {
-        "updates_at_least_50": all(
-            row["updates_run_mean"] >= 50.0 for row in summary_by_policy.values()
-        ),
+        "updates_at_least_50": all(row["updates_run_mean"] >= 50.0 for row in summary_by_policy.values()),
         "all_training_pass": bool(comparison["all_training_pass"]),
         "all_updates_on_policy": bool(comparison["all_updates_on_policy"]),
         "pass": bool(
@@ -552,8 +509,7 @@ def main(argv: list[str] | None = None) -> int:
     reward_share = comparison["reward_share_median"]
     if all(value is not None for value in reward_max.values()) and not any(reward_max.values()):
         print(
-            "warning: no update saw a nonzero reward; the return trace carries no observed "
-            "score in this shape",
+            "warning: no update saw a nonzero reward; the return trace carries no observed score in this shape",
             file=sys.stderr,
         )
     elif all(value is None for value in reward_updates.values()):

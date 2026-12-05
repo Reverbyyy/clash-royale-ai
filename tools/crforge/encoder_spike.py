@@ -341,12 +341,7 @@ def _safe_lookup(table: np.ndarray, ids: np.ndarray) -> np.ndarray:
 
 
 def _pack_parameters(
-    slot: np.ndarray,
-    level: np.ndarray,
-    cost: np.ndarray,
-    form: np.ndarray,
-    flags: np.ndarray,
-    present: np.ndarray,
+    slot: np.ndarray, level: np.ndarray, cost: np.ndarray, form: np.ndarray, flags: np.ndarray, present: np.ndarray
 ) -> np.ndarray:
     """Vectorized ``catalog.pack_card_parameter`` for the hand's deck slots."""
 
@@ -461,12 +456,7 @@ class VectorEncoder:
         hand_flags = np.take_along_axis(frame.deck_slot_flags, slot, axis=-1)
         hand_level = np.take_along_axis(frame.deck_level, slot, axis=-1)
         frame.hand_parameter[...] = _pack_parameters(
-            slot,
-            hand_level,
-            frame.hand_cost,
-            frame.hand_form,
-            hand_flags,
-            hand_present,
+            slot, hand_level, frame.hand_cost, frame.hand_form, hand_flags, hand_present
         )
 
         # Entities come from seat 0's frame: the bridge emits one scene and
@@ -599,9 +589,7 @@ class PerLaneEncoder:
         frame.mask = self.vector.masks
 
 
-def _compare_frames(
-    expected: PolicyFrame, actual: PolicyFrame, lanes: Sequence[int]
-) -> list[str]:
+def _compare_frames(expected: PolicyFrame, actual: PolicyFrame, lanes: Sequence[int]) -> list[str]:
     """The first field/lane/seat that disagrees between the two encoders."""
 
     mismatches: list[str] = []
@@ -687,13 +675,7 @@ def _run_one(
         lanes = list(range(min(per_lane_lanes, count)))
 
         def reset() -> None:
-            vector.reset(
-                list(range(seed_base, seed_base + count)),
-                *decks,
-                *slots,
-                setup0=setup,
-                setup1=setup,
-            )
+            vector.reset(list(range(seed_base, seed_base + count)), *decks, *slots, setup0=setup, setup1=setup)
 
         # Warm the JIT, the catalog and the NumPy paths.
         reset()
@@ -763,9 +745,7 @@ def _run_one(
                 "decisions_per_s": 1.0 / per_lane_per_lane if per_lane_per_lane else 0.0,
                 "spread_pct": _spread(per_lane_seconds),
             },
-            "encode_speedup": (
-                per_lane_per_lane / vectorized_per_lane if vectorized_per_lane else 0.0
-            ),
+            "encode_speedup": (per_lane_per_lane / vectorized_per_lane if vectorized_per_lane else 0.0),
             "equivalence": {
                 "checked": verify_ran and not mismatches,
                 "ran": verify_ran,
@@ -783,13 +763,7 @@ def _spread(seconds: Sequence[float]) -> float:
     return (max(seconds) - best) / best * 100.0 if best else 0.0
 
 
-def _measure_existing_path(
-    *,
-    port: int,
-    checkpoint: str,
-    decisions: int,
-    seed: int,
-) -> dict[str, Any]:
+def _measure_existing_path(*, port: int, checkpoint: str, decisions: int, seed: int) -> dict[str, Any]:
     """Time the existing bridge observation + tensorizer path per decision.
 
     The tensorizer is stage C3 work; C1 only needs its per-decision cost to show
@@ -810,9 +784,7 @@ def _measure_existing_path(
     # learner deck currently surfaces a public `effect` entity that resolves to
     # UNKNOWN archetype (native_data_global_id=1) and fails closed; that is a C2
     # item, not a C1 measurement (docs/native/16.635.1/FINDINGS.md §3.44).
-    environment, observations, sessions, close = build_episode(
-        port=port, checkpoint=checkpoint, seed=seed
-    )
+    environment, observations, sessions, close = build_episode(port=port, checkpoint=checkpoint, seed=seed)
     starting_elixir = initial_elixir(observations)
     for owner, session in sessions.items():
         session.start_episode(observations[owner], initial_elixir=starting_elixir)
@@ -846,9 +818,7 @@ def _measure_existing_path(
             for owner, session in sessions.items():
                 commands[owner] = tuple(session.decide(observations[owner]).decoded.actions)
             before = time.perf_counter()
-            observations, _, terminated, truncated, _ = environment.step(
-                commands, record_trace=False
-            )
+            observations, _, terminated, truncated, _ = environment.step(commands, record_trace=False)
             step_seconds.append(time.perf_counter() - before)
             measured += 1
             if bool(terminated["__all__"]) or bool(truncated["__all__"]):
@@ -885,10 +855,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--steps", type=int, default=200, help="decisions per trial")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument(
-        "--per-lane-lanes",
-        type=int,
-        default=16,
-        help="lanes the control encodes each decision; per-lane ms is scaled",
+        "--per-lane-lanes", type=int, default=16, help="lanes the control encodes each decision; per-lane ms is scaled"
     )
     parser.add_argument("--install", default=str(DEFAULT_INSTALL))
     parser.add_argument("--tables", default=str(DEFAULT_TABLES))
@@ -901,10 +868,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         help="a live crforge bridge to measure the existing observe+tensorizer path on",
     )
-    parser.add_argument(
-        "--tensorize-checkpoint",
-        default=".resource/RoyaleFish/models/B-general-v275.pt",
-    )
+    parser.add_argument("--tensorize-checkpoint", default=".resource/RoyaleFish/models/B-general-v275.pt")
     parser.add_argument("--tensorize-decisions", type=int, default=100)
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args(argv)
@@ -1027,9 +991,7 @@ class _LazyJavaSchema:
     """A Java ``Schema`` handle resolved after the vector starts the JVM."""
 
     def __getattr__(self, name: str):
-        if not name.startswith(
-            ("H_", "E_", "PENDING_", "HEADER_", "ENTITY_", "KIND_")
-        ):
+        if not name.startswith(("H_", "E_", "PENDING_", "HEADER_", "ENTITY_", "KIND_")):
             raise AttributeError(name)
         from crforge_env._jvm import java_class
 

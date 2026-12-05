@@ -5,11 +5,7 @@ import json
 
 import pytest
 
-from native_runner.contracts import (
-    ActionV1,
-    EnvironmentConfigV1,
-    EpisodeConfigV1,
-)
+from native_runner.contracts import ActionV1, EnvironmentConfigV1, EpisodeConfigV1
 from native_runner.snapshot import SnapshotOperationV1
 from native_runner.training.replay_archive import (
     TrainingReplayError,
@@ -22,50 +18,29 @@ from native_runner.training.replay_viewer import (
     ReplayRewindControl,
     _direct_render_commands,
     _match_config_from_replay,
+    _native_deploy_delay,
     _play_training_replay_direct,
     _replay_environment,
     _wait_while_paused,
-    _native_deploy_delay,
 )
 
-
-DECK = (
-    26_000_001,
-    26_000_010,
-    26_000_024,
-    26_000_030,
-    26_000_032,
-    27_000_006,
-    28_000_012,
-    28_000_015,
-)
+DECK = (26_000_001, 26_000_010, 26_000_024, 26_000_030, 26_000_032, 27_000_006, 28_000_012, 28_000_015)
 
 
 def _replay(index: int = 512) -> TrainingReplayV1:
     episode = EpisodeConfigV1(
-        ruleset_id="ruleset-test",
-        deck0=DECK,
-        deck1=DECK,
-        seed=17,
-        decision_hz=4.0,
-        event_driven_decisions=False,
+        ruleset_id="ruleset-test", deck0=DECK, deck1=DECK, seed=17, decision_hz=4.0, event_driven_decisions=False
     )
     operations = (
         SnapshotOperationV1(
-            actions=(
-                ActionV1.wait(0, ticks=5),
-                ActionV1.wait(1, ticks=5),
-            ),
+            actions=(ActionV1.wait(0, ticks=5), ActionV1.wait(1, ticks=5)),
             advance_ticks=5,
             requested_advance_ticks=5,
             start_native_tick=130,
             end_native_tick=135,
         ),
         SnapshotOperationV1(
-            actions=(
-                ActionV1.wait(0, ticks=5),
-                ActionV1.wait(1, ticks=5),
-            ),
+            actions=(ActionV1.wait(0, ticks=5), ActionV1.wait(1, ticks=5)),
             advance_ticks=5,
             requested_advance_ticks=5,
             start_native_tick=135,
@@ -90,9 +65,7 @@ def _replay(index: int = 512) -> TrainingReplayV1:
     )
 
 
-def test_training_replay_roundtrip_is_gzip_and_checksummed(
-    tmp_path,
-) -> None:
+def test_training_replay_roundtrip_is_gzip_and_checksummed(tmp_path) -> None:
     replay = _replay()
     destination = replay.save(tmp_path / replay_filename(replay))
 
@@ -105,36 +78,21 @@ def test_training_replay_roundtrip_is_gzip_and_checksummed(
 
     decoded = json.loads(gzip.decompress(payload))
     decoded["terminal"]["winner"] = 1
-    destination.write_bytes(
-        gzip.compress(
-            json.dumps(decoded).encode("utf-8"),
-            mtime=0,
-        )
-    )
-    with pytest.raises(
-        TrainingReplayError,
-        match="checksum mismatch",
-    ):
+    destination.write_bytes(gzip.compress(json.dumps(decoded).encode("utf-8"), mtime=0))
+    with pytest.raises(TrainingReplayError, match="checksum mismatch"):
         TrainingReplayV1.load(destination)
 
 
-def test_training_replay_listing_is_newest_completion_first(
-    tmp_path,
-) -> None:
+def test_training_replay_listing_is_newest_completion_first(tmp_path) -> None:
     older = _replay(512)
     newer = _replay(1024)
     older.save(tmp_path / replay_filename(older))
     newer.save(tmp_path / replay_filename(newer))
 
-    assert [path.name for path in list_training_replays(tmp_path)] == [
-        replay_filename(newer),
-        replay_filename(older),
-    ]
+    assert [path.name for path in list_training_replays(tmp_path)] == [replay_filename(newer), replay_filename(older)]
 
 
-def test_training_replay_save_is_idempotent_after_checkpoint_lag(
-    tmp_path,
-) -> None:
+def test_training_replay_save_is_idempotent_after_checkpoint_lag(tmp_path) -> None:
     original = _replay(512)
     destination = save_training_replay(original, tmp_path)
     recaptured = TrainingReplayV1(
@@ -153,22 +111,10 @@ def test_training_replay_save_is_idempotent_after_checkpoint_lag(
 
 
 def test_native_render_deploy_delay_preserves_command_age_window() -> None:
-    assert (
-        _native_deploy_delay(
-            current_tick=245,
-            target_tick=286,
-        )
-        == 20
-    )
+    assert _native_deploy_delay(current_tick=245, target_tick=286) == 20
 
-    with pytest.raises(
-        TrainingReplayError,
-        match="missed its queueing window",
-    ):
-        _native_deploy_delay(
-            current_tick=265,
-            target_tick=286,
-        )
+    with pytest.raises(TrainingReplayError, match="missed its queueing window"):
+        _native_deploy_delay(current_tick=265, target_tick=286)
 
 
 def test_replay_pause_waits_at_operation_boundary_and_resumes() -> None:
@@ -196,25 +142,16 @@ def test_replay_pause_waits_at_operation_boundary_and_resumes() -> None:
     thread = threading.Thread(target=release)
     thread.start()
     try:
-        assert not _wait_while_paused(
-            native,
-            pause_event=pause_event,
-            stop_event=None,
-        )
+        assert not _wait_while_paused(native, pause_event=pause_event, stop_event=None)
     finally:
         thread.join()
 
     assert native.calls == ["pause", "resume"]
 
 
-
-
 def test_render_environment_uses_retained_environment_configuration() -> None:
     source = _replay()
-    retained_environment = EnvironmentConfigV1(
-        shaping_beta=0.05,
-        shaping_tau_ticks=16_664.16654164975,
-    )
+    retained_environment = EnvironmentConfigV1(shaping_beta=0.05, shaping_tau_ticks=16_664.16654164975)
     episode = EpisodeConfigV1(
         ruleset_id=source.ruleset_id,
         deck0=source.episode_config.deck0,
@@ -242,30 +179,16 @@ def test_render_environment_uses_retained_environment_configuration() -> None:
 
 def test_direct_renderer_extracts_sparse_timed_commands() -> None:
     replay = _replay()
-    play = ActionV1.play(
-        0,
-        2,
-        (6, 10),
-        card_id=26_000_010,
-        execute_offset_ticks=5,
-        subcell_offset=(0.25, -0.5),
-    )
+    play = ActionV1.play(0, 2, (6, 10), card_id=26_000_010, execute_offset_ticks=5, subcell_offset=(0.25, -0.5))
     ability = ActionV1(
         owner=1,
         kind="activate_ability",
         source_entity=123,
         execute_offset_ticks=3,
-        metadata={
-            "ability_runtime_hints": ["bowler"],
-            "ability_source_names": ["Bowler"],
-        },
+        metadata={"ability_runtime_hints": ["bowler"], "ability_source_names": ["Bowler"]},
     )
     operation = SnapshotOperationV1(
-        actions=(play, ability),
-        advance_ticks=5,
-        requested_advance_ticks=5,
-        start_native_tick=130,
-        end_native_tick=135,
+        actions=(play, ability), advance_ticks=5, requested_advance_ticks=5, start_native_tick=130, end_native_tick=135
     )
     replay = TrainingReplayV1(
         completed_match_index=replay.completed_match_index,
@@ -280,21 +203,12 @@ def test_direct_renderer_extracts_sparse_timed_commands() -> None:
 
     commands = _direct_render_commands(replay)
 
-    assert [item.kind for item in commands] == [
-        "ability",
-        "play_card",
-    ]
+    assert [item.kind for item in commands] == ["ability", "play_card"]
     assert commands[0].target_tick == 133
     assert commands[0].ability_name_hints == ("bowler",)
     assert commands[0].ability_source_labels == ("Bowler",)
     assert commands[1].target_tick == 135
     assert (commands[1].x, commands[1].y) == (6_750, 10_000)
-
-
-
-
-
-
 
 
 def test_direct_renderer_requires_unique_ready_for_ambiguous_ability_cards() -> None:
@@ -311,11 +225,7 @@ def test_direct_renderer_requires_unique_ready_for_ambiguous_ability_cards() -> 
         },
     )
     operation = SnapshotOperationV1(
-        actions=(ability,),
-        advance_ticks=3,
-        requested_advance_ticks=3,
-        start_native_tick=130,
-        end_native_tick=133,
+        actions=(ability,), advance_ticks=3, requested_advance_ticks=3, start_native_tick=130, end_native_tick=133
     )
     replay = TrainingReplayV1(
         completed_match_index=replay.completed_match_index,
@@ -338,22 +248,8 @@ def test_direct_renderer_preserves_source_order_for_same_tick_actions() -> None:
     replay = _replay()
     operation = SnapshotOperationV1(
         actions=(
-            ActionV1.play(
-                1,
-                0,
-                (7, 10),
-                card_id=DECK[0],
-                execute_offset_ticks=5,
-                metadata={"source_index": 8},
-            ),
-            ActionV1.play(
-                0,
-                0,
-                (6, 10),
-                card_id=DECK[1],
-                execute_offset_ticks=5,
-                metadata={"source_index": 9},
-            ),
+            ActionV1.play(1, 0, (7, 10), card_id=DECK[0], execute_offset_ticks=5, metadata={"source_index": 8}),
+            ActionV1.play(0, 0, (6, 10), card_id=DECK[1], execute_offset_ticks=5, metadata={"source_index": 9}),
         ),
         advance_ticks=5,
         requested_advance_ticks=5,
@@ -373,10 +269,7 @@ def test_direct_renderer_preserves_source_order_for_same_tick_actions() -> None:
 
     commands = _direct_render_commands(replay)
 
-    assert [(command.owner, command.card_id) for command in commands] == [
-        (1, DECK[0]),
-        (0, DECK[1]),
-    ]
+    assert [(command.owner, command.card_id) for command in commands] == [(1, DECK[0]), (0, DECK[1])]
 
 
 def test_direct_renderer_registers_ability_without_per_action_braking() -> None:
@@ -386,17 +279,10 @@ def test_direct_renderer_registers_ability_without_per_action_braking() -> None:
         kind="activate_ability",
         source_entity=123,
         execute_offset_ticks=7,
-        metadata={
-            "ability_runtime_hints": ["wizard"],
-            "ability_source_names": ["Wizard"],
-        },
+        metadata={"ability_runtime_hints": ["wizard"], "ability_source_names": ["Wizard"]},
     )
     operation = SnapshotOperationV1(
-        actions=(ability,),
-        advance_ticks=7,
-        requested_advance_ticks=7,
-        start_native_tick=100,
-        end_native_tick=107,
+        actions=(ability,), advance_ticks=7, requested_advance_ticks=7, start_native_tick=100, end_native_tick=107
     )
     replay = TrainingReplayV1(
         completed_match_index=replay.completed_match_index,
@@ -444,31 +330,17 @@ def test_direct_renderer_registers_ability_without_per_action_braking() -> None:
             self.queued.clear()
 
         def schedule_replay_ability_at_tick(
-            self,
-            *,
-            owner: int,
-            ability_name_hints: tuple[str, ...],
-            execute_tick: int,
+            self, *, owner: int, ability_name_hints: tuple[str, ...], execute_tick: int
         ) -> dict[str, object]:
             assert owner == 1
             assert ability_name_hints == ("wizard",)
             self.queued.append((self.tick, execute_tick))
-            return {
-                "ok": True,
-                "sequence": 1,
-                "registeredAtTick": self.tick,
-                "executeTick": execute_tick,
-            }
+            return {"ok": True, "sequence": 1, "registeredAtTick": self.tick, "executeTick": execute_tick}
 
         def replay_schedule_status(self, sequence: int) -> dict[str, object]:
             assert sequence == 1
             assert self.tick >= 107
-            return {
-                "state": "succeeded",
-                "error": "none",
-                "queuedAtTick": 106,
-                "executeTick": 107,
-            }
+            return {"state": "succeeded", "error": "none", "queuedAtTick": 106, "executeTick": 107}
 
     native = _RichLatencyNative()
     result = _play_training_replay_direct(
@@ -497,17 +369,10 @@ def test_direct_renderer_defers_late_ready_ability_resolution_to_native() -> Non
         kind="activate_ability",
         source_entity=123,
         execute_offset_ticks=7,
-        metadata={
-            "ability_runtime_hints": ["mini-pekka"],
-            "ability_source_names": ["Mini P.E.K.K.A"],
-        },
+        metadata={"ability_runtime_hints": ["mini-pekka"], "ability_source_names": ["Mini P.E.K.K.A"]},
     )
     operation = SnapshotOperationV1(
-        actions=(ability,),
-        advance_ticks=7,
-        requested_advance_ticks=7,
-        start_native_tick=100,
-        end_native_tick=107,
+        actions=(ability,), advance_ticks=7, requested_advance_ticks=7, start_native_tick=100, end_native_tick=107
     )
     replay = TrainingReplayV1(
         completed_match_index=replay.completed_match_index,
@@ -547,31 +412,17 @@ def test_direct_renderer_defers_late_ready_ability_resolution_to_native() -> Non
             self.queued.clear()
 
         def schedule_replay_ability_at_tick(
-            self,
-            *,
-            owner: int,
-            ability_name_hints: tuple[str, ...],
-            execute_tick: int,
+            self, *, owner: int, ability_name_hints: tuple[str, ...], execute_tick: int
         ) -> dict[str, object]:
             assert owner == 1
             assert ability_name_hints == ("mini-pekka",)
             self.queued.append((self.tick, execute_tick))
-            return {
-                "ok": True,
-                "sequence": 1,
-                "registeredAtTick": self.tick,
-                "executeTick": execute_tick,
-            }
+            return {"ok": True, "sequence": 1, "registeredAtTick": self.tick, "executeTick": execute_tick}
 
         def replay_schedule_status(self, sequence: int) -> dict[str, object]:
             assert sequence == 1
             assert self.tick >= 107
-            return {
-                "state": "succeeded",
-                "error": "none",
-                "queuedAtTick": 106,
-                "executeTick": 107,
-            }
+            return {"state": "succeeded", "error": "none", "queuedAtTick": 106, "executeTick": 107}
 
     native = _LateReadyNative()
     result = _play_training_replay_direct(
@@ -600,11 +451,7 @@ def test_direct_renderer_reports_expired_ability_at_source_tick() -> None:
         metadata={"ability_runtime_hints": ["barblog"]},
     )
     operation = SnapshotOperationV1(
-        actions=(ability,),
-        advance_ticks=7,
-        requested_advance_ticks=7,
-        start_native_tick=100,
-        end_native_tick=107,
+        actions=(ability,), advance_ticks=7, requested_advance_ticks=7, start_native_tick=100, end_native_tick=107
     )
     replay = TrainingReplayV1(
         completed_match_index=replay.completed_match_index,
@@ -643,36 +490,19 @@ def test_direct_renderer_reports_expired_ability_at_source_tick() -> None:
             return None
 
         def schedule_replay_ability_at_tick(
-            self,
-            *,
-            owner: int,
-            ability_name_hints: tuple[str, ...],
-            execute_tick: int,
+            self, *, owner: int, ability_name_hints: tuple[str, ...], execute_tick: int
         ) -> dict[str, object]:
             assert owner == 1
             assert ability_name_hints == ("barblog",)
             assert execute_tick == 107
-            return {
-                "ok": True,
-                "sequence": 1,
-                "registeredAtTick": self.tick,
-                "executeTick": execute_tick,
-            }
+            return {"ok": True, "sequence": 1, "registeredAtTick": self.tick, "executeTick": execute_tick}
 
         def replay_schedule_status(self, sequence: int) -> dict[str, object]:
             assert sequence == 1
             assert self.tick >= 107
-            return {
-                "state": "failed",
-                "error": "ability-unavailable",
-                "queuedAtTick": 106,
-                "executeTick": 107,
-            }
+            return {"state": "failed", "error": "ability-unavailable", "queuedAtTick": 106, "executeTick": 107}
 
-    with pytest.raises(
-        TrainingReplayError,
-        match=r"retained ability for owner 1.*target tick 107",
-    ):
+    with pytest.raises(TrainingReplayError, match=r"retained ability for owner 1.*target tick 107"):
         _play_training_replay_direct(
             replay,
             native=_ExpiredAbilityNative(),  # type: ignore[arg-type]
@@ -707,19 +537,9 @@ class _SourceTimelineNative:
         return next(self.statuses)
 
 
-def test_direct_renderer_stops_at_retained_source_timeline(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    native = _SourceTimelineNative(
-        [
-            {"tick": 130, "ended": False},
-            {"tick": 140, "ended": False},
-        ]
-    )
-    monkeypatch.setattr(
-        "native_runner.training.replay_viewer.time.sleep",
-        lambda _seconds: None,
-    )
+def test_direct_renderer_stops_at_retained_source_timeline(monkeypatch: pytest.MonkeyPatch) -> None:
+    native = _SourceTimelineNative([{"tick": 130, "ended": False}, {"tick": 140, "ended": False}])
+    monkeypatch.setattr("native_runner.training.replay_viewer.time.sleep", lambda _seconds: None)
 
     result = _play_training_replay_direct(
         _replay(),
@@ -740,9 +560,7 @@ def test_direct_renderer_stops_at_retained_source_timeline(
     assert native.pause_calls == 2
 
 
-def test_direct_renderer_rewinds_native_state_and_replay_cursor(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_direct_renderer_rewinds_native_state_and_replay_cursor(monkeypatch: pytest.MonkeyPatch) -> None:
     control = ReplayRewindControl()
     progress = []
 
@@ -795,10 +613,7 @@ def test_direct_renderer_rewinds_native_state_and_replay_cursor(
             self.released_handles.append(handle)
 
     native = _RewindNative()
-    monkeypatch.setattr(
-        "native_runner.training.replay_viewer.time.sleep",
-        lambda _seconds: None,
-    )
+    monkeypatch.setattr("native_runner.training.replay_viewer.time.sleep", lambda _seconds: None)
 
     result = _play_training_replay_direct(
         _replay(),
@@ -849,16 +664,7 @@ def test_direct_renderer_accepts_native_terminal_after_all_actions_queued() -> N
 def test_direct_renderer_reports_native_terminal_with_unqueued_action() -> None:
     replay = _replay()
     operation = SnapshotOperationV1(
-        actions=(
-            ActionV1.play(
-                0,
-                0,
-                (6, 10),
-                card_id=DECK[0],
-                execute_offset_ticks=5,
-            ),
-            ActionV1.wait(1, ticks=5),
-        ),
+        actions=(ActionV1.play(0, 0, (6, 10), card_id=DECK[0], execute_offset_ticks=5), ActionV1.wait(1, ticks=5)),
         advance_ticks=5,
         requested_advance_ticks=5,
         start_native_tick=130,
@@ -876,10 +682,7 @@ def test_direct_renderer_reports_native_terminal_with_unqueued_action() -> None:
     )
     native = _SourceTimelineNative([{"tick": 130, "ended": True, "winner": 1}])
 
-    with pytest.raises(
-        TrainingReplayError,
-        match=r"ended early at tick 130.*queued 0/1 actions",
-    ):
+    with pytest.raises(TrainingReplayError, match=r"ended early at tick 130.*queued 0/1 actions"):
         _play_training_replay_direct(
             replay,
             native=native,  # type: ignore[arg-type]

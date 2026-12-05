@@ -13,6 +13,7 @@ Usage:
     python3 tools/native_analysis/match_vtables.py OLD NEW \
         --out docs/native/16.635.1/vtable-diff.json
 """
+
 from __future__ import annotations
 
 import argparse
@@ -23,11 +24,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cr_elf import Binary  # noqa: E402
+from cr_elf import Binary
 
-OFFSET_RE = re.compile(
-    r"(?:constexpr|inline\s+constexpr)\s+std::uintptr_t\s+(\w+)Offset\s*=\s*(0x[0-9a-fA-F]+);"
-)
+OFFSET_RE = re.compile(r"(?:constexpr|inline\s+constexpr)\s+std::uintptr_t\s+(\w+)Offset\s*=\s*(0x[0-9a-fA-F]+);")
 R_AARCH64_RELATIVE = 1027
 
 
@@ -136,6 +135,7 @@ def read_vtable(
 ) -> list[int]:
     if end_address is not None:
         limit = min(limit, max(1, (end_address - address) // 8))
+
     def is_code(value: int) -> bool:
         return any(start <= value < end for start, end in code_ranges)
 
@@ -250,11 +250,7 @@ def resolve_seeded_vtable(
     return {
         "name": name,
         "old_offset": f"0x{old_base:08x}",
-        "seed": {
-            "old_slot": old_slot,
-            "new_slot": new_slot,
-            "new_function": f"0x{new_function:08x}",
-        },
+        "seed": {"old_slot": old_slot, "new_slot": new_slot, "new_function": f"0x{new_function:08x}"},
         "old_sub_vtable_marker_slot": old_marker,
         "candidates": candidates,
         "confidence": "SEEDED" if candidates else "UNMAPPED",
@@ -275,9 +271,7 @@ def main() -> int:
         help="resolve an old data vtable through one function known to survive in the same slot",
     )
     parser.add_argument(
-        "--seeded-only",
-        action="store_true",
-        help="skip probe vtables and report only --seeded data vtables",
+        "--seeded-only", action="store_true", help="skip probe vtables and report only --seeded data vtables"
     )
     args = parser.parse_args()
 
@@ -298,7 +292,7 @@ def main() -> int:
 
     old_code = [(segment.vaddr, segment.end) for segment in old.segments if segment.executable]
     report = []
-    for name, address, end_address in ([] if args.seeded_only else parse_vtables(Path(args.probe))):
+    for name, address, end_address in [] if args.seeded_only else parse_vtables(Path(args.probe)):
         entries = read_vtable(old_relocs, address, old_code, end_address=end_address)
         mapped = [relocator.relocate(entry) if entry else None for entry in entries]
         entry = {
@@ -333,7 +327,6 @@ def main() -> int:
                 continue
             shifts = [j - old_slots[i][0] for i, j in pairs]
             shift = max(set(shifts), key=shifts.count)
-            adjusted_base = base + shift * 8
             matches = len(pairs)
             score = matches / covered
             key = (matches, score, -abs(shift), vote_count)
@@ -352,9 +345,11 @@ def main() -> int:
         entry["mapped_entries"] = [None if value is None else f"0x{value:08x}" for value in mapped]
         report.append(entry)
         status = entry.get("confidence", "UNMAPPED")
-        print(f"{status:<9} {name:<44} old={entry['old_offset']} new={entry.get('new_offset', '-'):<12} "
-              f"slots={entry['slots']} mapped={entry['mapped_slots']} "
-              f"matched={entry.get('matched_slots', 0)} score={entry.get('score', 0)}")
+        print(
+            f"{status:<9} {name:<44} old={entry['old_offset']} new={entry.get('new_offset', '-'):<12} "
+            f"slots={entry['slots']} mapped={entry['mapped_slots']} "
+            f"matched={entry.get('matched_slots', 0)} score={entry.get('score', 0)}"
+        )
 
     for seeded in args.seeded:
         name, spec = seeded.split("=", 1)

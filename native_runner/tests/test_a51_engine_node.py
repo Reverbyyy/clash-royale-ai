@@ -59,17 +59,7 @@ def test_manifest_attests_every_engine(monkeypatch, tmp_path):
     monkeypatch.setattr(a51_engine_node, "engine_cgroup", lambda serial, pid: "5:schedtune:/foreground")
     output = tmp_path / "engine-node-ready.json"
     assert (
-        a51_engine_node.main(
-            [
-                "--serial",
-                "SERIAL",
-                "--engines",
-                "2",
-                "--output",
-                str(output),
-                "--no-verify-build",
-            ]
-        )
+        a51_engine_node.main(["--serial", "SERIAL", "--engines", "2", "--output", str(output), "--no-verify-build"])
         == 0
     )
     manifest = json.loads(output.read_text())

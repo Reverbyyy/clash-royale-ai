@@ -6,25 +6,34 @@ import pytest
 import torch
 
 from native_runner.contracts import (
-    ActionKind,
-    ActionMaskV1,
+    ENTITY_RUNTIME_SEMANTIC_FIELDS,
+    PLAYER_RUNTIME_SEMANTIC_FIELDS,
     AbilityPhase,
     AbilityRuntimeStateV1,
-    ENTITY_RUNTIME_SEMANTIC_FIELDS,
+    ActionKind,
+    ActionMaskV1,
     EntityStateV1,
     ObservationTier,
     ObservationV1,
-    PLAYER_RUNTIME_SEMANTIC_FIELDS,
     PlayerStateV1,
     SemanticEvidenceLevel,
     SemanticProvenanceV1,
 )
-from native_runner.training.v4.tensors import ActionCandidatesV4, ActionSequenceV4, CANDIDATE_ABILITY, CANDIDATE_DEPLOY, GATE_ACT, GATE_WAIT, TARGET_GRID, TARGET_NONE, target_cell_from_xy
 from native_runner.training.v4.catalog import CardCatalogV1
-from native_runner.training.v4.native_actions import MIRROR_CARD_ID
 from native_runner.training.v4.config import ModelConfigV4
 from native_runner.training.v4.decoding import ShadowCandidateLegality, candidate_uid_v4, decode_action_sequence_v4
-
+from native_runner.training.v4.native_actions import MIRROR_CARD_ID
+from native_runner.training.v4.tensors import (
+    CANDIDATE_ABILITY,
+    CANDIDATE_DEPLOY,
+    GATE_ACT,
+    GATE_WAIT,
+    TARGET_GRID,
+    TARGET_NONE,
+    ActionCandidatesV4,
+    ActionSequenceV4,
+    target_cell_from_xy,
+)
 
 DECK = (1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008)
 CARD_COSTS = {card_id: float(index % 4 + 1) for index, card_id in enumerate(DECK)}
@@ -35,14 +44,7 @@ def _catalog(*raw_card_ids: int) -> CardCatalogV1:
     return CardCatalogV1.from_raw_ids(raw_card_ids or DECK)
 
 
-def _ability_entity(
-    *,
-    owner: int,
-    source_entity: int,
-    card_id: int,
-    ability_id: str,
-    cost: float,
-) -> EntityStateV1:
+def _ability_entity(*, owner: int, source_entity: int, card_id: int, ability_id: str, cost: float) -> EntityStateV1:
     return EntityStateV1(
         entity_id=source_entity,
         owner=owner,
@@ -56,18 +58,13 @@ def _ability_entity(
                 phase=AbilityPhase.READY,
                 elixir_cost=cost,
                 available=True,
-                attributes={
-                    "source_card_id": card_id,
-                    "controller_slot": source_entity,
-                },
+                attributes={"source_card_id": card_id, "controller_slot": source_entity},
             ),
         ),
         runtime_provenance=SemanticProvenanceV1(
             field_evidence={
                 field: (
-                    SemanticEvidenceLevel.NATIVE_DERIVED
-                    if field == "ability_states"
-                    else SemanticEvidenceLevel.UNKNOWN
+                    SemanticEvidenceLevel.NATIVE_DERIVED if field == "ability_states" else SemanticEvidenceLevel.UNKNOWN
                 )
                 for field in ENTITY_RUNTIME_SEMANTIC_FIELDS
             }
@@ -88,10 +85,7 @@ def _observation(
     for slot, visible_card_id in enumerate(deck[:4]):
         effective_card_id = visible_card_id
         effective_cost = CARD_COSTS.get(visible_card_id, 0.0)
-        runtime: dict[str, int | float] = {
-            "effective_cost": effective_cost,
-            "form_code": 0,
-        }
+        runtime: dict[str, int | float] = {"effective_cost": effective_cost, "form_code": 0}
         if visible_card_id == MIRROR_CARD_ID:
             assert mirror_effective_card_id is not None
             effective_card_id = mirror_effective_card_id
@@ -102,10 +96,7 @@ def _observation(
                 "effective_cost": effective_cost,
                 "form_code": 0,
             }
-            hand_runtime[str(slot)] = {
-                "hand_slot": slot,
-                **runtime,
-            }
+            hand_runtime[str(slot)] = {"hand_slot": slot, **runtime}
         placement_masks[str(slot)] = {
             "card_id": effective_card_id,
             "shape": [32, 18],
@@ -126,28 +117,16 @@ def _observation(
                 deck=deck,
                 cycle=deck[4:],
                 private_state_visible=True,
-                ability_runtime_states=tuple(
-                    state
-                    for entity in ability_entities
-                    for state in entity.ability_states
-                ),
+                ability_runtime_states=tuple(state for entity in ability_entities for state in entity.ability_states),
                 metadata={
-                    "hand_slot_by_card": {
-                        str(card_id): slot
-                        for slot, card_id in enumerate(deck[:4])
-                    },
-                    **(
-                        {"hand_runtime_by_slot": hand_runtime}
-                        if hand_runtime
-                        else {}
-                    ),
+                    "hand_slot_by_card": {str(card_id): slot for slot, card_id in enumerate(deck[:4])},
+                    **({"hand_runtime_by_slot": hand_runtime} if hand_runtime else {}),
                 },
                 runtime_provenance=SemanticProvenanceV1(
                     field_evidence={
                         field: (
                             SemanticEvidenceLevel.NATIVE_DERIVED
-                            if field == "ability_runtime_states"
-                            and ability_entities
+                            if field == "ability_runtime_states" and ability_entities
                             else SemanticEvidenceLevel.UNKNOWN
                         )
                         for field in PLAYER_RUNTIME_SEMANTIC_FIELDS
@@ -165,18 +144,13 @@ def _observation(
             },
             hand_slots=(True, True, True, True),
             placement_masks=placement_masks,
-            ability_sources=tuple(
-                int(entity.entity_id) for entity in ability_entities
-            ),
+            ability_sources=tuple(int(entity.entity_id) for entity in ability_entities),
             reasons={"effective_elixir": 10.0, "reserved_elixir": 0.0},
         ),
     )
 
 
-def _candidates(
-    catalog: CardCatalogV1,
-    rows: tuple[dict[str, int | float], ...],
-) -> ActionCandidatesV4:
+def _candidates(catalog: CardCatalogV1, rows: tuple[dict[str, int | float], ...]) -> ActionCandidatesV4:
     config = ModelConfigV4()
     count = len(rows)
     placement = torch.zeros(1, count, 32, 18, dtype=torch.bool)
@@ -199,32 +173,16 @@ def _candidates(
         elixir=torch.tensor([10.0]),
         uid=torch.tensor([uids], dtype=torch.long),
         variant=torch.tensor([[int(row["variant"]) for row in rows]]),
-        visible_card_vocab_id=torch.tensor(
-            [[int(row["visible_card_vocab_id"]) for row in rows]]
-        ),
-        effective_card_vocab_id=torch.tensor(
-            [[int(row["effective_card_vocab_id"]) for row in rows]]
-        ),
-        effective_form=torch.tensor(
-            [[int(row.get("effective_form", 0)) for row in rows]]
-        ),
-        own_card_row=torch.tensor(
-            [[int(row.get("own_card_row", -1)) for row in rows]]
-        ),
+        visible_card_vocab_id=torch.tensor([[int(row["visible_card_vocab_id"]) for row in rows]]),
+        effective_card_vocab_id=torch.tensor([[int(row["effective_card_vocab_id"]) for row in rows]]),
+        effective_form=torch.tensor([[int(row.get("effective_form", 0)) for row in rows]]),
+        own_card_row=torch.tensor([[int(row.get("own_card_row", -1)) for row in rows]]),
         source_group_index=torch.full((1, count), -1, dtype=torch.long),
         source_child_index=torch.full((1, count), -1, dtype=torch.long),
-        ability_vocab_id=torch.tensor(
-            [[int(row.get("ability_vocab_id", 0)) for row in rows]]
-        ),
+        ability_vocab_id=torch.tensor([[int(row.get("ability_vocab_id", 0)) for row in rows]]),
         cost=torch.tensor([[float(row["cost"]) for row in rows]]),
-        runtime_features=torch.zeros(
-            1,
-            count,
-            config.candidate_runtime_feature_dim,
-        ),
-        target_mode=torch.tensor(
-            [[int(row["target_mode"]) for row in rows]]
-        ),
+        runtime_features=torch.zeros(1, count, config.candidate_runtime_feature_dim),
+        target_mode=torch.tensor([[int(row["target_mode"]) for row in rows]]),
         placement=placement,
         is_building=torch.zeros(1, count, dtype=torch.bool),
         building_half_width=torch.zeros(1, count),
@@ -234,15 +192,9 @@ def _candidates(
         exclusion_group_id=torch.tensor(
             [[int(row.get("exclusion_group_id", index)) for index, row in enumerate(rows)]]
         ),
-        native_hand_slot=torch.tensor(
-            [[int(row.get("native_hand_slot", -1)) for row in rows]]
-        ),
-        native_source_entity=torch.tensor(
-            [[int(row.get("native_source_entity", -1)) for row in rows]]
-        ),
-        native_visible_card_id=torch.tensor(
-            [[int(row.get("native_visible_card_id", -1)) for row in rows]]
-        ),
+        native_hand_slot=torch.tensor([[int(row.get("native_hand_slot", -1)) for row in rows]]),
+        native_source_entity=torch.tensor([[int(row.get("native_source_entity", -1)) for row in rows]]),
+        native_visible_card_id=torch.tensor([[int(row.get("native_visible_card_id", -1)) for row in rows]]),
     )
 
 
@@ -298,32 +250,12 @@ def _deploy_row(
 def test_fixed_wait_decodes_to_exactly_five_ticks() -> None:
     catalog = _catalog()
     candidates = _candidates(
-        catalog,
-        (
-            _deploy_row(
-                catalog,
-                card_id=DECK[0],
-                hand_slot=0,
-                cost=CARD_COSTS[DECK[0]],
-                own_card_row=0,
-            ),
-        ),
+        catalog, (_deploy_row(catalog, card_id=DECK[0], hand_slot=0, cost=CARD_COSTS[DECK[0]], own_card_row=0),)
     )
-    sequence = _sequence(
-        candidates,
-        selected_rows=(),
-        target_cells=(),
-        offset_bins=(),
-    )
+    sequence = _sequence(candidates, selected_rows=(), target_cells=(), offset_bins=())
 
     compound = decode_action_sequence_v4(
-        sequence,
-        candidates,
-        row=0,
-        observation=_observation(),
-        catalog=catalog,
-        deck=DECK,
-        card_costs=CARD_COSTS,
+        sequence, candidates, row=0, observation=_observation(), catalog=catalog, deck=DECK, card_costs=CARD_COSTS
     )
 
     assert len(compound.actions) == 1
@@ -337,48 +269,17 @@ def test_non_mirror_deploy_uses_exact_live_variant_cost() -> None:
     card_costs = {**CARD_COSTS, MERGE_MAIDEN_CARD_ID: 6.0}
     catalog = _catalog(*deck)
     candidates = _candidates(
-        catalog,
-        (
-            _deploy_row(
-                catalog,
-                card_id=MERGE_MAIDEN_CARD_ID,
-                hand_slot=0,
-                cost=3.0,
-                own_card_row=0,
-            ),
-        ),
+        catalog, (_deploy_row(catalog, card_id=MERGE_MAIDEN_CARD_ID, hand_slot=0, cost=3.0, own_card_row=0),)
     )
     observation = _observation(deck=deck)
-    placement = {
-        key: dict(value)
-        for key, value in observation.action_mask.placement_masks.items()
-    }
+    placement = {key: dict(value) for key, value in observation.action_mask.placement_masks.items()}
     placement["0"]["effective_cost"] = 3.0
-    observation = replace(
-        observation,
-        action_mask=replace(
-            observation.action_mask,
-            placement_masks=placement,
-        ),
-    )
-    target_cell = int(
-        target_cell_from_xy(torch.tensor([9]), torch.tensor([10]))[0]
-    )
-    sequence = _sequence(
-        candidates,
-        selected_rows=(0,),
-        target_cells=(target_cell,),
-        offset_bins=(0,),
-    )
+    observation = replace(observation, action_mask=replace(observation.action_mask, placement_masks=placement))
+    target_cell = int(target_cell_from_xy(torch.tensor([9]), torch.tensor([10]))[0])
+    sequence = _sequence(candidates, selected_rows=(0,), target_cells=(target_cell,), offset_bins=(0,))
 
     compound = decode_action_sequence_v4(
-        sequence,
-        candidates,
-        row=0,
-        observation=observation,
-        catalog=catalog,
-        deck=deck,
-        card_costs=card_costs,
+        sequence, candidates, row=0, observation=observation, catalog=catalog, deck=deck, card_costs=card_costs
     )
 
     action = compound.actions[0]
@@ -391,37 +292,14 @@ def test_two_deploys_use_row_major_cells_and_absolute_offsets() -> None:
     candidates = _candidates(
         catalog,
         (
-            _deploy_row(
-                catalog,
-                card_id=DECK[0],
-                hand_slot=0,
-                cost=CARD_COSTS[DECK[0]],
-                own_card_row=0,
-            ),
-            _deploy_row(
-                catalog,
-                card_id=DECK[1],
-                hand_slot=1,
-                cost=CARD_COSTS[DECK[1]],
-                own_card_row=1,
-            ),
+            _deploy_row(catalog, card_id=DECK[0], hand_slot=0, cost=CARD_COSTS[DECK[0]], own_card_row=0),
+            _deploy_row(catalog, card_id=DECK[1], hand_slot=1, cost=CARD_COSTS[DECK[1]], own_card_row=1),
         ),
     )
     cells = tuple(
-        int(value)
-        for value in target_cell_from_xy(
-            torch.tensor([2, 4]),
-            torch.tensor([3, 5]),
-            width=18,
-            height=32,
-        )
+        int(value) for value in target_cell_from_xy(torch.tensor([2, 4]), torch.tensor([3, 5]), width=18, height=32)
     )
-    sequence = _sequence(
-        candidates,
-        selected_rows=(0, 1),
-        target_cells=cells,
-        offset_bins=(1, 2),
-    )
+    sequence = _sequence(candidates, selected_rows=(0, 1), target_cells=cells, offset_bins=(1, 2))
 
     compound = decode_action_sequence_v4(
         sequence,
@@ -433,10 +311,7 @@ def test_two_deploys_use_row_major_cells_and_absolute_offsets() -> None:
         card_costs=CARD_COSTS,
     )
 
-    assert [action.target_grid for action in compound.actions] == [
-        (15, 28),
-        (13, 26),
-    ]
+    assert [action.target_grid for action in compound.actions] == [(15, 28), (13, 26)]
     assert [action.execute_offset_ticks for action in compound.actions] == [2, 3]
     assert [action.next_decision_ticks for action in compound.actions] == [5, 5]
     assert compound.actions[0].subcell_offset == pytest.approx((-0.25, 0.25))
@@ -447,20 +322,8 @@ def test_two_deploys_use_row_major_cells_and_absolute_offsets() -> None:
 def test_candidate_uid_rebinds_reordered_ability_to_exact_source() -> None:
     catalog = _catalog()
     entities = (
-        _ability_entity(
-            owner=0,
-            source_entity=501,
-            card_id=DECK[0],
-            ability_id="ability-alpha",
-            cost=2.0,
-        ),
-        _ability_entity(
-            owner=0,
-            source_entity=777,
-            card_id=DECK[1],
-            ability_id="ability-beta",
-            cost=3.0,
-        ),
+        _ability_entity(owner=0, source_entity=501, card_id=DECK[0], ability_id="ability-alpha", cost=2.0),
+        _ability_entity(owner=0, source_entity=777, card_id=DECK[1], ability_id="ability-beta", cost=3.0),
     )
     rows = tuple(
         {
@@ -476,20 +339,13 @@ def test_candidate_uid_rebinds_reordered_ability_to_exact_source() -> None:
         for index, entity in enumerate(entities)
     )
     candidates = _candidates(catalog, rows)
-    sequence = _sequence(
-        candidates,
-        selected_rows=(1,),
-        target_cells=(-1,),
-        offset_bins=(0,),
-    )
+    sequence = _sequence(candidates, selected_rows=(1,), target_cells=(-1,), offset_bins=(0,))
     permutation = torch.tensor([1, 0])
     reordered_values = {}
     for item in fields(candidates):
         value = getattr(candidates, item.name)
         reordered_values[item.name] = (
-            value.index_select(1, permutation)
-            if value.ndim >= 2 and value.shape[1] == 2
-            else value
+            value.index_select(1, permutation) if value.ndim >= 2 and value.shape[1] == 2 else value
         )
     reordered = ActionCandidatesV4(**reordered_values)
 
@@ -519,38 +375,18 @@ def test_mirror_keeps_visible_native_slot_and_effective_semantics_separate() -> 
         catalog,
         (
             _deploy_row(
-                catalog,
-                card_id=MIRROR_CARD_ID,
-                effective_card_id=copied,
-                hand_slot=0,
-                cost=mirror_cost,
-                own_card_row=0,
+                catalog, card_id=MIRROR_CARD_ID, effective_card_id=copied, hand_slot=0, cost=mirror_cost, own_card_row=0
             ),
         ),
     )
-    cell = int(
-        target_cell_from_xy(
-            torch.tensor([9]),
-            torch.tensor([10]),
-            width=18,
-            height=32,
-        )[0]
-    )
-    sequence = _sequence(
-        candidates,
-        selected_rows=(0,),
-        target_cells=(cell,),
-        offset_bins=(0,),
-    )
+    cell = int(target_cell_from_xy(torch.tensor([9]), torch.tensor([10]), width=18, height=32)[0])
+    sequence = _sequence(candidates, selected_rows=(0,), target_cells=(cell,), offset_bins=(0,))
 
     compound = decode_action_sequence_v4(
         sequence,
         candidates,
         row=0,
-        observation=_observation(
-            deck=mirror_deck,
-            mirror_effective_card_id=copied,
-        ),
+        observation=_observation(deck=mirror_deck, mirror_effective_card_id=copied),
         catalog=catalog,
         deck=mirror_deck,
         card_costs=CARD_COSTS,
@@ -600,9 +436,7 @@ def test_delay_aware_legality_respects_the_inference_delay_cap() -> None:
     config = replace(ModelConfigV4(), delay_aware_legality=True)
     candidates = _delay_aware_candidates(3.95)
     cap = torch.tensor([True, False, False, False, False])
-    shadow = ShadowCandidateLegality(
-        candidates, config, elixir_multiplier=1.0, allowed_delay_bins=cap
-    )
+    shadow = ShadowCandidateLegality(candidates, config, elixir_multiplier=1.0, allowed_delay_bins=cap)
     # Affordable only from bin 3, but sampling is capped at bin 0: no candidate.
     assert shadow.candidate_mask()[0].tolist() == [False, False]
     # Forced evaluation (no cap) still scores the stored action.
@@ -619,13 +453,7 @@ def test_delay_aware_legality_reserves_the_first_micro_action_cost() -> None:
     first_bin = shadow.delay_offset_mask(step=0, candidate_index=torch.tensor([0]))
     assert first_bin[0].tolist() == [True, True, True, True, True]
 
-    shadow.apply(
-        torch.tensor([True]),
-        torch.tensor([0]),
-        torch.tensor([0]),
-        torch.tensor([0]),
-        step=0,
-    )
+    shadow.apply(torch.tensor([True]), torch.tensor([0]), torch.tensor([0]), torch.tensor([0]), step=0)
     # 7.9 - 4.0 = 3.9 left; the second 4-cost play needs bin 2 at 3x regen.
     second = shadow.delay_offset_mask(step=1, candidate_index=torch.tensor([1]))
     assert second[0].tolist() == [False, False, True, True, True]
@@ -639,32 +467,15 @@ def test_mirror_is_never_legal_as_the_second_micro_action() -> None:
     candidates = _candidates(
         catalog,
         (
+            _deploy_row(catalog, card_id=copied, hand_slot=1, cost=2.0, own_card_row=1),
             _deploy_row(
-                catalog,
-                card_id=copied,
-                hand_slot=1,
-                cost=2.0,
-                own_card_row=1,
-            ),
-            _deploy_row(
-                catalog,
-                card_id=MIRROR_CARD_ID,
-                effective_card_id=copied,
-                hand_slot=0,
-                cost=3.0,
-                own_card_row=0,
+                catalog, card_id=MIRROR_CARD_ID, effective_card_id=copied, hand_slot=0, cost=3.0, own_card_row=0
             ),
         ),
     )
     shadow = ShadowCandidateLegality(candidates, ModelConfigV4())
     assert shadow.candidate_mask()[0].tolist() == [True, True]
 
-    shadow.apply(
-        torch.tensor([True]),
-        torch.tensor([0]),
-        torch.tensor([0]),
-        torch.tensor([0]),
-        step=0,
-    )
+    shadow.apply(torch.tensor([True]), torch.tensor([0]), torch.tensor([0]), torch.tensor([0]), step=0)
 
     assert shadow.candidate_mask()[0].tolist() == [False, False]

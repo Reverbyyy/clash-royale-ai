@@ -10,10 +10,15 @@ import pytest
 from native_runner.paths import PACKAGE_ROOT
 
 
-@pytest.mark.parametrize("source", [
-    "test_epoch_ring.cpp", "test_movement_event_json.cpp",
-    "test_tower_visibility_json.cpp", "test_visibility_runtime_telemetry_compile.cpp",
-])
+@pytest.mark.parametrize(
+    "source",
+    [
+        "test_epoch_ring.cpp",
+        "test_movement_event_json.cpp",
+        "test_tower_visibility_json.cpp",
+        "test_visibility_runtime_telemetry_compile.cpp",
+    ],
+)
 def test_epoch_ring_retention_and_original_wire_contract(tmp_path: Path, source: str) -> None:
     compiler = shutil.which("g++")
     if compiler is None:
@@ -21,8 +26,7 @@ def test_epoch_ring_retention_and_original_wire_contract(tmp_path: Path, source:
     probe = PACKAGE_ROOT / "probe"
     executable = tmp_path / (Path(source).stem + ".exe")
     subprocess.run(
-        [compiler, "-std=c++17", "-O2", str(probe / source), f"-I{probe}", "-o", str(executable)],
-        check=True,
+        [compiler, "-std=c++17", "-O2", str(probe / source), f"-I{probe}", "-o", str(executable)], check=True
     )
     output = subprocess.check_output([str(executable)]).replace(b"\r\n", b"\n")
     # Captured before refactoring: ring overflow/epochs/future ticks, nullable

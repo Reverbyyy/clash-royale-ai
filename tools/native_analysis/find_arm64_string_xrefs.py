@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Find simple ARM64 ADRP/ADD references to literal strings."""
+
 from __future__ import annotations
+
 import argparse
 from pathlib import Path
+
 import lief
-from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
 
 
 def fileoff_to_va(binary, off: int):
@@ -50,7 +53,7 @@ def main() -> int:
             start = off + 1
         print(f"\npattern {pattern!r}: {len(found)} literal matches")
         for off, va in found[:20]:
-            print(f"  fileoff=0x{off:x} va=0x{va:x} page=0x{va & ~0xfff:x} low=0x{va & 0xfff:x}")
+            print(f"  fileoff=0x{off:x} va=0x{va:x} page=0x{va & ~0xFFF:x} low=0x{va & 0xFFF:x}")
     if not targets:
         return 0
     md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
@@ -73,12 +76,14 @@ def main() -> int:
                 if page not in targets:
                     continue
                 reg = op_str.split(",", 1)[0].strip()
-                for _, _, next_mnemonic, next_op in insns[index + 1:index + 1 + args.window]:
+                for _, _, next_mnemonic, next_op in insns[index + 1 : index + 1 + args.window]:
                     if next_mnemonic == "add" and next_op.replace(" ", "").startswith(f"{reg},{reg},#"):
                         low = imm(next_op)
                         for pattern, off, va in targets[page]:
                             if low == (va & 0xFFF):
-                                print(f"  xref {pattern!r}: adrp=0x{address:x} add_target=0x{address:x} page=0x{page:x} string_va=0x{va:x}")
+                                print(
+                                    f"  xref {pattern!r}: adrp=0x{address:x} add_target=0x{address:x} page=0x{page:x} string_va=0x{va:x}"
+                                )
     return 0
 
 

@@ -9,12 +9,12 @@ new catalog line never requires disabling integrity checks.
 """
 
 import argparse
-from dataclasses import fields, is_dataclass
-from collections.abc import Mapping
-from enum import Enum
 import hashlib
 import json
 import os
+from collections.abc import Mapping
+from dataclasses import fields, is_dataclass
+from enum import Enum
 from pathlib import Path
 
 
@@ -52,17 +52,16 @@ def main() -> None:
         help="bootstrap a new release: write the compiled facts and a manifest that describes them",
     )
     parser.add_argument(
-        "--source-root",
-        type=Path,
-        help="csv_logic directory for --emit-release (defaults to workspace discovery)",
+        "--source-root", type=Path, help="csv_logic directory for --emit-release (defaults to workspace discovery)"
     )
     args = parser.parse_args()
     os.environ["CR_WORKSPACE_ROOT"] = str(args.workspace.resolve())
     os.environ["CR_COMPETITIVE_DATA_ROOT"] = str(args.output.resolve())
 
     from native_runner.contracts import content_hash
-    from .card_specs import build_card_catalog, discover_card_source
+
     from .card_logic import build_static_card_logic_catalog
+    from .card_specs import build_card_catalog, discover_card_source
     from .effect_catalog import build_effect_catalog
     from .projectile_catalog import build_projectile_catalog
 
@@ -101,18 +100,16 @@ def main() -> None:
         write(name, value.to_dict(), contract=True)
 
     # Runtime form compatibility initialization can now read the four base files.
-    from .catalog import CardCatalogV1, AbilityCatalogV1, EntityArchetypeCatalogV1, normal_mode_card_specs
-    from .mechanics import EffectSemanticCatalogV1, MechanicProfileCatalogV1
     from .card_features import build_card_feature_rows
+    from .catalog import AbilityCatalogV1, CardCatalogV1, EntityArchetypeCatalogV1, normal_mode_card_specs
+    from .mechanics import EffectSemanticCatalogV1, MechanicProfileCatalogV1
 
     specs = normal_mode_card_specs(cards.by_id, require_frozen_baseline=manifest is not None)
     card_catalog = CardCatalogV1.from_card_spec_catalog(
         cards, static_logic=logic, require_frozen_baseline=manifest is not None
     )
     abilities = AbilityCatalogV1.from_card_spec_catalog(cards, require_frozen_baseline=manifest is not None)
-    entities = EntityArchetypeCatalogV1.from_card_specs(
-        specs, static_logic=logic, projectile_catalog=projectiles
-    )
+    entities = EntityArchetypeCatalogV1.from_card_specs(specs, static_logic=logic, projectile_catalog=projectiles)
     semantic_effects = EffectSemanticCatalogV1.from_native_catalog(
         specs, static_logic=logic, native_effect_catalog=effects
     )
@@ -133,9 +130,11 @@ def main() -> None:
         effect_catalog=semantic_effects,
         mechanic_profile_catalog=mechanics,
     )
-    input_catalog_ids = {
-        k: v.catalog_id for k, v in (("card_logic", logic), ("effects", effects), ("projectiles", projectiles))
-    } if manifest is None else {k: manifest["files"][k]["content_hash"] for k in ("card_logic", "effects", "projectiles")}
+    input_catalog_ids = (
+        {k: v.catalog_id for k, v in (("card_logic", logic), ("effects", effects), ("projectiles", projectiles))}
+        if manifest is None
+        else {k: manifest["files"][k]["content_hash"] for k in ("card_logic", "effects", "projectiles")}
+    )
     model = {
         "schema": "competitive-model-catalogs.v1",
         "source_release": cards.source_release,
@@ -179,9 +178,7 @@ def main() -> None:
         "case_scope_id": compatibility.get("case_scope_id"),
         "form_evidence_sha256": None,
     }
-    files = {
-        name: {"sha256": meta["sha256"], "bytes": meta["bytes"]} for name, meta in sorted(emitted.items())
-    }
+    files = {name: {"sha256": meta["sha256"], "bytes": meta["bytes"]} for name, meta in sorted(emitted.items())}
     for name, value in (
         ("card_specs", cards),
         ("card_logic", logic),

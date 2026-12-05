@@ -6,11 +6,7 @@ import pytest
 
 from native_runner.card_logic import build_static_card_logic_catalog
 from native_runner.contracts import ContractError
-from native_runner.effect_catalog import (
-    NativeEffectCatalogV1,
-    NativeEffectDefinitionV1,
-    build_effect_catalog,
-)
+from native_runner.effect_catalog import NativeEffectCatalogV1, NativeEffectDefinitionV1, build_effect_catalog
 
 
 def _catalog():
@@ -18,11 +14,7 @@ def _catalog():
 
 
 def _application(effect, source_node_id: str):
-    return next(
-        item
-        for item in effect.application_sources
-        if item["source_node_id"] == source_node_id
-    )
+    return next(item for item in effect.application_sources if item["source_node_id"] == source_node_id)
 
 
 def test_all_static_buffs_have_exact_uint32_global_ids() -> None:
@@ -54,10 +46,7 @@ def test_all_static_buffs_have_exact_uint32_global_ids() -> None:
         assert all(effect.mechanic_evidence.values())
         if effect.effect_name in registry["buff_entries"]:
             assert effect.global_id_strategy == "explicit_oldformat_registry"
-            assert (
-                effect.buff_global_id
-                == registry["buff_entries"][effect.effect_name]
-            )
+            assert effect.buff_global_id == registry["buff_entries"][effect.effect_name]
         else:
             assert effect.global_id_strategy == "fnv1a_type_name"
 
@@ -76,9 +65,7 @@ def test_inline_void_buffs_have_exact_runtime_identity_and_provenance() -> None:
         assert "periodic_damage" in effect.mechanic_tags
         assert effect.modifiers["DamagePerSecond"] > 0
         application = _application(effect, "AEO.DarkMagicAOE")
-        assert application["field_path"].startswith(
-            "OnStartingAction.SubActions[1].OnDetectedUnitActionList["
-        )
+        assert application["field_path"].startswith("OnStartingAction.SubActions[1].OnDetectedUnitActionList[")
         assert application["field_path"].endswith("].SpawnData")
         assert application["application_kind"] == "action_spawn_buff"
         assert application["parameters"]["SpawnType"] == "BuffType"
@@ -86,13 +73,9 @@ def test_inline_void_buffs_have_exact_runtime_identity_and_provenance() -> None:
 
     # These current normal-mode effects are constructed by native mechanics
     # without a string applicator edge, but still have exact static Buff IDs.
-    assert effects[
-        "Hunter_EV1_bear_trap_snare_no_effect"
-    ].buff_global_id == 2_180_748_724
+    assert effects["Hunter_EV1_bear_trap_snare_no_effect"].buff_global_id == 2_180_748_724
     assert effects["RageDummyBuff"].buff_global_id == 2_778_964_406
-    assert effects[
-        "Vines_Trap_Snare_No_Effect"
-    ].buff_global_id == 2_616_709_981
+    assert effects["Vines_Trap_Snare_No_Effect"].buff_global_id == 2_616_709_981
 
 
 def test_representative_effect_semantics_and_applicators_are_data_driven() -> None:
@@ -101,14 +84,8 @@ def test_representative_effect_semantics_and_applicators_are_data_driven() -> No
     assert effects["Freeze"].buff_global_id == 9_000_001
     assert effects["IceWizardSlowDown"].buff_global_id == 9_000_003
     assert effects["ZapFreeze"].buff_global_id == 9_000_004
-    assert (
-        effects["BabyDragon_EV1_wind_buff_negative"].buff_global_id
-        == 2_428_333_743
-    )
-    assert (
-        effects["GoblinDemolisher_ResetTargetBuff"].buff_global_id
-        == 3_263_358_259
-    )
+    assert effects["BabyDragon_EV1_wind_buff_negative"].buff_global_id == 2_428_333_743
+    assert effects["GoblinDemolisher_ResetTargetBuff"].buff_global_id == 3_263_358_259
 
     rage = effects["Rage"]
     assert {"haste", "rage"}.issubset(rage.mechanic_tags)
@@ -125,29 +102,17 @@ def test_representative_effect_semantics_and_applicators_are_data_driven() -> No
     slow = effects["IceWizardSlowDown"]
     assert "slow" in slow.mechanic_tags
     assert slow.modifiers["SpeedMultiplier"] == -30
-    assert (
-        _application(slow, "PROJECTILE.ice_wizardProjectile")["parameters"][
-            "BuffTime"
-        ]
-        == 2500
-    )
+    assert _application(slow, "PROJECTILE.ice_wizardProjectile")["parameters"]["BuffTime"] == 2500
 
     stun = effects["ZapFreeze"]
-    assert {"incapacitate", "stun", "attack_interrupt"}.issubset(
-        stun.mechanic_tags
-    )
+    assert {"incapacitate", "stun", "attack_interrupt"}.issubset(stun.mechanic_tags)
     electro_wizard_spawn = _application(stun, "AEO.ElectroWizardZap")
     assert electro_wizard_spawn["parameters"]["BuffTime"] == 500
-    assert (
-        electro_wizard_spawn["parameters"]["StatsTags"]["BuffTime"]
-        == "stun_duration"
-    )
+    assert electro_wizard_spawn["parameters"]["StatsTags"]["BuffTime"] == "stun_duration"
     electro_dragon = _application(stun, "PROJECTILE.ElectroDragonProjectile")
     assert electro_dragon["parameters"]["BuffTime"] == 500
     assert electro_dragon["parameters"]["AllowResetTarget"] is True
-    assert "boolean_default=1" in " ".join(
-        electro_dragon["parameter_provenance"]["AllowResetTarget"]
-    )
+    assert "boolean_default=1" in " ".join(electro_dragon["parameter_provenance"]["AllowResetTarget"])
 
     reset_target = effects["GoblinDemolisher_ResetTargetBuff"]
     assert "target_lock_control" in reset_target.mechanic_tags
@@ -159,21 +124,12 @@ def test_representative_effect_semantics_and_applicators_are_data_driven() -> No
     # two -100 fields still prove movement/spawn locks, but no longer prove
     # full incapacitation, and the record name alone cannot prove stun.
     ronin = effects["ronin_reflect_stun_buff"]
-    assert {"movement_lock", "slow", "spawn_lock"}.issubset(
-        ronin.mechanic_tags
-    )
-    assert {"attack_lock", "incapacitate", "stun"}.isdisjoint(
-        ronin.mechanic_tags
-    )
+    assert {"movement_lock", "slow", "spawn_lock"}.issubset(ronin.mechanic_tags)
+    assert {"attack_lock", "incapacitate", "stun"}.isdisjoint(ronin.mechanic_tags)
     assert ronin.modifiers["HitSpeedMultiplier"] == -95
     assert ronin.modifiers["SpeedMultiplier"] == -100
     assert ronin.modifiers["SpawnSpeedMultiplier"] == -100
-    assert (
-        _application(ronin, "ACTION.ronin_reflect_stun")["parameters"][
-            "SpawnTime"
-        ]
-        == 500
-    )
+    assert _application(ronin, "ACTION.ronin_reflect_stun")["parameters"]["SpawnTime"] == 500
 
     assert "invisibility" in effects["Invisibility"].mechanic_tags
     assert "periodic_damage" in effects["Poison"].mechanic_tags
@@ -189,10 +145,7 @@ def test_hero_ice_golem_final_blast_is_classified_from_action_graph() -> None:
     assert slow.modifiers["SpeedMultiplier"] == -30
 
     applications = tuple(
-        item
-        for item in slow.application_sources
-        if item["source_node_id"]
-        == "ACTION.IceGolemiteHero_Select_Slow_Buff"
+        item for item in slow.application_sources if item["source_node_id"] == "ACTION.IceGolemiteHero_Select_Slow_Buff"
     )
     assert {item["field_path"] for item in applications} == {
         "SubActions[0].SpawnData",
@@ -200,34 +153,23 @@ def test_hero_ice_golem_final_blast_is_classified_from_action_graph() -> None:
         "SubActions[2].SpawnData",
         "SubActions[3].SpawnData",
     }
-    assert all(
-        str(item["target_node_id"]).startswith(
-            "EXT.IceGolemiteHero_Slow_Buff_"
-        )
-        for item in applications
-    )
+    assert all(str(item["target_node_id"]).startswith("EXT.IceGolemiteHero_Slow_Buff_") for item in applications)
     triggers = {
         (trigger["source_node_id"], trigger["field_path"])
         for item in applications
         for trigger in item["trigger_sources"]
     }
-    assert (
-        "AEO.IceGolemiteHero_Freeze_AEO",
-        "OnHitAction",
-    ) in triggers
+    assert ("AEO.IceGolemiteHero_Freeze_AEO", "OnHitAction") in triggers
 
     # Freeze-named assets remain in the source pack, but the final AEO invokes
     # the slow selector.  The orphaned freeze selector has no final-AEO trigger.
     freeze_selector_applications = tuple(
         item
         for item in effects["Freeze"].application_sources
-        if item["source_node_id"]
-        == "ACTION.IceGolemiteHero_Select_Freeze_Buff"
+        if item["source_node_id"] == "ACTION.IceGolemiteHero_Select_Freeze_Buff"
     )
     assert freeze_selector_applications
-    assert all(
-        not item["trigger_sources"] for item in freeze_selector_applications
-    )
+    assert all(not item["trigger_sources"] for item in freeze_selector_applications)
 
 
 def test_buff_base_inheritance_is_explicit_and_lossless() -> None:
@@ -244,42 +186,24 @@ def test_buff_base_inheritance_is_explicit_and_lossless() -> None:
 def test_runtime_join_preserves_authoritative_identity_and_fails_closed() -> None:
     catalog = _catalog()
     resolved = catalog.resolve_runtime_effect(
-        {
-            "name": "Rage",
-            "buffGlobalId": 9_000_000,
-            "remainingMs": 1450,
-            "sourceEntityKey": [0, 12, 0],
-        }
+        {"name": "Rage", "buffGlobalId": 9_000_000, "remainingMs": 1450, "sourceEntityKey": [0, 12, 0]}
     )
     assert resolved["definitionStatus"] == "resolved"
     assert resolved["effectNodeId"] == "BUFF.Rage"
     assert resolved["runtimeIdentity"]["remainingMs"] == 1450
     assert resolved["joinKey"] == "BUFF.buff_global_id+name"
-    assert (
-        resolved["provenance"]["staticIdentity"]
-        == "explicit_oldformat_registry"
-    )
+    assert resolved["provenance"]["staticIdentity"] == "explicit_oldformat_registry"
     assert resolved["provenance"]["runtimeIdentity"].startswith("authoritative")
 
     mismatch = catalog.resolve_runtime_effect(
-        {
-            "name": "Rage",
-            "buffGlobalId": 9_000_001,
-            "remainingMs": 50,
-            "sourceEntityKey": None,
-        }
+        {"name": "Rage", "buffGlobalId": 9_000_001, "remainingMs": 50, "sourceEntityKey": None}
     )
     assert mismatch["definitionStatus"] == "identity_mismatch"
     assert "effectNodeId" not in mismatch
     assert mismatch["provenance"]["staticSemantics"].startswith("unavailable")
 
     unknown = catalog.resolve_runtime_effect(
-        {
-            "name": "FuturePatchBuff",
-            "buffGlobalId": 99_999_999,
-            "remainingMs": 50,
-            "sourceEntityKey": None,
-        }
+        {"name": "FuturePatchBuff", "buffGlobalId": 99_999_999, "remainingMs": 50, "sourceEntityKey": None}
     )
     assert unknown["definitionStatus"] == "unresolved"
     assert "mechanicTags" not in unknown
@@ -296,23 +220,13 @@ def test_runtime_join_preserves_authoritative_identity_and_fails_closed() -> Non
     assert high_bit["provenance"]["staticIdentity"] == "fnv1a_type_name"
 
     non_expiring = catalog.resolve_runtime_effect(
-        {
-            "name": "Invisibility",
-            "buffGlobalId": 9_000_009,
-            "remainingMs": -1,
-            "sourceEntityKey": None,
-        }
+        {"name": "Invisibility", "buffGlobalId": 9_000_009, "remainingMs": -1, "sourceEntityKey": None}
     )
     assert non_expiring["runtimeIdentity"]["remainingMs"] == -1
 
     with pytest.raises(ContractError, match="global ID is invalid"):
         catalog.resolve_runtime_effect(
-            {
-                "name": "FuturePatchBuff",
-                "buffGlobalId": 0x1_0000_0000,
-                "remainingMs": 50,
-                "sourceEntityKey": None,
-            }
+            {"name": "FuturePatchBuff", "buffGlobalId": 0x1_0000_0000, "remainingMs": 50, "sourceEntityKey": None}
         )
 
 
@@ -323,10 +237,7 @@ def test_effect_catalog_round_trip_is_canonical(tmp_path) -> None:
     assert restored.to_json() == catalog.to_json()
     assert restored.catalog_id == catalog.catalog_id
     assert restored.by_global_id[9_000_004].effect_name == "ZapFreeze"
-    assert (
-        restored.by_global_id[2_428_333_743].effect_name
-        == "BabyDragon_EV1_wind_buff_negative"
-    )
+    assert restored.by_global_id[2_428_333_743].effect_name == "BabyDragon_EV1_wind_buff_negative"
 
 
 def test_buff_global_id_integrity_fails_closed() -> None:
@@ -346,10 +257,7 @@ def test_buff_global_id_integrity_fails_closed() -> None:
             card_logic_catalog_id=catalog.card_logic_catalog_id,
             criteria_version=catalog.criteria_version,
             global_id_registry=catalog.global_id_registry,
-            effects=tuple(
-                bad_explicit if item.effect_name == "Rage" else item
-                for item in catalog.effects
-            ),
+            effects=tuple(bad_explicit if item.effect_name == "Rage" else item for item in catalog.effects),
         )
 
     bad_mapping = hashed.to_dict()

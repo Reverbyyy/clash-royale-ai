@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import gzip
 import hashlib
 import json
 import os
-from pathlib import Path
 import time
-from typing import Any, Mapping, TYPE_CHECKING
 import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from ..contracts import EpisodeConfigV1
 from ..snapshot import SnapshotOperationV1
@@ -97,7 +98,7 @@ class TrainingReplayV1:
         return payload
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "TrainingReplayV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> TrainingReplayV1:
         data = dict(value)
         expected = data.pop("content_sha256", None)
         if data.get("version") != TRAINING_REPLAY_VERSION:
@@ -124,7 +125,7 @@ class TrainingReplayV1:
         return replay
 
     @classmethod
-    def load(cls, path: str | os.PathLike[str]) -> "TrainingReplayV1":
+    def load(cls, path: str | os.PathLike[str]) -> TrainingReplayV1:
         source = Path(path)
         payload = source.read_bytes()
         if payload.startswith(b"\x1f\x8b"):
@@ -157,7 +158,7 @@ class TrainingReplayV1:
 
 
 def capture_training_replay(
-    environment: "BattleEnvV1",
+    environment: BattleEnvV1,
     *,
     completed_match_index: int,
     worker_id: int,

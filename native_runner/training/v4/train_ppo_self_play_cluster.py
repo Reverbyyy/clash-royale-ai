@@ -3,19 +3,20 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import asdict, replace
 import gc
 import json
 import math
 import os
-from pathlib import Path
 import random
 import socket
 import time
 import uuid
-from typing import Any, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import asdict, replace
+from pathlib import Path
 from queue import Empty, Queue
+from typing import Any
 
 import torch
 import torch.distributed as dist
@@ -28,7 +29,6 @@ from .config import ModelConfigV4
 from .deck_pool import DeckIdentityV4, DeckPoolManifestV4
 from .decoding import ShadowCandidateLegality, elixir_multiplier_from_match_scalars
 from .distributed_ppo import distributed_ppo_update_v4
-from .ppo_expert_bc import HogExpertSamplerV4, distributed_expert_bc_update_v4, expert_bc_contract_v4
 from .factory import build_production_model_v4
 from .league import PolicyLeagueV4
 from .matchmaking import (
@@ -45,9 +45,9 @@ from .matchmaking import (
 from .model import UniversalCardPolicyV4
 from .policy_session import config_from_contract, resolve_checkpoint_release
 from .ppo import PPOConfigV4, StoredRolloutV4
+from .ppo_expert_bc import HogExpertSamplerV4, distributed_expert_bc_update_v4, expert_bc_contract_v4
 from .ppo_runtime import ppo_environment_config_v4, ppo_ruleset_id_v4, validate_reward_parameters_v4
 from .tensors import GATE_ACT, GATE_WAIT
-
 
 DEFAULT_GATE_TEMPERATURE_START = 0.20
 DEFAULT_GATE_TEMPERATURE_END = 0.20
@@ -99,9 +99,7 @@ def _rollout_behavior_counts(rollout: StoredRolloutV4, model: UniversalCardPolic
             time_record = getattr(observation, "time", None)
             raw_multiplier = getattr(time_record, "elixir_multiplier", None) if time_record is not None else None
             multiplier = (
-                float(raw_multiplier)
-                if raw_multiplier is not None and math.isfinite(float(raw_multiplier))
-                else 1.0
+                float(raw_multiplier) if raw_multiplier is not None and math.isfinite(float(raw_multiplier)) else 1.0
             )
         shadow = ShadowCandidateLegality(observation.candidates, model.config, elixir_multiplier=multiplier)
         legal_act = shadow.candidate_mask().any(dim=-1).cpu()
@@ -354,13 +352,12 @@ def _batch_wandb_metrics(
 
     report_metrics = _wandb_report_metrics(reports)
     for key, value in report_metrics.items():
-        if key.startswith("performance/vs_"):
-            result[f"batch_{key}"] = value
-        elif key.startswith("performance/by_deck_mix/"):
-            result[f"batch_{key}"] = value
-        elif key.startswith("performance/scoreline/"):
-            result[f"batch_{key}"] = value
-        elif key in ("performance/average_game_seconds", "performance/overtime_rate"):
+        if (
+            key.startswith("performance/vs_")
+            or key.startswith("performance/by_deck_mix/")
+            or key.startswith("performance/scoreline/")
+            or key in ("performance/average_game_seconds", "performance/overtime_rate")
+        ):
             result[f"batch_{key}"] = value
     result["batch_performance/completed_games"] = len(reports)
     king_owners = [
@@ -1221,12 +1218,8 @@ def main() -> int:
 
     # The checkpoint contract is authoritative: a 16.635 checkpoint needs the
     # 16.635 catalogs and its own observation schema, not the pinned default.
-    checkpoint_release, checkpoint_model_config = _checkpoint_policy_identity(
-        args.resume_checkpoint or args.checkpoint
-    )
-    current_model = build_production_model_v4(
-        device=device, config=checkpoint_model_config, release=checkpoint_release
-    )
+    checkpoint_release, checkpoint_model_config = _checkpoint_policy_identity(args.resume_checkpoint or args.checkpoint)
+    current_model = build_production_model_v4(device=device, config=checkpoint_model_config, release=checkpoint_release)
     # Actor batches and learner ACT batches have different row groupings.
     # BF16 location logits are unusually sensitive to those GEMM/conv shapes,
     # so keep this small head in FP32 while the rest of PPO remains autocast.

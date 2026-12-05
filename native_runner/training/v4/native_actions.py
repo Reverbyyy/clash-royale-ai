@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
-from typing import Any, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
 
 from ...contracts import ActionV1, ObservationV1, TargetKind
 from ..card_features import HERO_FORM_TO_BASE_CARD
-
 
 NATIVE_TICK_MS = 50
 MIRROR_CARD_ID = 28_000_006

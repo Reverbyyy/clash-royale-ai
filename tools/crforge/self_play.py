@@ -132,12 +132,7 @@ from native_runner.training.v4.checkpoint import save_actor_critic_checkpoint
 from native_runner.training.v4.factory import deck_roles_from_form_availability, production_semantic_bundle
 from native_runner.training.v4.policy_session import load_policy_v4
 from native_runner.training.v4.tensorizer import UniversalObservationTensorizerV4
-from native_runner.training.v4.tensors import (
-    GATE_ACT,
-    TARGET_GRID,
-    ActionSequenceV4,
-    RecurrentPolicyStateV4,
-)
+from native_runner.training.v4.tensors import GATE_ACT, TARGET_GRID, ActionSequenceV4, RecurrentPolicyStateV4
 
 LEARNER_DECK = (27000008, 27000006, 26000001, 26000000, 26000010, 26000084, 28000000, 28000011)
 LEARNER_FORMS = (0, 1, 1, 2, 0, 0, 0, 0)
@@ -988,17 +983,11 @@ def main(argv: list[str] | None = None) -> int:
                         )
                     elif args.greedy:
                         output = model.act(
-                            stacked.to_model_input(device),
-                            state,
-                            episode_start=episode_start,
-                            validate=validate_rows,
+                            stacked.to_model_input(device), state, episode_start=episode_start, validate=validate_rows
                         )
                     else:
                         output = model.sample_for_ppo_rollout(
-                            stacked.to_model_input(device),
-                            state,
-                            episode_start=episode_start,
-                            validate=validate_rows,
+                            stacked.to_model_input(device), state, episode_start=episode_start, validate=validate_rows
                         )
                 state = output.next_state
                 if device.type == "cuda":
@@ -1045,9 +1034,7 @@ def main(argv: list[str] | None = None) -> int:
                         plan = decoders[seat].decode(batch, sequence, candidates, seat=seat, tables=tables)
                         decode_only_ms += (time.perf_counter() - decode_started) * 1000.0
                         record_started = time.perf_counter()
-                        rows[seat].record_action(
-                            sequence, stacks[seat], validate=not args.no_validate, tables=tables
-                        )
+                        rows[seat].record_action(sequence, stacks[seat], validate=not args.no_validate, tables=tables)
                         record_ms += (time.perf_counter() - record_started) * 1000.0
                         played = plan.actions > 0
                         if played.any() and not bool(plan.masked[played].all()):
@@ -1194,9 +1181,7 @@ def main(argv: list[str] | None = None) -> int:
                         # segment's update in the worker.  The next segment
                         # collects while it runs.
                         boundary = overlap.submit(
-                            rollout,
-                            segment=segment,
-                            expected_policy_state_id=str(segment_policy_state_id),
+                            rollout, segment=segment, expected_policy_state_id=str(segment_policy_state_id)
                         )
                         boundary_wall = float(boundary["boundary_wall_s"])
                         state = trainer.boundary_state(state, rows=args.count * len(seats))
@@ -1435,8 +1420,7 @@ def main(argv: list[str] | None = None) -> int:
                 continued = (
                     None
                     if checkpoint_info is None
-                    else int(checkpoint_info["update_step"])
-                    == int(resume_state.update_step) + trainer.updates_this_run
+                    else int(checkpoint_info["update_step"]) == int(resume_state.update_step) + trainer.updates_this_run
                 )
                 resume_block = {
                     **resume_state.as_dict(),
@@ -1456,7 +1440,9 @@ def main(argv: list[str] | None = None) -> int:
                 "partial_wave_segments_flushed": flushed_partial_wave,
                 "checkpoint": checkpoint_info,
                 "resume": resume_block,
-                "pipeline": None if pipeline_block is None else {
+                "pipeline": None
+                if pipeline_block is None
+                else {
                     key: pipeline_block[key]
                     for key in (
                         "collection_identity_checks",
@@ -1478,13 +1464,12 @@ def main(argv: list[str] | None = None) -> int:
             # Stop the profiler before the artifact is assembled: the loop is the
             # measurement, not the JSON.
             profiler.disable()
-        profile_summary = (
-            None if profiler is None else _profile_summary(profiler, decisions=totals["decisions"])
-        )
+        profile_summary = None if profiler is None else _profile_summary(profiler, decisions=totals["decisions"])
         artifact = {
             "schema": "crforge-self-play.v3",
             "measured": time.strftime("%Y-%m-%dT%H:%M:%S"),
-            "collection_profile": profile_summary,            "shape": {
+            "collection_profile": profile_summary,
+            "shape": {
                 "count": args.count,
                 "segments": args.segments,
                 "decisions_per_segment": args.decisions_per_segment,
@@ -1611,9 +1596,7 @@ def main(argv: list[str] | None = None) -> int:
                 "pipeline_pass": (
                     True
                     if pipeline_block is None
-                    else bool(
-                        pipeline_block["collection_identity_unchanged"] and pipeline_block["weights_verified"]
-                    )
+                    else bool(pipeline_block["collection_identity_unchanged"] and pipeline_block["weights_verified"])
                 ),
                 "pass": (
                     rejected == 0
@@ -1625,10 +1608,7 @@ def main(argv: list[str] | None = None) -> int:
                     and training["pass"]
                     and (
                         pipeline_block is None
-                        or bool(
-                            pipeline_block["collection_identity_unchanged"]
-                            and pipeline_block["weights_verified"]
-                        )
+                        or bool(pipeline_block["collection_identity_unchanged"] and pipeline_block["weights_verified"])
                     )
                 ),
             },

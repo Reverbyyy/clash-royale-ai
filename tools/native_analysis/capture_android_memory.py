@@ -6,15 +6,15 @@ MuMu's Android 15 image exits this client when Frida is present, while the
 rooted x86_64 lobby remains readable.  The output is a sparse file whose
 offsets match the module's on-disk ELF offsets, plus the observed map table.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import re
 import subprocess
 import tempfile
-
+from pathlib import Path
 
 MAP_RE = re.compile(
     r"^(?P<start>[0-9a-f]+)-(?P<end>[0-9a-f]+)\s+"
@@ -23,9 +23,7 @@ MAP_RE = re.compile(
 
 
 def adb(adb_path: str, serial: str, *args: str, check: bool = True) -> str:
-    result = subprocess.run(
-        [adb_path, "-s", serial, *args], capture_output=True, check=False
-    )
+    result = subprocess.run([adb_path, "-s", serial, *args], capture_output=True, check=False)
     output = (result.stdout + result.stderr).decode("utf-8", errors="replace")
     if check and result.returncode:
         raise RuntimeError(output.strip() or f"adb failed with exit code {result.returncode}")
@@ -61,8 +59,7 @@ def main() -> int:
     parser.add_argument("--package", default="com.supercell.clashroyale")
     parser.add_argument("--module", default="libg.so")
     parser.add_argument(
-        "--scudo-classes",
-        help="comma-separated relative Scudo primary classes to capture (for example 1,2,15,16)",
+        "--scudo-classes", help="comma-separated relative Scudo primary classes to capture (for example 1,2,15,16)"
     )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
@@ -86,9 +83,9 @@ def main() -> int:
             raise ValueError("--scudo-classes requires [anon:scudo:primary] mappings")
         anchor = min(int(row["start"]) // 0x10000000 for row in primary)
         maps = [
-            row for row in maps
-            if row["path"] != "[anon:scudo:primary]"
-            or int(row["start"]) // 0x10000000 - anchor in wanted
+            row
+            for row in maps
+            if row["path"] != "[anon:scudo:primary]" or int(row["start"]) // 0x10000000 - anchor in wanted
         ]
     args.output.parent.mkdir(parents=True, exist_ok=True)
     if args.segments_dir:
@@ -114,7 +111,9 @@ def main() -> int:
                     local = args.segments_dir / f"segment-{index}-{int(row['start']):x}.bin"
                 else:
                     local = args.output.with_name(f".{args.output.name}.seg-{index}")
-                pull = subprocess.run([args.adb, "-s", args.serial, "pull", remote, str(local)], check=False, capture_output=True)
+                pull = subprocess.run(
+                    [args.adb, "-s", args.serial, "pull", remote, str(local)], check=False, capture_output=True
+                )
                 if pull.returncode:
                     row["capture_error"] = (pull.stdout + pull.stderr).decode("utf-8", errors="replace").strip()
                     continue
@@ -135,8 +134,7 @@ def main() -> int:
             local.unlink()
         args.output.write_bytes(image)
     args.output.with_suffix(args.output.suffix + ".maps.json").write_text(
-        json.dumps({"pid": pid, "module": args.module, "maps": maps}, indent=2) + "\n",
-        encoding="utf-8",
+        json.dumps({"pid": pid, "module": args.module, "maps": maps}, indent=2) + "\n", encoding="utf-8"
     )
     result = {"pid": pid, "module": args.module, "segments": len(maps), "output": str(args.output)}
     if not args.segments_dir:

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, Mapping, Sequence, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from native_runner.arena import native_building_footprint
 from native_runner.contracts import AbilitySpecV1, CardKind, CardSpecV1
@@ -95,7 +96,7 @@ ENTITY_FORM_TO_BASE_CARD: Mapping[int, int] = MappingProxyType(
 _FORWARD_LINEAR_SWEEP_PROJECTILES = frozenset({"LogProjectileRolling", "BarbLogProjectileRolling"})
 
 
-def level_11_value(spec: CardSpecV1, value: float | int | None, *, carrier_rarity: str | None = None) -> float | None:
+def level_11_value(spec: CardSpecV1, value: float | None, *, carrier_rarity: str | None = None) -> float | None:
     """Project one scalable base stat to tournament level 11.
 
     Native v15 uses integer truncation after applying the rarity multiplier.
@@ -142,7 +143,7 @@ class _LogicProjection:
     records: tuple[Mapping[str, Any], ...]
 
 
-def _numeric_sources(card_id: int, static_logic: "StaticCardLogicCatalogV1 | None") -> tuple[_NumericSource, ...]:
+def _numeric_sources(card_id: int, static_logic: StaticCardLogicCatalogV1 | None) -> tuple[_NumericSource, ...]:
     if static_logic is None:
         return ()
     card = next((item for item in static_logic.cards if int(item["card_id"]) == card_id), None)
@@ -173,13 +174,13 @@ def _numeric_records(sources: Sequence[_NumericSource]) -> tuple[Mapping[str, An
     return tuple(source.record for source in sources)
 
 
-def _card_logic_record(card_id: int, static_logic: "StaticCardLogicCatalogV1 | None") -> Mapping[str, Any] | None:
+def _card_logic_record(card_id: int, static_logic: StaticCardLogicCatalogV1 | None) -> Mapping[str, Any] | None:
     if static_logic is None:
         return None
     return next((card for card in static_logic.cards if int(card["card_id"]) == int(card_id)), None)
 
 
-def _reference_index(static_logic: "StaticCardLogicCatalogV1 | None") -> Mapping[str, tuple[Mapping[str, Any], ...]]:
+def _reference_index(static_logic: StaticCardLogicCatalogV1 | None) -> Mapping[str, tuple[Mapping[str, Any], ...]]:
     grouped: dict[str, list[Mapping[str, Any]]] = {}
     for reference in getattr(static_logic, "references", ()):
         if not isinstance(reference, Mapping):
@@ -202,7 +203,7 @@ def _reference_index(static_logic: "StaticCardLogicCatalogV1 | None") -> Mapping
 
 def _role_projection(
     card_id: int,
-    static_logic: "StaticCardLogicCatalogV1 | None",
+    static_logic: StaticCardLogicCatalogV1 | None,
     all_sources: Sequence[_NumericSource],
     reference_index: Mapping[str, tuple[Mapping[str, Any], ...]],
     *,
@@ -323,7 +324,7 @@ def _source_rarity(
 
 
 def _carrier_number(
-    source: _NumericSource, source_index: Mapping[str, _NumericSource], field_name: str, value: float | int
+    source: _NumericSource, source_index: Mapping[str, _NumericSource], field_name: str, value: float
 ) -> _CarrierNumber:
     return _CarrierNumber(
         value=float(value), rarity=_source_rarity(source, source_index), node_id=source.node_id, field_name=field_name
@@ -473,7 +474,7 @@ def _effect_duration_ms(spec: CardSpecV1, sources: Sequence[_NumericSource]) -> 
 
 
 def _matching_numeric_carrier(
-    card_id: int, sources: Sequence[_NumericSource], value: float | int | None, *keys: str
+    card_id: int, sources: Sequence[_NumericSource], value: float | None, *keys: str
 ) -> _CarrierNumber | None:
     if value is None:
         return None
@@ -681,7 +682,7 @@ def _reconcile_exact_number(card_id: int, label: str, inferred: float | None, ex
 def _ability_projection(
     card_id: int,
     exact_abilities: Sequence[AbilitySpecV1],
-    static_logic: "StaticCardLogicCatalogV1 | None",
+    static_logic: StaticCardLogicCatalogV1 | None,
     all_sources: Sequence[_NumericSource],
     reference_index: Mapping[str, tuple[Mapping[str, Any], ...]],
 ) -> _LogicProjection:
@@ -744,7 +745,7 @@ def _typed_secondary_damage_carrier(
 def build_card_feature_rows(
     card_specs: Mapping[int, CardSpecV1],
     *,
-    static_logic: "StaticCardLogicCatalogV1 | None" = None,
+    static_logic: StaticCardLogicCatalogV1 | None = None,
     ability_specs: (Mapping[str, AbilitySpecV1] | Sequence[AbilitySpecV1] | None) = None,
 ) -> Mapping[int, CardFeatureRow]:
     """Build fixed-semantics rows; no feature position depends on card type.

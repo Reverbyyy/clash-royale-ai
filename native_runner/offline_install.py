@@ -1,8 +1,9 @@
 """Install a locally built probe APK while retaining existing data on the device."""
 
 import argparse
+import hashlib
 import json
-from pathlib import Path
+import os
 import re
 import shlex
 import subprocess
@@ -10,8 +11,7 @@ import sys
 import tempfile
 import uuid
 import zipfile
-import hashlib
-import os
+from pathlib import Path
 
 from native_runner.apk_bundle import ApkBundle
 from native_runner.offline_build import PACKAGE, apk_matches_release, sha256, supported_engine
@@ -222,8 +222,7 @@ def check_original_game(device, apk, release=None):
         raise ValueError("Input APK does not carry the supported engine; supply the unmodified supported APK")
     if release.get("hook_port_status") not in (None, "verified"):
         raise ValueError(
-            f"Native hook port is not verified for {release.get('apk_version', 'this build')}; "
-            "check cannot pass yet"
+            f"Native hook port is not verified for {release.get('apk_version', 'this build')}; check cannot pass yet"
         )
     installed_paths, hashes, content = check_prepared_device(device, baseline_content(apk), bundle, release)
     if isinstance(installed_paths, str):

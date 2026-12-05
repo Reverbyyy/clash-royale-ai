@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import numpy as np
-import pytest
 
 from crforge_bridge.catalog import Catalog
 
@@ -14,7 +13,7 @@ _TOOL_DIR = Path(__file__).resolve().parents[2] / "tools" / "crforge"
 if str(_TOOL_DIR) not in sys.path:
     sys.path.insert(0, str(_TOOL_DIR))
 
-import encoder_spike  # noqa: E402  (the spike adds the simulator to sys.path)
+import encoder_spike
 
 
 def test_vectorized_and_per_lane_encoders_build_the_same_frame(crforge_runtime: None) -> None:
@@ -39,19 +38,13 @@ def test_vectorized_and_per_lane_encoders_build_the_same_frame(crforge_runtime: 
             setup1=setup,
         )
         vectorized = encoder_spike.VectorEncoder(vector, catalog)
-        per_lane = encoder_spike.PerLaneEncoder(
-            vector, catalog, encoder_spike._LazyJavaSchema()
-        )
+        per_lane = encoder_spike.PerLaneEncoder(vector, catalog, encoder_spike._LazyJavaSchema())
         spec = vectorized.frame_spec(4)
         vector_frame = encoder_spike.PolicyFrame(**spec)
         lane_frame = encoder_spike.PolicyFrame(**spec)
         # A few decisions so the entity set, hand and pending rows move.
         for _ in range(6):
-            vector.step(
-                encoder_spike.draw_actions(
-                    vector.masks, np.random.default_rng(7)
-                )
-            )
+            vector.step(encoder_spike.draw_actions(vector.masks, np.random.default_rng(7)))
         vectorized.encode(vector_frame)
         per_lane.encode(lane_frame, [0, 1, 2, 3])
 

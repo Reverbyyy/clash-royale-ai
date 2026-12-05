@@ -2,10 +2,8 @@
 
 import hashlib
 import importlib.util
-from pathlib import Path
 import zipfile
-
-import pytest
+from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / "tools/check_runtime_update.py"
 SPEC = importlib.util.spec_from_file_location("check_runtime_update", SCRIPT)
@@ -23,17 +21,9 @@ def test_verify_accepts_complete_matching_update(tmp_path):
     (tmp_path / "csv_logic/characters.toml").write_bytes(payload)
     (tmp_path / "fingerprint.json").write_bytes(b"fingerprint")
     report = check.verify(
-        tmp_path,
-        pinned={"csv_logic/characters.toml": digest(payload)},
-        fingerprint=digest(b"fingerprint"),
+        tmp_path, pinned={"csv_logic/characters.toml": digest(payload)}, fingerprint=digest(b"fingerprint")
     )
-    assert report == {
-        "ok": True,
-        "fingerprint_ok": True,
-        "pinned_files": 1,
-        "missing": [],
-        "mismatched": [],
-    }
+    assert report == {"ok": True, "fingerprint_ok": True, "pinned_files": 1, "missing": [], "mismatched": []}
 
 
 def test_verify_reports_missing_and_mismatched_files(tmp_path):
@@ -50,11 +40,7 @@ def test_verify_reports_missing_and_mismatched_files(tmp_path):
 
 
 def test_verify_requires_pinned_fingerprint(tmp_path):
-    report = check.verify(
-        tmp_path,
-        pinned={},
-        fingerprint=digest(b"fingerprint"),
-    )
+    report = check.verify(tmp_path, pinned={}, fingerprint=digest(b"fingerprint"))
     assert report["ok"] is False
     assert report["fingerprint_ok"] is False
 

@@ -9,12 +9,11 @@ derived record differently.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 import math
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from native_runner.contracts import ContractError
-
 
 _RELATIVE_OPERATORS = frozenset({"%", "+"})
 

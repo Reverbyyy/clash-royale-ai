@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
 import json
 import math
-from pathlib import Path
 import random
-from typing import Any, Mapping, Sequence
-
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any
 
 LEAGUE_SCHEMA_V4 = "v4-ppo-policy-league.v1"
 
@@ -56,7 +56,7 @@ class LeagueEntryV4:
         }
 
     @classmethod
-    def from_dict(cls, value: Mapping[str, Any]) -> "LeagueEntryV4":
+    def from_dict(cls, value: Mapping[str, Any]) -> LeagueEntryV4:
         return cls(
             checkpoint_id=str(value["checkpoint_id"]),
             checkpoint_path=str(value["checkpoint_path"]),
@@ -155,7 +155,7 @@ class PolicyLeagueV4:
         temporary.replace(destination)
 
     @classmethod
-    def from_dict(cls, value: Mapping[str, object]) -> "PolicyLeagueV4":
+    def from_dict(cls, value: Mapping[str, object]) -> PolicyLeagueV4:
         if value.get("schema") != LEAGUE_SCHEMA_V4:
             raise ValueError("unsupported V4 PPO policy league")
         rows = value.get("entries")
@@ -168,7 +168,7 @@ class PolicyLeagueV4:
         )
 
     @classmethod
-    def load(cls, path: str | Path) -> "PolicyLeagueV4":
+    def load(cls, path: str | Path) -> PolicyLeagueV4:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
         if not isinstance(raw, Mapping):
             raise ValueError("PPO policy league must be a JSON object")

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict, fields
 import json
 import time
+from dataclasses import asdict, fields
 from pathlib import Path
 
 import torch
@@ -56,9 +56,7 @@ def run_ai_duel(
     ruleset_manifest = None
     if native_profile is not None:
         ruleset_manifest = build_native_ruleset_manifest(
-            client_version=client_version,
-            catalog=bundle.native_card_catalog,
-            environment_config=environment_config,
+            client_version=client_version, catalog=bundle.native_card_catalog, environment_config=environment_config
         )
     combat_ring_hooks = bool(native_profile.get("combat_ring_hooks", False)) if native_profile else True
     if (ruleset_manifest is None or ruleset_manifest.config.get("engine") != "crforge") and combat_ring_hooks:
@@ -180,8 +178,11 @@ def run_ai_duel(
         return result
     except Exception as error:
         (artifact_dir / "result.json").write_text(
-            json.dumps({"error": str(error), "error_type": type(error).__name__,
-                        "terminated": False, "decisions": decisions}, indent=2), encoding="utf-8"
+            json.dumps(
+                {"error": str(error), "error_type": type(error).__name__, "terminated": False, "decisions": decisions},
+                indent=2,
+            ),
+            encoding="utf-8",
         )
         raise
     finally:

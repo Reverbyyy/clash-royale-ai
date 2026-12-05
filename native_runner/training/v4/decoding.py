@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 import hashlib
 import json
 import math
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import torch
@@ -13,24 +13,24 @@ from torch import Tensor
 
 from ...contracts import ActionKind, ActionV1, ObservationV1, TargetKind
 from ...perspective import PerspectiveTransformV1
+from .catalog import CardCatalogV1
+from .config import MATCH_SCALAR_NAMES, ModelConfigV4
 from .native_actions import (
-    DecodedActionSequenceV4,
     MIRROR_CARD_ID,
     NATIVE_TICK_MS,
+    DecodedActionSequenceV4,
     ability_runtime_contract,
     mirror_play_runtime_contract,
 )
-from .catalog import CardCatalogV1
-from .config import MATCH_SCALAR_NAMES, ModelConfigV4
 from .tensors import (
-    ActionCandidatesV4,
-    ActionSequenceV4,
     CANDIDATE_ABILITY,
     CANDIDATE_DEPLOY,
     GATE_ACT,
     GATE_WAIT,
     TARGET_GRID,
     TARGET_NONE,
+    ActionCandidatesV4,
+    ActionSequenceV4,
     target_xy_from_cell,
 )
 
@@ -633,9 +633,7 @@ def decode_action_sequence_v4(
     # (``config.delay_aware_legality``): each micro-action must be affordable
     # at its own touch bin, with the match multiplier the tensorizer exported.
     raw_multiplier = observation.time.elixir_multiplier
-    multiplier = (
-        float(raw_multiplier) if raw_multiplier is not None and math.isfinite(float(raw_multiplier)) else 1.0
-    )
+    multiplier = float(raw_multiplier) if raw_multiplier is not None and math.isfinite(float(raw_multiplier)) else 1.0
     shadow = ShadowCandidateLegality(candidates, actual, elixir_multiplier=multiplier)
     active_row = torch.zeros(candidates.mask.shape[0], dtype=torch.bool, device=candidates.mask.device)
     active_row[row] = True

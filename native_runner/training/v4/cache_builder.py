@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ProcessPoolExecutor, as_completed
-from dataclasses import asdict, replace
 import hashlib
-from itertools import islice
 import json
 import multiprocessing as mp
-from pathlib import Path
 import time
-from typing import Any, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import asdict, replace
+from itertools import islice
+from pathlib import Path
+from typing import Any
 
 import torch
 
@@ -26,10 +27,9 @@ from .cache import (
 )
 from .config import ModelConfigV4
 from .dataset import ParquetReplayStreamV4, ReplayPreflightV4
-from .factory import build_episode_tensorizers_v4, build_resident_collected_replay_batch_v4
 from .expert import replay_expert_actions, require_accepted_timeline, screen_expert_timeline
+from .factory import build_episode_tensorizers_v4, build_resident_collected_replay_batch_v4
 from .producer import ReplayProductionResultV4, produce_il_replay_batch
-
 
 IndexedPayload = tuple[int, Mapping[str, Any]]
 IndexedBatch = tuple[int, tuple[IndexedPayload, ...]]

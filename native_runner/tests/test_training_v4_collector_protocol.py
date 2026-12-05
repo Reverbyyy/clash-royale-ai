@@ -1,11 +1,13 @@
 """Replay production collector protocol and PPO updates without external engines."""
 
+import hashlib
+import threading
 from collections import defaultdict, deque
 from dataclasses import fields, is_dataclass
 from types import SimpleNamespace
-import hashlib
-import threading
+
 import torch
+
 from native_runner.tests.test_training_v4_model import _batch, _model
 from native_runner.training.v4 import async_cluster_self_play as collector
 
@@ -92,9 +94,7 @@ def collect_recorded_segments(monkeypatch, *, validate=False, dynamic_effects=Fa
     connection = RecordedConnection(packets)
     monkeypatch.setattr(collector.RemoteWorkerConnection, "connect", lambda *args, **kwargs: connection)
     monkeypatch.setattr(
-        collector,
-        "_persistent_rollout_graph_v4",
-        lambda *args, **kwargs: EagerGraph(validate, threads),
+        collector, "_persistent_rollout_graph_v4", lambda *args, **kwargs: EagerGraph(validate, threads)
     )
     monkeypatch.setattr(collector.os, "sched_getaffinity", lambda pid: {0}, raising=False)
     monkeypatch.setattr(collector.os, "sched_setaffinity", lambda pid, cpus: None, raising=False)

@@ -7,9 +7,10 @@ source-graph traversal. Card and Ability hashes reject a changed release.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Mapping, Sequence
+from typing import TYPE_CHECKING, Any
 
 from ..arena import native_building_footprint
 from ..contracts import AbilitySpecV1, CardKind, CardSpecV1
@@ -100,7 +101,7 @@ ENTITY_FORM_TO_BASE_CARD: Mapping[int, int] = MappingProxyType(
 )
 
 
-def level_11_value(spec: CardSpecV1, value: float | int | None, *, carrier_rarity: str | None = None) -> float | None:
+def level_11_value(spec: CardSpecV1, value: float | None, *, carrier_rarity: str | None = None) -> float | None:
     """Project one scalable base stat to tournament level 11.
 
     Native v15 uses integer truncation after applying the rarity multiplier.
@@ -288,7 +289,7 @@ def _require_compiled_abilities(
 def build_card_feature_rows(
     card_specs: Mapping[int, CardSpecV1],
     *,
-    static_logic: "StaticCardLogicCatalogV1 | None" = None,
+    static_logic: StaticCardLogicCatalogV1 | None = None,
     ability_specs: Mapping[str, AbilitySpecV1] | Sequence[AbilitySpecV1] | None = None,
 ) -> Mapping[int, CardFeatureRow]:
     """Load exact tournament-level feature facts for current competitive cards.

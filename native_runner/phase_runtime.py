@@ -9,10 +9,11 @@ or static AttackSequence evidence is absent.
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields
 from enum import Enum
 from types import MappingProxyType
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any
 
 from .contracts import (
     ATTACK_STATE_FIELDS,
@@ -24,7 +25,6 @@ from .contracts import (
     lean_contract_state,
     unknown_provenance,
 )
-
 
 PHASE_RUNTIME_SCHEMA = "native-phase-runtime.v1"
 EXACT_LIBG_SHA256 = "110aa2b5cac391c498645e072b0d88729428c2c2845e7e2737ca8ee979059783"
@@ -162,7 +162,7 @@ class PhaseRuntimeWindowV1:
         return _runtime_mapping(self, camel_case=True)
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "PhaseRuntimeWindowV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> PhaseRuntimeWindowV1:
         names = dict(_mapping_fields(cls, camel_case=True))
         if set(value) != set(names.values()) or value.get("version") != PHASE_RUNTIME_SCHEMA:
             raise PhaseRuntimeError("phase ring mapping does not match v1 schema")
@@ -736,9 +736,7 @@ def resolve_attack_runtime(raw: AttackRuntimeRaw) -> AttackRuntimeProjection:
         publish(name, getattr(ramp, attribute) if ramp is not None else None, derived, *origin, known=ramp is not None)
 
     if lean_contract_state():
-        state = construct_contract(
-            AttackStateV1, **values, provenance=unknown_provenance(ATTACK_STATE_FIELDS)
-        )
+        state = construct_contract(AttackStateV1, **values, provenance=unknown_provenance(ATTACK_STATE_FIELDS))
     else:
         state = AttackStateV1(
             **values,

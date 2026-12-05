@@ -1,17 +1,17 @@
 from __future__ import annotations
 
-from dataclasses import replace
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 import torch
 
-import native_runner.training.v4.cache_builder as cache_builder
 from native_runner.tests.test_training_v4_learning import _wait_actions
 from native_runner.tests.test_training_v4_model import _batch
+from native_runner.training.v4 import cache_builder
 from native_runner.training.v4.cache import (
     ILCacheChunkRefV1,
     _sanitize_legacy_illegal_expert_targets,
@@ -25,10 +25,7 @@ from native_runner.training.v4.cache import (
     write_il_cache_index,
     write_il_cache_shard,
 )
-from native_runner.training.v4.imitation import (
-    ILSequenceV4,
-    collate_padded_il_sequences,
-)
+from native_runner.training.v4.imitation import ILSequenceV4, collate_padded_il_sequences
 from native_runner.training.v4.producer import ReplayProductionResultV4
 from native_runner.training.v4.train_imitation_cache import (
     ReplayUnitV1,
@@ -53,42 +50,38 @@ def test_cache_partition_counts_rejected_source_rows_before_partitioning(tmp_pat
     replay_root.mkdir()
     payloads = [
         {"replay_tag": "empty", "events": []},
-        {"replay_tag": "accepted", "events": [{
-            "kind": "play_card", "replay_tick_20hz": 130,
-            "side": "team", "source_fields": {"data_i": 0},
-        }]},
+        {
+            "replay_tag": "accepted",
+            "events": [{"kind": "play_card", "replay_tick_20hz": 130, "side": "team", "source_fields": {"data_i": 0}}],
+        },
         {"replay_tag": "empty-second", "events": []},
     ]
-    parquet.write_table(arrow.table({
-        "replay_tag": [payload["replay_tag"] for payload in payloads],
-        "payload_json": [json.dumps(payload) for payload in payloads],
-    }), replay_root / "part-000000.parquet")
+    parquet.write_table(
+        arrow.table(
+            {
+                "replay_tag": [payload["replay_tag"] for payload in payloads],
+                "payload_json": [json.dumps(payload) for payload in payloads],
+            }
+        ),
+        replay_root / "part-000000.parquet",
+    )
 
     selected, labels = cache_builder._select_partition(
-        (tmp_path,), source_count=3, partition_index=0, partition_count=2,
+        (tmp_path,), source_count=3, partition_index=0, partition_count=2
     )
 
     assert [index for index, _ in selected] == [0, 2]
     assert [row["replay_tag"] for row in labels] == ["empty", "empty-second"]
-    assert [row["preflight_rejection_reason"] for row in labels] == [
-        "no_expert_actions", "no_expert_actions",
-    ]
+    assert [row["preflight_rejection_reason"] for row in labels] == ["no_expert_actions", "no_expert_actions"]
 
 
-def _sequence(
-    sequence_id: str,
-    returns: list[float],
-    *,
-    gate_loss_mask: torch.Tensor | None = None,
-) -> ILSequenceV4:
+def _sequence(sequence_id: str, returns: list[float], *, gate_loss_mask: torch.Tensor | None = None) -> ILSequenceV4:
     batch = _batch(batch_size=1).to_storage(float_dtype=torch.float16)
     steps = len(returns)
     return ILSequenceV4(
         observations=(batch,) * steps,
         actions=(_wait_actions(1),) * steps,
-        episode_start=torch.tensor(
-            [[step == 0] for step in range(steps)], dtype=torch.bool
-        ),
+        episode_start=torch.tensor([[step == 0] for step in range(steps)], dtype=torch.bool),
         valid_mask=torch.ones(steps, 1, dtype=torch.bool),
         returns=torch.tensor(returns, dtype=torch.float32)[:, None],
         gate_loss_mask=gate_loss_mask,
@@ -97,11 +90,7 @@ def _sequence(
     )
 
 
-def _result(
-    replay_tag: str,
-    owner0: ILSequenceV4,
-    owner1: ILSequenceV4,
-) -> ReplayProductionResultV4:
+def _result(replay_tag: str, owner0: ILSequenceV4, owner1: ILSequenceV4) -> ReplayProductionResultV4:
     return ReplayProductionResultV4(
         replay_tag=replay_tag,
         sequences=(owner0, owner1),
@@ -123,11 +112,7 @@ def test_legacy_cache_pocket_migration_restores_center_seam() -> None:
     placement[:, 0, 17:23, :7] = True
     placement[:, 1, 17:23, 11:] = True
     runtime = batch.candidates.runtime_features.clone()
-    candidates = replace(
-        batch.candidates,
-        placement=placement,
-        runtime_features=runtime,
-    )
+    candidates = replace(batch.candidates, placement=placement, runtime_features=runtime)
     migrated = replace(batch, candidates=candidates)
 
     _upgrade_legacy_pocket_placement(migrated)
@@ -137,20 +122,14 @@ def test_legacy_cache_pocket_migration_restores_center_seam() -> None:
     assert bool(migrated.candidates.placement[0, 1, 18, 9])
     assert not bool(migrated.candidates.placement[0, 1, 18, 8])
     expected = migrated.candidates.placement.to(torch.float32).mean(dim=(-2, -1))
-    torch.testing.assert_close(
-        migrated.candidates.runtime_features[:, :, 1],
-        expected,
-    )
+    torch.testing.assert_close(migrated.candidates.runtime_features[:, :, 1], expected)
 
 
 def test_legacy_cache_migration_drops_unrepresentable_target_without_leakage() -> None:
     batch = _batch(batch_size=1)
     placement = batch.candidates.placement.clone()
     placement[0, 1, 5, 6] = False
-    batch = replace(
-        batch,
-        candidates=replace(batch.candidates, placement=placement),
-    )
+    batch = replace(batch, candidates=replace(batch.candidates, placement=placement))
     actions = replace(
         _wait_actions(1),
         gate=torch.tensor([1]),
@@ -162,11 +141,7 @@ def test_legacy_cache_migration_drops_unrepresentable_target_without_leakage() -
     )
 
     gate_loss_mask = torch.ones(1, 1, dtype=torch.bool)
-    changed = _sanitize_legacy_illegal_expert_targets(
-        batch,
-        actions,
-        gate_loss_mask,
-    )
+    changed = _sanitize_legacy_illegal_expert_targets(batch, actions, gate_loss_mask)
 
     assert int(changed.sum()) == 1
     assert not bool(batch.candidates.placement[0, 1, 5, 6])
@@ -180,10 +155,7 @@ def test_legacy_cache_bridge_migration_adds_only_troop_bridge_cells() -> None:
     batch = _batch(batch_size=1)
     placement = batch.candidates.placement.clone()
     placement[:, :, 15:17] = False
-    batch = replace(
-        batch,
-        candidates=replace(batch.candidates, placement=placement),
-    )
+    batch = replace(batch, candidates=replace(batch.candidates, placement=placement))
 
     _upgrade_legacy_bridge_placement(batch)
 
@@ -195,18 +167,11 @@ def test_legacy_cache_bridge_migration_adds_only_troop_bridge_cells() -> None:
 def test_cache_round_trip_preserves_every_sequence_tensor(tmp_path: Path) -> None:
     sequences = (
         _sequence("a:owner-0", [1.0, 2.0, 3.0]),
-        _sequence(
-            "a:owner-1",
-            [4.0, 5.0, 6.0],
-            gate_loss_mask=torch.tensor([[True], [False], [True]]),
-        ),
+        _sequence("a:owner-1", [4.0, 5.0, 6.0], gate_loss_mask=torch.tensor([[True], [False], [True]])),
     )
     data_path = tmp_path / "shard-00000.cril.zst"
     summary = write_il_cache_shard(
-        data_path,
-        (_result("a", *sequences),),
-        shard_id="shard-00000",
-        contract={"tensorizer": "test"},
+        data_path, (_result("a", *sequences),), shard_id="shard-00000", contract={"tensorizer": "test"}
     )
 
     shard = load_il_cache_shard(data_path.with_suffix(".json"))
@@ -225,26 +190,14 @@ def test_cache_round_trip_preserves_every_sequence_tensor(tmp_path: Path) -> Non
 
 def test_cache_batch_load_matches_existing_padded_collation(tmp_path: Path) -> None:
     long = _sequence("long", [1.0, 2.0, 3.0])
-    short = _sequence(
-        "short",
-        [4.0, 5.0],
-        gate_loss_mask=torch.tensor([[True], [False]]),
-    )
+    short = _sequence("short", [4.0, 5.0], gate_loss_mask=torch.tensor([[True], [False]]))
     result = _result("mixed", long, short)
     data_path = tmp_path / "shard-00000.cril.zst"
-    write_il_cache_shard(
-        data_path,
-        (result,),
-        shard_id="shard-00000",
-        contract={},
-    )
+    write_il_cache_shard(data_path, (result,), shard_id="shard-00000", contract={})
     shard = load_il_cache_shard(data_path.with_suffix(".json"))
 
     loaded = shard.load_batch(
-        (
-            ILCacheChunkRefV1(sequence_index=0, start=0, steps=3),
-            ILCacheChunkRefV1(sequence_index=1, start=0, steps=2),
-        ),
+        (ILCacheChunkRefV1(sequence_index=0, start=0, steps=3), ILCacheChunkRefV1(sequence_index=1, start=0, steps=2)),
         time_steps=3,
     )
     expected = collate_padded_il_sequences((long, short))
@@ -253,48 +206,33 @@ def test_cache_batch_load_matches_existing_padded_collation(tmp_path: Path) -> N
     assert_il_sequences_exact(expected, loaded.sequence)
 
 
-def test_cross_shard_cache_batch_collation_preserves_lane_order(
-    tmp_path: Path,
-) -> None:
+def test_cross_shard_cache_batch_collation_preserves_lane_order(tmp_path: Path) -> None:
     paths = []
     for shard_index, value in enumerate((1.0, 3.0)):
         owner0 = _sequence(f"s{shard_index}:owner-0", [value, value + 1.0])
         owner1 = replace(owner0, sequence_id=f"s{shard_index}:owner-1")
         data_path = tmp_path / f"shard-{shard_index:05d}.cril.zst"
         write_il_cache_shard(
-            data_path,
-            (_result(f"s{shard_index}", owner0, owner1),),
-            shard_id=f"shard-{shard_index:05d}",
-            contract={},
+            data_path, (_result(f"s{shard_index}", owner0, owner1),), shard_id=f"shard-{shard_index:05d}", contract={}
         )
         paths.append(data_path.with_suffix(".json"))
     shards = tuple(load_il_cache_shard(path) for path in paths)
     batches = tuple(
-        shard.load_batch(
-            (ILCacheChunkRefV1(sequence_index=0, start=0, steps=2),),
-            time_steps=2,
-        )
-        for shard in shards
+        shard.load_batch((ILCacheChunkRefV1(sequence_index=0, start=0, steps=2),), time_steps=2) for shard in shards
     )
 
     loaded = collate_loaded_il_batches(batches)
 
     assert loaded.owner_frames == 4
     assert loaded.sequence.batch_size == 2
-    torch.testing.assert_close(
-        loaded.sequence.returns,
-        torch.tensor([[1.0, 3.0], [2.0, 4.0]]),
-    )
+    torch.testing.assert_close(loaded.sequence.returns, torch.tensor([[1.0, 3.0], [2.0, 4.0]]))
 
 
 def test_cache_detects_compressed_corruption(tmp_path: Path) -> None:
     sequence = _sequence("a", [1.0])
     data_path = tmp_path / "shard-00000.cril.zst"
     write_il_cache_shard(
-        data_path,
-        (_result("a", sequence, replace(sequence, sequence_id="b")),),
-        shard_id="shard-00000",
-        contract={},
+        data_path, (_result("a", sequence, replace(sequence, sequence_id="b")),), shard_id="shard-00000", contract={}
     )
     payload = bytearray(data_path.read_bytes())
     payload[-1] ^= 0xFF
@@ -309,15 +247,9 @@ def test_cache_rejects_nonfinite_values_after_fp16_packing(tmp_path: Path) -> No
     observation = sequence.observations[0]
     match_scalars = observation.match_scalars.clone()
     match_scalars[0, 0] = float("inf")
-    bad = replace(
-        sequence,
-        observations=(replace(observation, match_scalars=match_scalars),),
-    )
+    bad = replace(sequence, observations=(replace(observation, match_scalars=match_scalars),))
 
-    with pytest.raises(
-        ValueError,
-        match=r"observations\.match_scalars contains 1 non-finite",
-    ):
+    with pytest.raises(ValueError, match=r"observations\.match_scalars contains 1 non-finite"):
         write_il_cache_shard(
             tmp_path / "shard-00000.cril.zst",
             (_result("bad", bad, replace(sequence, sequence_id="other")),),
@@ -336,32 +268,20 @@ def test_cache_index_is_canonical_and_detects_metadata_changes(tmp_path: Path) -
         "container_bytes": 20,
     }
     index_path = tmp_path / "index.json"
-    written = write_il_cache_index(
-        index_path,
-        (summary,),
-        contract={"runtime": "test"},
-    )
+    written = write_il_cache_index(index_path, (summary,), contract={"runtime": "test"})
 
     assert load_il_cache_index(index_path) == written
     assert written["completed_replays"] == 0
     index_path.write_text(
-        index_path.read_text(encoding="utf-8").replace(
-            '"owner_frames":6', '"owner_frames":7'
-        ),
-        encoding="utf-8",
+        index_path.read_text(encoding="utf-8").replace('"owner_frames":6', '"owner_frames":7'), encoding="utf-8"
     )
     with pytest.raises(ValueError, match="index SHA-256"):
         load_il_cache_index(index_path)
 
 
-def test_cache_training_plan_uses_exact_split_and_later_recovery(
-    tmp_path: Path,
-) -> None:
+def test_cache_training_plan_uses_exact_split_and_later_recovery(tmp_path: Path) -> None:
     indexes = []
-    for directory_name, tags in (
-        ("base", ("a", "b")),
-        ("recovery", ("a",)),
-    ):
+    for directory_name, tags in (("base", ("a", "b")), ("recovery", ("a",))):
         directory = tmp_path / directory_name
         directory.mkdir()
         summaries = []
@@ -383,17 +303,9 @@ def test_cache_training_plan_uses_exact_split_and_later_recovery(
     tags_path = tmp_path / "train-replay-tags.txt"
     tags_path.write_text("a\nb\n", encoding="utf-8")
 
-    plans, metadata = build_training_plan(
-        indexes,
-        tags_path,
-        manifest_workers=2,
-    )
+    plans, metadata = build_training_plan(indexes, tags_path, manifest_workers=2)
 
-    locations = {
-        unit.replay_tag: plan.summary_path.parent.name
-        for plan in plans
-        for unit in plan.units
-    }
+    locations = {unit.replay_tag: plan.summary_path.parent.name for plan in plans for unit in plan.units}
     assert locations == {"a": "recovery", "b": "base"}
     assert metadata["selected_replays"] == 2
     assert metadata["selected_owner_sequences"] == 4
@@ -404,34 +316,21 @@ def test_cache_training_epoch_groups_bucket_sequence_lengths(tmp_path: Path) -> 
     plans = tuple(
         ShardTrainingPlanV1(
             summary_path=tmp_path / f"{length}.json",
-            units=(
-                ReplayUnitV1(
-                    replay_tag=str(length),
-                    sequence_indices=(0, 1),
-                    sequence_lengths=(length, length),
-                ),
-            ),
+            units=(ReplayUnitV1(replay_tag=str(length), sequence_indices=(0, 1), sequence_lengths=(length, length)),),
         )
         for length in range(1, 9)
     )
 
     groups = _epoch_groups(plans, seed=7, epoch=0, group_size=2)
 
-    assert {plan.summary_path for group in groups for plan in group} == {
-        plan.summary_path for plan in plans
-    }
+    assert {plan.summary_path for group in groups for plan in group} == {plan.summary_path for plan in plans}
     assert all(
-        max(max(plan.sequence_lengths) for plan in group)
-        - min(max(plan.sequence_lengths) for plan in group)
-        == 1
+        max(max(plan.sequence_lengths) for plan in group) - min(max(plan.sequence_lengths) for plan in group) == 1
         for group in groups
     )
 
 
-def test_cache_worker_calibrates_before_observation_extraction(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+def test_cache_worker_calibrates_before_observation_extraction(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     del tmp_path
     events: list[str] = []
 
@@ -446,10 +345,7 @@ def test_cache_worker_calibrates_before_observation_extraction(
 
     native_endpoint = _Native()
     raw = SimpleNamespace(replay_tag="raw")
-    calibrated = SimpleNamespace(
-        replay_tag="calibrated",
-        replay=SimpleNamespace(episode_config=object()),
-    )
+    calibrated = SimpleNamespace(replay_tag="calibrated", replay=SimpleNamespace(episode_config=object()))
 
     class _ResidentNative:
         def close(self) -> None:
@@ -465,19 +361,12 @@ def test_cache_worker_calibrates_before_observation_extraction(
 
     def calibrate(prepared: object, selected_native: object) -> object:
         assert prepared is raw
-        assert selected_native.create_native_match("deal-config") == {
-            "deal": "observed"
-        }
+        assert selected_native.create_native_match("deal-config") == {"deal": "observed"}
         assert selected_native.pause()["mode"] == "headless"
         events.append("calibrate")
         return calibrated
 
-    def build_environments(
-        prepared: object,
-        *,
-        env_ids: object,
-        **_kwargs: object,
-    ) -> object:
+    def build_environments(prepared: object, *, env_ids: object, **_kwargs: object) -> object:
         assert prepared == (calibrated,)
         assert env_ids == (0,)
         events.append("environment")
@@ -489,10 +378,7 @@ def test_cache_worker_calibrates_before_observation_extraction(
         return tensorizers
 
     def produce(
-        selected_environments: object,
-        prepared: object,
-        selected_tensorizers: object,
-        **kwargs: object,
+        selected_environments: object, prepared: object, selected_tensorizers: object, **kwargs: object
     ) -> object:
         assert selected_environments == (environment,)
         assert prepared == (calibrated,)
@@ -503,14 +389,8 @@ def test_cache_worker_calibrates_before_observation_extraction(
         return (produced,)
 
     monkeypatch.setattr(cache_builder, "calibrate_collected_replay_deal", calibrate)
-    monkeypatch.setattr(
-        cache_builder,
-        "build_resident_collected_replay_batch_v4",
-        build_environments,
-    )
-    monkeypatch.setattr(
-        cache_builder, "build_episode_tensorizers_v4", build_tensorizers
-    )
+    monkeypatch.setattr(cache_builder, "build_resident_collected_replay_batch_v4", build_environments)
+    monkeypatch.setattr(cache_builder, "build_episode_tensorizers_v4", build_tensorizers)
     monkeypatch.setattr(cache_builder, "produce_il_replay_batch", produce)
 
     results = cache_builder._convert_batch(

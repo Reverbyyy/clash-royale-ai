@@ -44,17 +44,14 @@ def crforge_attestation_from_response(value: Mapping[str, Any]) -> CrforgeAttest
 
 
 def verify_crforge_attestation(
-    attestation: CrforgeAttestationV1 | Mapping[str, Any],
-    manifest: RulesetManifestV1,
+    attestation: CrforgeAttestationV1 | Mapping[str, Any], manifest: RulesetManifestV1
 ) -> CrforgeAttestationV1:
     """Require the live crforge identity to equal the checked-in release."""
 
     if manifest.config.get("engine") != "crforge":
         raise RunnerAttestationError("ruleset manifest is not a crforge manifest")
     actual = (
-        attestation
-        if isinstance(attestation, CrforgeAttestationV1)
-        else crforge_attestation_from_response(attestation)
+        attestation if isinstance(attestation, CrforgeAttestationV1) else crforge_attestation_from_response(attestation)
     )
     if not actual.production_ready:
         raise RunnerAttestationError("crforge runner is not production-ready")

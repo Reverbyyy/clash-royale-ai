@@ -320,9 +320,7 @@ def test_batched_relations_use_the_actor_one_tower_tokens(crforge_runtime: None)
             cards = cards_builder.build(batch)
             towers = tower_builder.build(batch)
             relations = relations_builder.build(batch, cards, groups, towers)
-            saw_tower_edges = saw_tower_edges or bool(
-                (relations.source[:1, : int(relations.mask[0].sum())] < 6).any()
-            )
+            saw_tower_edges = saw_tower_edges or bool((relations.source[:1, : int(relations.mask[0].sum())] < 6).any())
             mismatches = compare_relation_section(
                 relations, tensorizer, batch, tables=tables, tower_troop_id=TOWER_TROOP, seat=1
             )
@@ -602,9 +600,7 @@ def test_batched_towers_match_the_per_lane_oracle(crforge_runtime: None) -> None
         for step in range(50):
             section = builder.build(batch)
             assert int(section.towers.mask.sum()) == batch.count * 6
-            mismatches = compare_tower_section(
-                section, tensorizer, batch, tables=tables, tower_troop_id=TOWER_TROOP
-            )
+            mismatches = compare_tower_section(section, tensorizer, batch, tables=tables, tower_troop_id=TOWER_TROOP)
             assert mismatches == [], f"step {step}: {mismatches}"
             _step(vector, 500 + step)
             encoder.encode(batch)
@@ -627,9 +623,7 @@ def test_tower_order_and_types_follow_the_model_view_under_mirror(crforge_runtim
         assert section.towers.owner_type[0].tolist() == [0, 0, 0, 1, 1, 1]
         assert int(section.tower_index[0, 2]) == 1
         assert int(section.tower_index[0, 1]) == 2
-        assert compare_tower_section(
-            section, tensorizer, batch, tables=tables, tower_troop_id=TOWER_TROOP
-        ) == []
+        assert compare_tower_section(section, tensorizer, batch, tables=tables, tower_troop_id=TOWER_TROOP) == []
 
 
 def test_tower_troop_is_a_static_build_input(crforge_runtime: None) -> None:
@@ -673,9 +667,7 @@ def test_destroyed_and_missing_towers_keep_the_oracle_shape(crforge_runtime: Non
         max_hitpoints = int(batch.tower_max_hp[0, 5])
         assert float(section.towers.features[0, row, max_hp]) == pytest.approx(max_hitpoints / 5000.0)
         assert float(section.towers.features[0, row, hp]) == 0.0
-        assert compare_tower_section(
-            section, tensorizer, batch, tables=tables, tower_troop_id=TOWER_TROOP
-        ) == []
+        assert compare_tower_section(section, tensorizer, batch, tables=tables, tower_troop_id=TOWER_TROOP) == []
 
         # A tower row that leaves the shared scene drops out of the section.
         lanes, columns = np.nonzero(batch.entity_valid & batch.entity_is_tower & (batch.entity_id == 4))
@@ -684,10 +676,7 @@ def test_destroyed_and_missing_towers_keep_the_oracle_shape(crforge_runtime: Non
         section = builder.build(batch)
         assert int(section.tower_index[lanes[0], 4]) == -1
         assert section.towers.mask[lanes[0]].tolist() == [True] * 5 + [False]
-        assert compare_tower_section(
-            section, tensorizer, batch, tables=tables, tower_troop_id=TOWER_TROOP
-        ) == []
-
+        assert compare_tower_section(section, tensorizer, batch, tables=tables, tower_troop_id=TOWER_TROOP) == []
 
 
 def _play_card(vector, encoder, card_id: int, *, lane: int = 0, seat: int = 0, attempts: int = 80) -> bool:
@@ -772,9 +761,7 @@ def test_spatial_plane_tables_project_the_archetype_metadata(crforge_runtime: No
                 else 0.0
             )
             assert float(tables.static_damage[index]) == expected_damage
-            assert bool(tables.is_persistent_area_root[index]) == (
-                tables.child_kind[index] in {"area", "effect"}
-            )
+            assert bool(tables.is_persistent_area_root[index]) == (tables.child_kind[index] in {"area", "effect"})
 
 
 def test_spatial_planes_skip_towers_and_neutral_rows(crforge_runtime: None) -> None:
@@ -809,9 +796,7 @@ def test_spatial_planes_skip_towers_and_neutral_rows(crforge_runtime: None) -> N
         # with the row removed, on both the batched and the oracle path.
         batch.entity_side[lane, slot] = 2
         neutral = builder.build(batch).planes.numpy()
-        assert compare_spatial_plane_section(
-            builder.build(batch), tensorizer, batch, tables=tables
-        ) == []
+        assert compare_spatial_plane_section(builder.build(batch), tensorizer, batch, tables=tables) == []
         batch.entity_valid[lane, slot] = False
         batch.entity_side[lane, slot] = original_side
         removed = builder.build(batch).planes.numpy()
@@ -848,9 +833,7 @@ def test_batched_scalars_match_the_per_lane_oracle(crforge_runtime: None) -> Non
             assert tuple(section.scalars.shape) == (batch.count, 18)
             saw_elixir = saw_elixir or bool((batch.elixir_raw[:, 0] > 0).any())
             saw_candidate = saw_candidate or bool((candidates.count > 0).any())
-            mismatches = compare_scalar_section(
-                section, tensorizer, batch, tables=tables, timeline=_timeline()
-            )
+            mismatches = compare_scalar_section(section, tensorizer, batch, tables=tables, timeline=_timeline())
             assert mismatches == [], f"step {step}: {mismatches}"
             _step(vector, 1100 + step)
             encoder.encode(batch)
@@ -887,13 +870,16 @@ def test_scalar_timeline_phases_follow_the_standard_schedule(crforge_runtime: No
             assert float(scalars[2]) == pytest.approx(columns[2])
             assert float(scalars[3]) == pytest.approx(columns[3])
             assert float(scalars[17]) == 1.0
-            assert compare_scalar_section(
-                builder.build(batch, groups=groups, candidates=candidates),
-                tensorizer,
-                batch,
-                tables=tables,
-                timeline=timeline,
-            ) == []
+            assert (
+                compare_scalar_section(
+                    builder.build(batch, groups=groups, candidates=candidates),
+                    tensorizer,
+                    batch,
+                    tables=tables,
+                    timeline=timeline,
+                )
+                == []
+            )
 
 
 def test_scalar_builder_refuses_a_tracker(crforge_runtime: None) -> None:
@@ -914,7 +900,10 @@ def test_batched_empty_effects_and_events_match_the_per_lane_oracle(crforge_runt
     tensorizer = _tensorizer()
     config = tensorizer.config
     token_count = (
-        int(config.max_towers) + int(config.max_own_cards) + int(config.max_opponent_cards) + int(config.max_battle_groups)
+        int(config.max_towers)
+        + int(config.max_own_cards)
+        + int(config.max_opponent_cards)
+        + int(config.max_battle_groups)
     )
     with _vector(count=2) as vector:
         _, tables = _builder(tensorizer, vector)

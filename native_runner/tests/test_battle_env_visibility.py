@@ -6,13 +6,7 @@ from native_runner.battle_env import BattleEnvError
 from native_runner.card_specs import build_card_catalog
 from native_runner.match_factory import MatchConfig
 from native_runner.semantic_subset import SEMANTIC_BASELINE_DECK
-from native_runner.tests.test_battle_env_rich_telemetry import (
-    _RichNativeStub,
-    _environment,
-    _ordinary,
-    _rich,
-)
-
+from native_runner.tests.test_battle_env_rich_telemetry import _environment, _ordinary, _rich, _RichNativeStub
 
 ROYAL_GHOST = 26000050
 UNSUPPORTED_SUPER_WITCH = 26000066
@@ -51,9 +45,7 @@ def test_unknown_card_fails_before_native_mutation(catalog) -> None:
     deck = (29999999, *SEMANTIC_BASELINE_DECK[:7])
 
     with pytest.raises(BattleEnvError, match="unknown IDs"):
-        env.reset(match_config=MatchConfig(
-            deck0=deck, deck1=SEMANTIC_BASELINE_DECK
-        ))
+        env.reset(match_config=MatchConfig(deck0=deck, deck1=SEMANTIC_BASELINE_DECK))
 
     assert native.create_calls == 0
 
@@ -65,8 +57,7 @@ def test_native_render_path_is_gated_before_renderer_mutation(catalog) -> None:
 
     with pytest.raises(BattleEnvError, match="semantic supported-subset"):
         env.reset(
-            match_config=MatchConfig(deck0=deck, deck1=SEMANTIC_BASELINE_DECK),
-            options={"render_mode": "native-render"},
+            match_config=MatchConfig(deck0=deck, deck1=SEMANTIC_BASELINE_DECK), options={"render_mode": "native-render"}
         )
 
     assert native.create_calls == 0
@@ -76,10 +67,9 @@ def test_reviewed_semantic_deck_passes_gate_and_reports_contract_id(catalog) -> 
     native = _NativeStub()
     env = _environment(native, catalog)
 
-    _observations, info = env.reset(match_config=MatchConfig(
-        deck0=SEMANTIC_BASELINE_DECK,
-        deck1=SEMANTIC_BASELINE_DECK,
-    ))
+    _observations, info = env.reset(
+        match_config=MatchConfig(deck0=SEMANTIC_BASELINE_DECK, deck1=SEMANTIC_BASELINE_DECK)
+    )
 
     assert native.create_calls == 1
     assert info["semantic_subset_id"] == env.semantic_subset_contract.subset_id

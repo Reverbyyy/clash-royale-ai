@@ -1,14 +1,13 @@
 """Run the probe's actual source resolver against two ready controllers."""
 
-from pathlib import Path
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
 from native_runner.tests.cpp_source import cpp_function
-
 
 PROBE = Path(__file__).resolve().parents[1] / "probe" / "cr_replay_probe.cpp"
 
@@ -33,7 +32,7 @@ def test_native_dual_ready_abilities_keep_the_exact_selected_source(tmp_path) ->
     ]
     assert "live_stock_ability_is_unique_queueable" not in source
 
-    harness = r'''
+    harness = r"""
 #include <array>
 #include <cassert>
 #include <cstdint>
@@ -102,9 +101,9 @@ bool ascii_case_insensitive_contains(const char*, std::size_t, const char*) {
     return false;
 }
 bool ability_button_state_is_queueable(int state) { return state == 2 || state == 4; }
-'''
+"""
     harness += "\n" + "\n\n".join(definitions) + "\n"
-    harness += r'''
+    harness += r"""
 int main() {
     put(manager.data(), 0xa8, static_cast<void*>(&world));
     for (int i = 0; i < 2; ++i) {
@@ -155,17 +154,12 @@ int main() {
     assert(status == AbilityResolutionStatus::Ambiguous);
     std::puts("dual-ready exact-source routing and rejection checks passed");
 }
-'''
+"""
     cpp = tmp_path / "dual_ability.cpp"
     executable = tmp_path / "dual_ability.exe"
     cpp.write_text(harness, encoding="utf-8")
     subprocess.run(
-        [compiler, "-std=c++17", "-O0", str(cpp), "-o", str(executable)],
-        check=True,
-        capture_output=True,
-        text=True,
+        [compiler, "-std=c++17", "-O0", str(cpp), "-o", str(executable)], check=True, capture_output=True, text=True
     )
-    result = subprocess.run(
-        [str(executable)], check=True, capture_output=True, text=True
-    )
+    result = subprocess.run([str(executable)], check=True, capture_output=True, text=True)
     assert "exact-source routing and rejection checks passed" in result.stdout

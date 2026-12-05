@@ -44,12 +44,7 @@ from crforge_env.vector import LadderConfig, SideSetup, VectorBattle
 from crforge_bridge.catalog import Catalog
 from crforge_bridge.jvm import DEFAULT_INSTALL, DEFAULT_TABLES
 from crforge_bridge.observe import decode_rows, entity_rows, player_facts
-from crforge_bridge.vector_observation import (
-    VectorObservationEncoder,
-    VocabularyView,
-    _SchemaView,
-    compare_lane_facts,
-)
+from crforge_bridge.vector_observation import VectorObservationEncoder, VocabularyView, _SchemaView, compare_lane_facts
 
 # The same locked learner deck the C1 spike and the learner-deck rollout use,
 # so the entity mix (forms, a hero, spells) is the deck the bulk path trains on.
@@ -112,9 +107,7 @@ class PerLaneFacts:
             )
             for seat in (0, 1)
         ]
-        objects, _rich, visible = entity_rows(
-            seat0, self.schema, self.vocabulary, self.catalog, rows=rows
-        )
+        objects, _rich, visible = entity_rows(seat0, self.schema, self.vocabulary, self.catalog, rows=rows)
         return {"header": header, "players": players, "objects": objects, "rows": visible}
 
 
@@ -203,9 +196,7 @@ def _run_one(
                 if repeat == 0 and step == check_step:
                     entity_counts = batch.entity_valid.sum(axis=1).tolist()[:8]
                     tower_counts = batch.tower_valid.sum(axis=1).tolist()[:8]
-                    nonzero_placements = [
-                        int(batch.placement_rows(seat)[0].sum()) for seat in (0, 1)
-                    ]
+                    nonzero_placements = [int(batch.placement_rows(seat)[0].sum()) for seat in (0, 1)]
             vector_seconds.append(encode_t)
             control_seconds.append(control_t)
             loop_seconds.append(loop_t)
@@ -226,11 +217,7 @@ def _run_one(
             "vectorized": {
                 "ms_per_lane": vector_per_lane * 1_000.0,
                 "decisions_per_s": 1.0 / vector_per_lane if vector_per_lane else 0.0,
-                "loop_decisions_per_s": (
-                    count * steps / (best_loop + best_vector)
-                    if best_loop + best_vector
-                    else 0.0
-                ),
+                "loop_decisions_per_s": (count * steps / (best_loop + best_vector) if best_loop + best_vector else 0.0),
                 "spread_pct": _spread(vector_seconds),
             },
             "per_lane": {
@@ -239,11 +226,7 @@ def _run_one(
                 "spread_pct": _spread(control_seconds),
             },
             "speedup": control_per_lane / vector_per_lane if vector_per_lane else 0.0,
-            "equivalence": {
-                "checked": not mismatches,
-                "lanes": len(lanes),
-                "mismatches": mismatches[:20],
-            },
+            "equivalence": {"checked": not mismatches, "lanes": len(lanes), "mismatches": mismatches[:20]},
             "shape": {
                 "entities_first_lanes": entity_counts,
                 "towers_first_lanes": tower_counts,
@@ -267,10 +250,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--steps", type=int, default=200, help="decisions per trial")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument(
-        "--per-lane-lanes",
-        type=int,
-        default=16,
-        help="lanes the control decodes each decision; per-lane ms is scaled",
+        "--per-lane-lanes", type=int, default=16, help="lanes the control decodes each decision; per-lane ms is scaled"
     )
     parser.add_argument("--install", default=str(DEFAULT_INSTALL))
     parser.add_argument("--tables", default=str(DEFAULT_TABLES))

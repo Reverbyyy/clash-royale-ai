@@ -13,6 +13,7 @@ Outputs a table of old offset -> best new offset with a confidence:
     AMBIGUOUS  multiple equally good matches
     MISSING    no window found (function changed or removed)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -23,14 +24,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from capstone import CS_OP_REG  # noqa: E402
-
-from cr_elf import Binary  # noqa: E402
+from capstone import CS_OP_REG
+from cr_elf import Binary
 
 GENERATED_LAYOUT_MARKER = "tools/native_analysis/gen_layout.py"
-OFFSET_RE = re.compile(
-    r"(?:constexpr|inline\s+constexpr)\s+std::uintptr_t\s+(\w+)Offset\s*=\s*(0x[0-9a-fA-F]+);"
-)
+OFFSET_RE = re.compile(r"(?:constexpr|inline\s+constexpr)\s+std::uintptr_t\s+(\w+)Offset\s*=\s*(0x[0-9a-fA-F]+);")
 SKIP_SUFFIXES = (
     "OffsetCompare",  # not present, defensive
 )
@@ -109,11 +107,7 @@ def tiny_function_shape(binary: Binary, va: int) -> tuple[bool, tuple[str, ...]]
 
 
 def relocate(old: Binary, new: Binary, anchor: OldAnchor) -> dict:
-    entry = {
-        "hook": anchor.name,
-        "old_offset": f"0x{anchor.offset:08x}",
-        "source": anchor.source,
-    }
+    entry = {"hook": anchor.name, "old_offset": f"0x{anchor.offset:08x}", "source": anchor.source}
 
     def unique_at(relative: int, size: int) -> int | None:
         try:
@@ -198,9 +192,7 @@ def load_overrides(paths: list[Path] | None) -> dict[str, dict]:
             if not hook:
                 raise SystemExit(f"{path}: override needs a hook: {entry!r}")
             if not entry.get("new_offset") and entry.get("unresolved") is not True:
-                raise SystemExit(
-                    f"{path}: override for {hook} needs new_offset or \"unresolved\": true"
-                )
+                raise SystemExit(f'{path}: override for {hook} needs new_offset or "unresolved": true')
             result[hook] = entry
     return result
 
@@ -380,9 +372,7 @@ def main() -> int:
 
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(
-            json.dumps({"summary": counts, "anchors": rows}, indent=2) + "\n", encoding="utf-8"
-        )
+        Path(args.out).write_text(json.dumps({"summary": counts, "anchors": rows}, indent=2) + "\n", encoding="utf-8")
         print(f"wrote {args.out}")
     return 0
 

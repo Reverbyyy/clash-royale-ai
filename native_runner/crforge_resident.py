@@ -184,10 +184,7 @@ class CrforgeResidentEnv(NativeClashEnv):
 
 
 def open_resident_env(
-    *,
-    install: str | Path = DEFAULT_INSTALL,
-    tables: str | Path = DEFAULT_TABLES,
-    catalog: str | Path | None = None,
+    *, install: str | Path = DEFAULT_INSTALL, tables: str | Path = DEFAULT_TABLES, catalog: str | Path | None = None
 ) -> CrforgeResidentEnv:
     """Build a resident env with the standard paths (a one-line factory)."""
 

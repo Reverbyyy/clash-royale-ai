@@ -66,7 +66,12 @@ def test_duel_infers_both_owners_and_consumes_force_request(monkeypatch, tmp_pat
             )
             return SimpleNamespace(decoded=SimpleNamespace(actions=actions), inference_ms=1.0)
 
-        return SimpleNamespace(warmup=lambda *_args, **_kwargs: None, start_episode=lambda *_args, **_kwargs: None, end_episode=lambda: None, decide=decide)
+        return SimpleNamespace(
+            warmup=lambda *_args, **_kwargs: None,
+            start_episode=lambda *_args, **_kwargs: None,
+            end_episode=lambda: None,
+            decide=decide,
+        )
 
     monkeypatch.setattr(offline_duel, "NativeClashEnv", lambda *_args, **_kwargs: Native())
     monkeypatch.setattr(offline_duel, "BattleEnvV1", lambda **_kwargs: Environment())

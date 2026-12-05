@@ -18,11 +18,7 @@ from native_runner.contracts import (
     canonical_json,
 )
 
-
-DECK = (
-    26000000, 26000001, 26000005, 28000001,
-    28000000, 26000003, 26000014, 26000018,
-)
+DECK = (26000000, 26000001, 26000005, 28000001, 28000000, 26000003, 26000014, 26000018)
 
 
 def test_action_round_trip_and_stable_hash() -> None:
@@ -103,10 +99,11 @@ def test_fair_observation_strips_native_opponent_private_state() -> None:
         "ended": False,
     }
     observation = ObservationV1(
-        tick=native["tick"], tier="fair", owner=0,
+        tick=native["tick"],
+        tier="fair",
+        owner=0,
         players=tuple(
-            PlayerStateV1.from_mapping(player, private_default=player["owner"] == 0)
-            for player in native["players"]
+            PlayerStateV1.from_mapping(player, private_default=player["owner"] == 0) for player in native["players"]
         ),
     )
     own, opponent = observation.players
@@ -125,23 +122,12 @@ def test_canonical_wire_contracts_require_explicit_versions() -> None:
     with pytest.raises(ContractError, match="got None"):
         ActionV1.from_mapping({"owner": 0, "kind": "wait"})
     with pytest.raises(ContractError, match="got None"):
-        EpisodeConfigV1.from_mapping({
-            "ruleset_id": "r" * 64,
-            "deck0": DECK,
-            "deck1": tuple(reversed(DECK)),
-            "seed": 1,
-        })
+        EpisodeConfigV1.from_mapping({"ruleset_id": "r" * 64, "deck0": DECK, "deck1": tuple(reversed(DECK)), "seed": 1})
     assert LatencyConfigV1.from_mapping(None) == LatencyConfigV1()
 
 
 def test_fair_observation_rejects_explicit_privileged_leaks() -> None:
-    opponent = PlayerStateV1(
-        owner=1,
-        elixir_exact=5.0,
-        hand=DECK[:4],
-        deck=DECK,
-        private_state_visible=True,
-    )
+    opponent = PlayerStateV1(owner=1, elixir_exact=5.0, hand=DECK[:4], deck=DECK, private_state_visible=True)
     with pytest.raises(ContractError, match="opponent private state"):
         ObservationV1(tier="fair", tick=1, owner=0, players=(opponent,))
     with pytest.raises(ContractError, match="native_digest"):
@@ -171,12 +157,7 @@ def test_zero_sum_terminal_and_latency_episode_contract() -> None:
     )
     assert EpisodeConfigV1.from_mapping(episode.to_dict()) == episode
     with pytest.raises(ContractError, match="duplicate"):
-        EpisodeConfigV1(
-            ruleset_id="r" * 64,
-            deck0=(DECK[0],) * 8,
-            deck1=DECK,
-            seed=8,
-        )
+        EpisodeConfigV1(ruleset_id="r" * 64, deck0=(DECK[0],) * 8, deck1=DECK, seed=8)
     with pytest.raises(ContractError):
         LatencyConfigV1(frame_drop_probability=1.1)
 
@@ -198,36 +179,21 @@ def test_construct_contract_skips_validation_but_keeps_defaults() -> None:
     from native_runner.contracts import EntityStateV1, construct_contract
 
     lean = construct_contract(
-        EntityStateV1,
-        entity_id=7,
-        owner=0,
-        card_id=26000000,
-        entity_kind="troop",
-        position=(1, 2),
+        EntityStateV1, entity_id=7, owner=0, card_id=26000000, entity_kind="troop", position=(1, 2)
     )
     assert lean.entity_id == 7
     assert lean.internal == {}
     assert lean.effect_states == ()
 
     with pytest.raises(ContractError):
-        EntityStateV1(
-            entity_id=-1,
-            owner=0,
-            card_id=26000000,
-            entity_kind="troop",
-            position=(1, 2),
-        )
+        EntityStateV1(entity_id=-1, owner=0, card_id=26000000, entity_kind="troop", position=(1, 2))
 
     with pytest.raises(TypeError):
         construct_contract(EntityStateV1, entity_id=1)
 
 
 def test_unknown_provenance_is_shared_per_field_universe() -> None:
-    from native_runner.contracts import (
-        ENTITY_RUNTIME_SEMANTIC_FIELDS,
-        SemanticProvenanceV1,
-        unknown_provenance,
-    )
+    from native_runner.contracts import ENTITY_RUNTIME_SEMANTIC_FIELDS, SemanticProvenanceV1, unknown_provenance
 
     first = unknown_provenance(ENTITY_RUNTIME_SEMANTIC_FIELDS)
     assert first is unknown_provenance(ENTITY_RUNTIME_SEMANTIC_FIELDS)

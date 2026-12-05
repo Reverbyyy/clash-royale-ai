@@ -313,7 +313,6 @@ def test_resume_refuses_a_checkpoint_without_optimizer_state_or_loop_counters(tm
         load_resume_state(tampered, model, torch.optim.AdamW(model.parameters(), lr=1e-5))
 
 
-
 def test_an_update_runs_in_train_mode_and_restores_the_collection_mode(monkeypatch) -> None:
     """cuDNN refuses an RNN backward in eval mode; the producer collects in it."""
 

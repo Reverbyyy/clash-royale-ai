@@ -2,11 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from native_runner.attestation import (
-    RunnerAttestationError,
-    attestation_from_response,
-    verify_runner_attestation,
-)
+from native_runner.attestation import RunnerAttestationError, attestation_from_response, verify_runner_attestation
 from native_runner.contracts import RunnerAttestationV1, content_hash
 from native_runner.ruleset import RulesetManifestV1
 
@@ -35,10 +31,7 @@ def _manifest() -> RulesetManifestV1:
             "simulator": {"native_runner/probe/out/libcrprobe.so": "2" * 64},
             "schema": {},
             "data": {"runtime-update/fingerprint.json": "3" * 64},
-            "visual": {
-                "runtime-update/fingerprint.json": "3" * 64,
-                "runtime-update/assets.scdb": "4" * 64,
-            },
+            "visual": {"runtime-update/fingerprint.json": "3" * 64, "runtime-update/assets.scdb": "4" * 64},
         },
         config={
             "runtime_content_version": "15.535.84",
@@ -100,15 +93,9 @@ class RunnerAttestationTests(unittest.TestCase):
             verify_runner_attestation(wrong, _manifest())
 
     def test_content_manifest_and_elf_build_id_are_hard_gates(self) -> None:
-        for field, value in (
-            ("content_manifest_sha1", "7" * 40),
-            ("libg_build_id", "8" * 40),
-        ):
-            with self.subTest(field=field):
-                with self.assertRaisesRegex(RunnerAttestationError, field):
-                    verify_runner_attestation(
-                        _attestation(**{field: value}), _manifest()
-                    )
+        for field, value in (("content_manifest_sha1", "7" * 40), ("libg_build_id", "8" * 40)):
+            with self.subTest(field=field), self.assertRaisesRegex(RunnerAttestationError, field):
+                verify_runner_attestation(_attestation(**{field: value}), _manifest())
 
     def test_response_digest_tampering_is_rejected_by_wire_contract(self) -> None:
         payload = _attestation().to_dict()

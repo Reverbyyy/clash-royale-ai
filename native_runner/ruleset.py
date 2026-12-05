@@ -8,26 +8,18 @@ explicit and verifies every local file that contributed to the identity.
 
 from __future__ import annotations
 
-from .paths import PACKAGE_ROOT, REPOSITORY_ROOT, WORKSPACE_ROOT
-from .local_config import setting
-from .competitive_data import DATA_ROOT, _manifest, load_competitive_data
-
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from .card_logic import StaticCardLogicCatalogV1, build_static_card_logic_catalog
 from .card_specs import CardSpecCatalog, build_card_catalog, sha256_file
-from .effect_catalog import build_effect_catalog
-from .projectile_catalog import build_projectile_catalog
-from .semantic_subset import build_semantic_supported_subset, load_normal_mode_policy_readiness
-from .runtime_scope import NORMAL_MODE_RUNTIME_POLICY_SCOPE_VERSION, build_normal_mode_runtime_policy_scope
-from .timeline import load_game_mode_timeline
+from .competitive_data import DATA_ROOT, _manifest, load_competitive_data
 from .contracts import (
     ACTION_VERSION,
     BOARD_HEIGHT,
@@ -43,7 +35,13 @@ from .contracts import (
     contract_schema_descriptor,
     frozen_mapping,
 )
-
+from .effect_catalog import build_effect_catalog
+from .local_config import setting
+from .paths import PACKAGE_ROOT, REPOSITORY_ROOT, WORKSPACE_ROOT
+from .projectile_catalog import build_projectile_catalog
+from .runtime_scope import NORMAL_MODE_RUNTIME_POLICY_SCOPE_VERSION, build_normal_mode_runtime_policy_scope
+from .semantic_subset import build_semantic_supported_subset, load_normal_mode_policy_readiness
+from .timeline import load_game_mode_timeline
 
 RULESET_MANIFEST_VERSION = "ruleset-manifest.v1"
 CRFORGE_RELEASE_VERSION = "crforge-release.v1"
@@ -178,7 +176,7 @@ class RulesetManifestV1(ContractMixin):
         )
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "RulesetManifestV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> RulesetManifestV1:
         if value.get("version") != RULESET_MANIFEST_VERSION:
             raise ContractError(f"unsupported ruleset manifest: {value.get('version')}")
         data = dict(value)
@@ -207,7 +205,7 @@ class RulesetManifestV1(ContractMixin):
         return destination
 
     @classmethod
-    def load(cls, path: str | Path) -> "RulesetManifestV1":
+    def load(cls, path: str | Path) -> RulesetManifestV1:
         value = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls.from_mapping(value)
 
@@ -307,7 +305,11 @@ def build_ruleset_manifest(
         "simulator": _hash_paths(simulator, workspace),
         "schema": _hash_paths(schema, workspace),
         "data": {**source_files, **_hash_paths(data, workspace)},
-        "visual": {name: digest for name, digest in source_files.items() if name.endswith(("/assets.scdb", "/fingerprint.json"))},
+        "visual": {
+            name: digest
+            for name, digest in source_files.items()
+            if name.endswith(("/assets.scdb", "/fingerprint.json"))
+        },
     }
     if engine:
         for path in engine:
@@ -482,10 +484,7 @@ def _selected_native_build_abi(abi: str | None = None) -> str:
 
 
 def load_native_build_profile(
-    client_version: str,
-    *,
-    release_path: str | Path | None = None,
-    abi: str | None = None,
+    client_version: str, *, release_path: str | Path | None = None, abi: str | None = None
 ) -> Mapping[str, Any] | None:
     """Load a pinned native build identity, or ``None`` when no pin exists.
 
@@ -496,11 +495,7 @@ def load_native_build_profile(
     """
 
     selected_abi = _selected_native_build_abi(abi)
-    path = (
-        Path(release_path)
-        if release_path is not None
-        else native_build_release_path(client_version, selected_abi)
-    )
+    path = Path(release_path) if release_path is not None else native_build_release_path(client_version, selected_abi)
     if not path.is_absolute():
         path = WORKSPACE_ROOT / path
     if not path.is_file():
@@ -516,12 +511,7 @@ def load_native_build_profile(
         raise ContractError(
             f"native build pin {path} describes abi {value.get('abi')!r}, not the selected {selected_abi!r}"
         )
-    for name in (
-        "libg_sha256",
-        "probe_sha256",
-        "content_fingerprint_sha256",
-        "content_assets_sha256",
-    ):
+    for name in ("libg_sha256", "probe_sha256", "content_fingerprint_sha256", "content_assets_sha256"):
         if not _SHA256.fullmatch(str(value.get(name, ""))):
             raise ContractError(f"native build pin {path} has an invalid {name}")
     for name in ("libg_build_id", "content_manifest_sha1"):
@@ -559,11 +549,7 @@ def build_native_ruleset_manifest(
     if profile is None:
         raise ContractError(f"no native build pin for client {client_version!r}")
 
-    base = build_ruleset_manifest(
-        workspace,
-        catalog=catalog,
-        environment_config=environment_config,
-    )
+    base = build_ruleset_manifest(workspace, catalog=catalog, environment_config=environment_config)
 
     probe_digest = str(profile["probe_sha256"])
     installed_probes = [
@@ -577,9 +563,7 @@ def build_native_ruleset_manifest(
 
     engine = {f"{_DEVICE_RESIDENT_PREFIX}{client_version}/libg.so": str(profile["libg_sha256"])}
     simulator = dict(base.files["simulator"])
-    data = {
-        name: digest for name, digest in base.files["data"].items() if Path(name).name != "fingerprint.json"
-    }
+    data = {name: digest for name, digest in base.files["data"].items() if Path(name).name != "fingerprint.json"}
     data[f"{_DEVICE_RESIDENT_PREFIX}fingerprint.json"] = str(profile["content_fingerprint_sha256"])
     visual = {
         f"{_DEVICE_RESIDENT_PREFIX}assets.scdb": str(profile["content_assets_sha256"]),
@@ -735,9 +719,7 @@ def build_crforge_ruleset_manifest(
     """
 
     workspace = Path(workspace_root or WORKSPACE_ROOT).resolve()
-    release_file = Path(
-        release_path or setting("CRFORGE_RELEASE", str(DEFAULT_CRFORGE_RELEASE))
-    ).expanduser()
+    release_file = Path(release_path or setting("CRFORGE_RELEASE", str(DEFAULT_CRFORGE_RELEASE))).expanduser()
     if not release_file.is_absolute():
         release_file = workspace / release_file
     release = _load_crforge_release(release_file)
@@ -765,9 +747,7 @@ def build_crforge_ruleset_manifest(
     if tables_identity.get("data_version") != selected:
         mismatches.append(f"data_version: expected {selected!r}, got {tables_identity.get('data_version')!r}")
     if mismatches:
-        raise ContractError(
-            "crforge tables do not match the pinned release: " + "; ".join(mismatches)
-        )
+        raise ContractError("crforge tables do not match the pinned release: " + "; ".join(mismatches))
 
     card_catalog = catalog or build_card_catalog(workspace)
     static_card_logic = build_static_card_logic_catalog(workspace, card_catalog=card_catalog)
@@ -954,11 +934,7 @@ def build_crforge_ruleset_manifest(
         observation_contract_hash=content_hash(observation_descriptor),
         action_contract_hash=content_hash(action_descriptor),
         tick_rng_latency_rules_hash=content_hash(
-            {
-                "tick": default_config["tick"],
-                "rng": default_config["rng"],
-                "latency": default_config["latency"],
-            }
+            {"tick": default_config["tick"], "rng": default_config["rng"], "latency": default_config["latency"]}
         ),
         card_specs_hash=card_catalog.specs_hash,
         ability_specs_hash=card_catalog.ability_specs_hash,

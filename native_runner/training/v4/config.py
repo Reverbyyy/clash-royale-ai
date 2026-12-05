@@ -6,7 +6,6 @@ from dataclasses import dataclass, fields
 
 from ..card_features import CARD_MECHANIC_FEATURE_NAMES, CARD_STATIC_FEATURE_NAMES
 
-
 UNIVERSAL_POLICY_VERSION = "universal-card-policy.v4"
 UNIVERSAL_OBSERVATION_VERSION = "universal-semantic-observation.v4"
 UNIVERSAL_ACTION_VERSION = "universal-candidate-action.v4"
@@ -50,9 +49,7 @@ CARD_RUNTIME_PENDING_FEATURE_NAMES = (
 CARD_RUNTIME_FEATURE_NAMES_V2 = CARD_RUNTIME_FEATURE_NAMES + CARD_RUNTIME_PENDING_FEATURE_NAMES
 
 # Column of ``pending_ticks_remaining_over_20`` in the 16.x runtime schema.
-PENDING_TICKS_REMAINING_FEATURE_INDEX_V2 = CARD_RUNTIME_FEATURE_NAMES_V2.index(
-    "pending_ticks_remaining_over_20"
-)
+PENDING_TICKS_REMAINING_FEATURE_INDEX_V2 = CARD_RUNTIME_FEATURE_NAMES_V2.index("pending_ticks_remaining_over_20")
 
 # Runtime schemas a V4 checkpoint may declare, keyed by column count.
 CARD_RUNTIME_FEATURE_PROFILES: dict[int, tuple[str, ...]] = {
@@ -380,8 +377,7 @@ class ModelConfigV4:
         runtime_names = CARD_RUNTIME_FEATURE_PROFILES.get(self.card_runtime_feature_dim)
         if runtime_names is None:
             raise ValueError(
-                "card_runtime_feature_dim must match a known runtime schema: "
-                f"{sorted(CARD_RUNTIME_FEATURE_PROFILES)}"
+                f"card_runtime_feature_dim must match a known runtime schema: {sorted(CARD_RUNTIME_FEATURE_PROFILES)}"
             )
         if self.card_id_gate not in CARD_ID_GATE_MODES:
             raise ValueError(f"card_id_gate must be one of {CARD_ID_GATE_MODES}")

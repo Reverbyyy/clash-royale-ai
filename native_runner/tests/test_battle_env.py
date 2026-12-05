@@ -20,33 +20,22 @@ from native_runner.arena import (
     world_to_cell,
 )
 from native_runner.battle_env import (
+    TOWER_LAYOUT,
     BattleEnvError,
     BattleEnvV1,
-    TOWER_LAYOUT,
     _action_touch_delay_bin,
     _earliest_affordable_bin,
     _touch_window_elixir_raw,
 )
 from native_runner.card_specs import CardSpecCatalog, build_card_catalog
-from native_runner.contracts import (
-    ActionKind,
-    ActionV1,
-    ObservationTier,
-    TargetKind,
-)
+from native_runner.contracts import ActionKind, ActionV1, ObservationTier, TargetKind
 from native_runner.cr_native_env import FIRST_PLAYABLE_TICK, HandAction, RunnerError
 from native_runner.match_factory import MatchConfig
 from native_runner.semantic_subset import SEMANTIC_BASELINE_DECK
 from native_runner.timeline import load_game_mode_timeline
 
 
-def _card(
-    hand_index: int,
-    card_id: int,
-    cost: int,
-    *,
-    deck_slot: int | None = None,
-) -> dict[str, Any]:
+def _card(hand_index: int, card_id: int, cost: int, *, deck_slot: int | None = None) -> dict[str, Any]:
     resolved_deck_slot = min(hand_index, 7) if deck_slot is None else deck_slot
     return {
         "handIndex": hand_index,
@@ -58,15 +47,7 @@ def _card(
     }
 
 
-def _tower_object(
-    entity_id: int,
-    owner: int,
-    kind: str,
-    x: int,
-    y: int,
-    *,
-    hp: int = 1000,
-) -> dict[str, Any]:
+def _tower_object(entity_id: int, owner: int, kind: str, x: int, y: int, *, hp: int = 1000) -> dict[str, Any]:
     return {
         "slot": entity_id,
         "objectIndex": 100 + entity_id,
@@ -84,13 +65,7 @@ def _tower_object(
 
 
 def _troop_object(
-    *,
-    object_index: int = 500,
-    owner: int = 1,
-    card_id: int = 26000001,
-    x: int = 8500,
-    y: int = 16500,
-    hp: int = 100,
+    *, object_index: int = 500, owner: int = 1, card_id: int = 26000001, x: int = 8500, y: int = 16500, hp: int = 100
 ) -> dict[str, Any]:
     return {
         "slot": 20 + object_index,
@@ -142,21 +117,13 @@ class FakeNativeEnv:
             "accountId": 70_000_000 + owner,
             "elixirRaw": elixir,
             "hand": hand,
-            "nextCard": _card(
-                4,
-                deck[4],
-                int(_test_catalog().by_id[deck[4]].elixir_cost or 0),
-                deck_slot=4,
-            ),
+            "nextCard": _card(4, deck[4], int(_test_catalog().by_id[deck[4]].elixir_cost or 0), deck_slot=4),
             "deck": [{"cardId": card_id} for card_id in deck],
             "cycle": [{"cardId": card_id} for card_id in deck[4:]],
         }
 
     def _initial_state(self, match: MatchConfig) -> dict[str, Any]:
-        objects = [
-            _tower_object(entity_id, owner, kind, x, y)
-            for entity_id, owner, kind, x, y in TOWER_LAYOUT
-        ]
+        objects = [_tower_object(entity_id, owner, kind, x, y) for entity_id, owner, kind, x, y in TOWER_LAYOUT]
         if self.initial_entity:
             objects.append(_troop_object())
         return {
@@ -167,10 +134,7 @@ class FakeNativeEnv:
             "count": len(objects),
             "returned": len(objects),
             "queuedCommands": 0,
-            "players": [
-                self._player(0, match.deck0),
-                self._player(1, match.deck1),
-            ],
+            "players": [self._player(0, match.deck0), self._player(1, match.deck1)],
             "objects": objects,
         }
 
@@ -180,6 +144,7 @@ class FakeNativeEnv:
         self.queued.clear()
         self.state = self._initial_state(match)
         return self.observe()
+
     def create_native_match(self, match: MatchConfig) -> dict[str, Any]:
         return self.create_match(match)
 
@@ -211,21 +176,13 @@ class FakeNativeEnv:
         if (execute_tick is None) == (execute_in_ticks is None):
             raise ValueError("pass exactly one execution time")
         actual_tick = (
-            int(execute_tick)
-            if execute_tick is not None
-            else int(self.state["tick"]) + int(execute_in_ticks or 0)
+            int(execute_tick) if execute_tick is not None else int(self.state["tick"]) + int(execute_in_ticks or 0)
         )
         record = {"action": action, "execute_tick": actual_tick}
         self.queued.append(record)
         self.state["queuedCommands"] = len(self.queued)
-        player = next(
-            item for item in self.state["players"] if item["owner"] == action.owner
-        )
-        card = next(
-            item
-            for item in player["hand"]
-            if item["handIndex"] == action.hand_index
-        )
+        player = next(item for item in self.state["players"] if item["owner"] == action.owner)
+        card = next(item for item in player["hand"] if item["handIndex"] == action.hand_index)
         return {
             "executeTick": actual_tick,
             "queued": True,
@@ -245,13 +202,9 @@ class FakeNativeEnv:
                 remaining.append(record)
                 continue
             action: HandAction = record["action"]
-            player = next(
-                item for item in self.state["players"] if item["owner"] == action.owner
-            )
+            player = next(item for item in self.state["players"] if item["owner"] == action.owner)
             hand = list(player["hand"])
-            old = next(
-                item for item in hand if int(item["handIndex"]) == action.hand_index
-            )
+            old = next(item for item in hand if int(item["handIndex"]) == action.hand_index)
             replacement = dict(player["nextCard"])
             replacement["handIndex"] = action.hand_index
             player["hand"] = [replacement if item is old else item for item in hand]
@@ -363,8 +316,6 @@ class SynchronizedFakeNativeEnv(FakeNativeEnv):
         }
 
 
-
-
 @lru_cache(maxsize=1)
 def _test_catalog() -> CardSpecCatalog:
     """Use the production-bound catalog even with the fake native transport."""
@@ -373,10 +324,7 @@ def _test_catalog() -> CardSpecCatalog:
 
 
 def _make_env(
-    fake: FakeNativeEnv | None = None,
-    *,
-    shaping_beta: float = 0.0,
-    engine: str | None = None,
+    fake: FakeNativeEnv | None = None, *, shaping_beta: float = 0.0, engine: str | None = None
 ) -> tuple[BattleEnvV1, FakeNativeEnv]:
     native = fake or FakeNativeEnv()
     env = BattleEnvV1(
@@ -391,11 +339,7 @@ def _make_env(
 
 
 def _reset(env: BattleEnvV1, *, seed: int = 7):
-    return env.reset(match_config=MatchConfig(
-        deck0=SEMANTIC_BASELINE_DECK,
-        deck1=SEMANTIC_BASELINE_DECK,
-        seed=seed,
-    ))
+    return env.reset(match_config=MatchConfig(deck0=SEMANTIC_BASELINE_DECK, deck1=SEMANTIC_BASELINE_DECK, seed=seed))
 
 
 def _make_gated_env() -> tuple[BattleEnvV1, SynchronizedFakeNativeEnv]:
@@ -411,11 +355,7 @@ def _make_gated_env() -> tuple[BattleEnvV1, SynchronizedFakeNativeEnv]:
 
 def _reset_native_render(env: BattleEnvV1, *, synchronize: bool) -> None:
     env.reset(
-        match_config=MatchConfig(
-            deck0=SEMANTIC_BASELINE_DECK,
-            deck1=SEMANTIC_BASELINE_DECK,
-            seed=7,
-        ),
+        match_config=MatchConfig(deck0=SEMANTIC_BASELINE_DECK, deck1=SEMANTIC_BASELINE_DECK, seed=7),
         options={
             "render_mode": "native-render",
             "pause_native_render": True,
@@ -455,22 +395,11 @@ class ArenaCoordinateTests(unittest.TestCase):
 
 
 class BattleEnvironmentTests(unittest.TestCase):
-
     def test_destroyed_tower_position_does_not_rebind_to_a_troop(self) -> None:
         env, native = _make_env()
         _reset(env)
-        collision = _troop_object(
-            object_index=901,
-            owner=0,
-            card_id=26000001,
-            x=3500,
-            y=6500,
-        )
-        native.state["objects"] = [
-            item
-            for item in native.state["objects"]
-            if int(item["slot"]) != 1
-        ] + [collision]
+        collision = _troop_object(object_index=901, owner=0, card_id=26000001, x=3500, y=6500)
+        native.state["objects"] = [item for item in native.state["objects"] if int(item["slot"]) != 1] + [collision]
 
         native.step(1)
         towers = env._extract_towers(native.state)
@@ -487,11 +416,7 @@ class BattleEnvironmentTests(unittest.TestCase):
         _reset(env)
 
         actor, reward, terminated, truncated, info = env.step_actor(
-            0,
-            {
-                0: ActionV1.wait(0, ticks=2),
-                1: ActionV1.wait(1, ticks=2),
-            },
+            0, {0: ActionV1.wait(0, ticks=2), 1: ActionV1.wait(1, ticks=2)}
         )
         refreshed = env.observe(ObservationTier.FAIR, owner=0)
 
@@ -515,33 +440,18 @@ class BattleEnvironmentTests(unittest.TestCase):
     def test_independent_decision_deadlines_are_not_overwritten(self) -> None:
         env, _ = _make_env()
         _reset(env)
-        observations, _, _, _, infos = env.step(
-            {0: ActionV1.wait(0, ticks=5), 1: ActionV1.wait(1, ticks=2)}
-        )
+        observations, _, _, _, infos = env.step({0: ActionV1.wait(0, ticks=5), 1: ActionV1.wait(1, ticks=2)})
         self.assertEqual(observations[0].tick, FIRST_PLAYABLE_TICK + 2)
         self.assertFalse(infos[0]["decision_ready"])
         self.assertTrue(infos[1]["decision_ready"])
         self.assertFalse(observations[0].action_mask.kinds[ActionKind.PLAY_CARD.value])
-        self.assertEqual(
-            observations[0].action_mask.reasons["raw_elixir"],
-            6.0,
-        )
-        self.assertEqual(
-            observations[0].action_mask.reasons["reserved_elixir"],
-            0.0,
-        )
-        self.assertEqual(
-            observations[0].action_mask.reasons["effective_elixir"],
-            6.0,
-        )
-        observations, _, _, _, infos = env.step(
-            {1: ActionV1.wait(1, ticks=2)}
-        )
+        self.assertEqual(observations[0].action_mask.reasons["raw_elixir"], 6.0)
+        self.assertEqual(observations[0].action_mask.reasons["reserved_elixir"], 0.0)
+        self.assertEqual(observations[0].action_mask.reasons["effective_elixir"], 6.0)
+        observations, _, _, _, infos = env.step({1: ActionV1.wait(1, ticks=2)})
         self.assertEqual(observations[0].tick, FIRST_PLAYABLE_TICK + 4)
         self.assertFalse(infos[0]["decision_ready"])
-        observations, _, _, _, infos = env.step(
-            {1: ActionV1.wait(1, ticks=1)}
-        )
+        observations, _, _, _, infos = env.step({1: ActionV1.wait(1, ticks=1)})
         self.assertEqual(observations[0].tick, FIRST_PLAYABLE_TICK + 5)
         self.assertTrue(infos[0]["decision_ready"])
         self.assertTrue(infos[1]["decision_ready"])
@@ -554,7 +464,6 @@ class BattleEnvironmentTests(unittest.TestCase):
         # At the 28-second full-bar rate, one elixir takes 56 native ticks.
         self.assertEqual(timeline.ticks_for_raw(130, 10_000), 56)
         self.assertEqual(timeline.ticks_for_raw(2400, 10_000), 28)
-
 
     def test_m1_fair_observation_does_not_leak_opponent_private_state(self) -> None:
         env, _ = _make_env()
@@ -577,9 +486,7 @@ class BattleEnvironmentTests(unittest.TestCase):
         self.assertIsNone(fair.native_digest)
         self.assertTrue(all(not tower.internal for tower in fair.towers))
         self.assertTrue(all(not entity.internal for entity in fair.entities))
-        self.assertTrue(
-            all(pending.action.owner == fair.owner for pending in fair.pending_actions)
-        )
+        self.assertTrue(all(pending.action.owner == fair.owner for pending in fair.pending_actions))
 
     def test_dynamic_mask_covers_affordability_sources_and_deployment(self) -> None:
         env, _ = _make_env()
@@ -614,22 +521,12 @@ class BattleEnvironmentTests(unittest.TestCase):
         self.assertFalse(opening[17][2])
         self.assertFalse(opening[17][13])
 
-        def destroy_left_princess(
-            state: dict[str, Any],
-            _old: int,
-            _new: int,
-        ) -> None:
-            tower = next(
-                item
-                for item in state["objects"]
-                if item["x"] == 3500 and item["y"] == 25500
-            )
+        def destroy_left_princess(state: dict[str, Any], _old: int, _new: int) -> None:
+            tower = next(item for item in state["objects"] if item["x"] == 3500 and item["y"] == 25500)
             tower["hp"] = 0
 
         native.step_mutators.append(destroy_left_princess)
-        observations, *_ = env.step(
-            {0: ActionV1.wait(0), 1: ActionV1.wait(1)}
-        )
+        observations, *_ = env.step({0: ActionV1.wait(0), 1: ActionV1.wait(1)})
         expanded = observations[0].action_mask.placement_masks["0"]["row_major"]
         self.assertTrue(expanded[17][2])
         self.assertTrue(expanded[17][8])
@@ -666,16 +563,10 @@ class BattleEnvironmentTests(unittest.TestCase):
             }
         )
         self.assertEqual(hero_runtime["effective_card_id"], 26_000_034)
-        self.assertEqual(
-            hero_runtime["native_effective_card_id"],
-            203_000_034,
-        )
+        self.assertEqual(hero_runtime["native_effective_card_id"], 203_000_034)
         self.assertEqual(hero_runtime["form_code"], 2)
         self.assertEqual(hero_runtime["native_form_code"], 0)
-        self.assertEqual(
-            env._policy_effective_identity(26_000_034, 2),
-            (26_000_034, 2),
-        )
+        self.assertEqual(env._policy_effective_identity(26_000_034, 2), (26_000_034, 2))
         ordinary_hero_runtime = env._hand_runtime_contract(
             {
                 "handIndex": 1,
@@ -686,10 +577,7 @@ class BattleEnvironmentTests(unittest.TestCase):
                 "formCode": 0,
             }
         )
-        self.assertEqual(
-            ordinary_hero_runtime["effective_card_id"],
-            26_000_034,
-        )
+        self.assertEqual(ordinary_hero_runtime["effective_card_id"], 26_000_034)
         self.assertEqual(ordinary_hero_runtime["form_code"], 2)
         self.assertEqual(ordinary_hero_runtime["native_form_code"], 0)
         evolution_runtime = env._hand_runtime_contract(
@@ -749,34 +637,19 @@ class BattleEnvironmentTests(unittest.TestCase):
         _reset(env)
         raw = copy.deepcopy(env.raw_observation)
         knight = raw["players"][0]["hand"][0]
-        knight.update(
-            {
-                "commandCardId": 203_000_000,
-                "formCode": 0,
-            }
-        )
+        knight.update({"commandCardId": 203_000_000, "formCode": 0})
         with self.assertRaisesRegex(BattleEnvError, "not enabled by the episode"):
             env._hand_runtime_contract(knight, owner=0)
 
         forms = (2, 0, 0, 0, 0, 0, 0, 0)
         env.reset(
             match_config=MatchConfig(
-                deck0=SEMANTIC_BASELINE_DECK,
-                deck1=SEMANTIC_BASELINE_DECK,
-                deck0_form_availability=forms,
+                deck0=SEMANTIC_BASELINE_DECK, deck1=SEMANTIC_BASELINE_DECK, deck0_form_availability=forms
             )
         )
         raw = copy.deepcopy(env.raw_observation)
-        raw["players"][0]["hand"][0].update(
-            {
-                "commandCardId": 203_000_000,
-                "formCode": 0,
-            }
-        )
-        runtime = env._hand_runtime_contract(
-            raw["players"][0]["hand"][0],
-            owner=0,
-        )
+        raw["players"][0]["hand"][0].update({"commandCardId": 203_000_000, "formCode": 0})
+        runtime = env._hand_runtime_contract(raw["players"][0]["hand"][0], owner=0)
         self.assertEqual(runtime["effective_card_id"], 26_000_000)
         self.assertEqual(runtime["form_code"], 2)
 
@@ -804,16 +677,9 @@ class BattleEnvironmentTests(unittest.TestCase):
         env, native = _make_env()
         _reset(env)
         play = ActionV1.play(
-            owner=0,
-            hand_slot=0,
-            grid=(8, 10),
-            execute_offset_ticks=3,
-            next_decision_ticks=1,
-            action_id="owner0-play",
+            owner=0, hand_slot=0, grid=(8, 10), execute_offset_ticks=3, next_decision_ticks=1, action_id="owner0-play"
         )
-        observations, _, _, _, infos = env.step(
-            {0: play, 1: ActionV1.wait(1, ticks=1)}
-        )
+        observations, _, _, _, infos = env.step({0: play, 1: ActionV1.wait(1, ticks=1)})
         self.assertEqual(len(native.queued), 1)
         self.assertEqual(native.queued[0]["execute_tick"], FIRST_PLAYABLE_TICK + 3)
         hand_action: HandAction = native.queued[0]["action"]
@@ -823,41 +689,23 @@ class BattleEnvironmentTests(unittest.TestCase):
         self.assertEqual(pending.requested_tick, FIRST_PLAYABLE_TICK)
         self.assertEqual(pending.expected_execution_tick, FIRST_PLAYABLE_TICK + 3)
         self.assertEqual(pending.status, "queued")
-        self.assertFalse(
-            observations[0].action_mask.hand_slots[0]
-        )
-        self.assertEqual(
-            observations[0].action_mask.reasons["slots"]["0"],
-            "pending_execution",
-        )
-        self.assertEqual(
-            observations[0].action_mask.reasons["reserved_elixir"],
-            3.0,
-        )
+        self.assertFalse(observations[0].action_mask.hand_slots[0])
+        self.assertEqual(observations[0].action_mask.reasons["slots"]["0"], "pending_execution")
+        self.assertEqual(observations[0].action_mask.reasons["reserved_elixir"], 3.0)
         self.assertEqual(observations[1].pending_actions, ())
         self.assertEqual(infos[0]["pending_count"], 1)
-        owner0_requests = [
-            event for event in observations[0].events if event.event_type == "action_requested"
-        ]
-        owner1_requests = [
-            event for event in observations[1].events if event.event_type == "action_requested"
-        ]
+        owner0_requests = [event for event in observations[0].events if event.event_type == "action_requested"]
+        owner1_requests = [event for event in observations[1].events if event.event_type == "action_requested"]
         self.assertEqual([event.owner for event in owner0_requests], [0])
         self.assertEqual([event.owner for event in owner1_requests], [1])
 
-        observations, _, _, _, infos = env.step(
-            {0: ActionV1.wait(0, ticks=2), 1: ActionV1.wait(1, ticks=2)}
-        )
+        observations, _, _, _, infos = env.step({0: ActionV1.wait(0, ticks=2), 1: ActionV1.wait(1, ticks=2)})
         self.assertEqual(observations[0].pending_actions, ())
         self.assertEqual(infos[0]["pending_count"], 0)
-        executed = [
-            event for event in observations[0].events if event.event_type == "action_executed"
-        ]
+        executed = [event for event in observations[0].events if event.event_type == "action_executed"]
         self.assertEqual(len(executed), 1)
         self.assertEqual(executed[0].tick, FIRST_PLAYABLE_TICK + 3)
-        self.assertEqual(
-            executed[0].data["expected_execution_tick"], FIRST_PLAYABLE_TICK + 3
-        )
+        self.assertEqual(executed[0].data["expected_execution_tick"], FIRST_PLAYABLE_TICK + 3)
 
     def test_rendered_model_play_uses_decision_tick_when_native_has_advanced(self) -> None:
         env, native = _make_env()
@@ -873,9 +721,7 @@ class BattleEnvironmentTests(unittest.TestCase):
             metadata={"native_command_age_ticks": 20},
         )
 
-        observations, _, _, _, _ = env.step(
-            {0: play, 1: ActionV1.wait(1, ticks=5)}
-        )
+        observations, _, _, _, _ = env.step({0: play, 1: ActionV1.wait(1, ticks=5)})
 
         self.assertEqual(len(native.queued), 1)
         self.assertEqual(native.queued[0]["execute_tick"], decision_tick + 21)
@@ -888,13 +734,9 @@ class BattleEnvironmentTests(unittest.TestCase):
         _reset(env)
         decision_tick = int(env.raw_observation["tick"])
         native.state["tick"] = decision_tick + 4
-        play = _rendered_action(ActionV1.play(
-            owner=0,
-            hand_slot=0,
-            grid=(8, 10),
-            execute_offset_ticks=4,
-            next_decision_ticks=5,
-        ))
+        play = _rendered_action(
+            ActionV1.play(owner=0, hand_slot=0, grid=(8, 10), execute_offset_ticks=4, next_decision_ticks=5)
+        )
 
         env.step({0: play, 1: ActionV1.wait(1, ticks=5)})
 
@@ -912,13 +754,9 @@ class BattleEnvironmentTests(unittest.TestCase):
         _reset_native_render(env, synchronize=True)
         start_tick = int(env.raw_observation["tick"])
         original_card = native.state["players"][0]["hand"][0]["cardId"]
-        play = _rendered_action(ActionV1.play(
-            owner=0,
-            hand_slot=0,
-            grid=(8, 10),
-            execute_offset_ticks=1,
-            next_decision_ticks=5,
-        ))
+        play = _rendered_action(
+            ActionV1.play(owner=0, hand_slot=0, grid=(8, 10), execute_offset_ticks=1, next_decision_ticks=5)
+        )
 
         observations, _, _, _, _ = env.step({0: play, 1: ActionV1.wait(1, ticks=5)})
 
@@ -944,13 +782,9 @@ class BattleEnvironmentTests(unittest.TestCase):
         env, native = _make_gated_env()
         _reset_native_render(env, synchronize=False)
         native.resume()
-        play = _rendered_action(ActionV1.play(
-            owner=0,
-            hand_slot=0,
-            grid=(8, 10),
-            execute_offset_ticks=1,
-            next_decision_ticks=5,
-        ))
+        play = _rendered_action(
+            ActionV1.play(owner=0, hand_slot=0, grid=(8, 10), execute_offset_ticks=1, next_decision_ticks=5)
+        )
 
         env.step({0: play, 1: ActionV1.wait(1, ticks=5)})
 
@@ -971,9 +805,7 @@ class BattleEnvironmentTests(unittest.TestCase):
             action_id="policy-boundary-play",
         )
 
-        observations, _, _, _, infos = env.step(
-            {0: play, 1: ActionV1.wait(1, ticks=5)}
-        )
+        observations, _, _, _, infos = env.step({0: play, 1: ActionV1.wait(1, ticks=5)})
 
         self.assertEqual(native.queued, [])
         self.assertEqual(observations[0].pending_actions, ())
@@ -981,8 +813,7 @@ class BattleEnvironmentTests(unittest.TestCase):
         executed = [
             event
             for event in observations[0].events
-            if event.event_type == "action_executed"
-            and event.data.get("action_id") == "policy-boundary-play"
+            if event.event_type == "action_executed" and event.data.get("action_id") == "policy-boundary-play"
         ]
         self.assertEqual(len(executed), 1)
         self.assertEqual(executed[0].tick, FIRST_PLAYABLE_TICK + 5)
@@ -992,18 +823,12 @@ class BattleEnvironmentTests(unittest.TestCase):
         _reset(env)
 
         def destroy_owner1_king(state: dict[str, Any], _old: int, _new: int) -> None:
-            king = next(
-                item
-                for item in state["objects"]
-                if item["x"] == 9000 and item["y"] == 29000
-            )
+            king = next(item for item in state["objects"] if item["x"] == 9000 and item["y"] == 29000)
             king["hp"] = 0
             state["ended"] = True
 
         native.step_mutators.append(destroy_owner1_king)
-        observations, rewards, terminations, truncations, infos = env.step(
-            {0: ActionV1.wait(0), 1: ActionV1.wait(1)}
-        )
+        observations, rewards, terminations, truncations, infos = env.step({0: ActionV1.wait(0), 1: ActionV1.wait(1)})
         self.assertEqual(rewards, {0: 1.0, 1: -1.0})
         self.assertAlmostEqual(rewards[0] + rewards[1], 0.0)
         self.assertEqual(terminations, {0: True, 1: True, "__all__": True})
@@ -1025,28 +850,18 @@ class BattleEnvironmentTests(unittest.TestCase):
         def damage_and_spawn(state: dict[str, Any], _old: int, _new: int) -> None:
             troop = next(item for item in state["objects"] if item.get("objectIndex") == 500)
             troop["hp"] = 70
-            state["objects"].append(
-                _troop_object(object_index=501, owner=0, card_id=26000005, x=9500, y=14500)
-            )
-            tower = next(
-                item for item in state["objects"] if item["x"] == 3500 and item["y"] == 25500
-            )
+            state["objects"].append(_troop_object(object_index=501, owner=0, card_id=26000005, x=9500, y=14500))
+            tower = next(item for item in state["objects"] if item["x"] == 3500 and item["y"] == 25500)
             tower["hp"] = 800
 
         def remove_original(state: dict[str, Any], _old: int, _new: int) -> None:
-            state["objects"] = [
-                item for item in state["objects"] if item.get("objectIndex") != 500
-            ]
+            state["objects"] = [item for item in state["objects"] if item.get("objectIndex") != 500]
 
         native.step_mutators.extend((damage_and_spawn, remove_original))
-        observations, *_ = env.step(
-            {0: ActionV1.wait(0), 1: ActionV1.wait(1)}
-        )
+        observations, *_ = env.step({0: ActionV1.wait(0), 1: ActionV1.wait(1)})
         public_types = {event.event_type for event in observations[0].events}
         self.assertTrue({"damage", "spawn", "tower_damage"}.issubset(public_types))
-        observations, *_ = env.step(
-            {0: ActionV1.wait(0), 1: ActionV1.wait(1)}
-        )
+        observations, *_ = env.step({0: ActionV1.wait(0), 1: ActionV1.wait(1)})
         history_types = [event.event_type for event in observations[0].events]
         self.assertIn("death_or_despawn", history_types)
         self.assertGreaterEqual(len(history_types), 4)
@@ -1079,12 +894,7 @@ class BattleEnvironmentTests(unittest.TestCase):
         env, native = _make_env()
         observations, _ = _reset(env)
         self.assertTrue(observations[0].action_mask.placement_masks["0"]["row_major"][13][0])
-        action = ActionV1.play(
-            owner=0,
-            hand_slot=0,
-            grid=(0, 13),
-            subcell_offset=(0.0, 0.5),
-        )
+        action = ActionV1.play(owner=0, hand_slot=0, grid=(0, 13), subcell_offset=(0.0, 0.5))
 
         with self.assertRaisesRegex(BattleEnvError, "after subcell offset"):
             env.step({0: action, 1: ActionV1.wait(1)})

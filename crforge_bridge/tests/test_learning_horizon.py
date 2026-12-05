@@ -65,10 +65,7 @@ def _run(policy: str, seed: int, last: float) -> dict[str, object]:
 
 
 def test_a_horizon_without_a_recorded_reward_signal_is_null_not_zero() -> None:
-    summary = {
-        "reset": _policy("reset", 0.495, 5.9e-3),
-        "carry": _policy("carry", 0.580, 8.1e-3),
-    }
+    summary = {"reset": _policy("reset", 0.495, 5.9e-3), "carry": _policy("carry", 0.580, 8.1e-3)}
 
     comparison = learning_horizon.build_comparison(summary)
 
@@ -83,9 +80,7 @@ def test_a_horizon_without_a_recorded_reward_signal_is_null_not_zero() -> None:
 
 def test_the_share_is_the_reward_mass_one_row_accumulated_over_its_return() -> None:
     trace = [{"valid_count": 192.0, "time_steps": 24, "return_mean": 0.4, "reward_sum": 0.0}]
-    segments = [
-        {"rollout": {"summary": {"reward_abs_sum": 0.192, "reward_min": -0.5, "reward_max": 0.5}}}
-    ]
+    segments = [{"rollout": {"summary": {"reward_abs_sum": 0.192, "reward_min": -0.5, "reward_max": 0.5}}}]
 
     metrics = learning_horizon._reward_metrics(trace, segments)
 
@@ -98,18 +93,8 @@ def test_the_share_is_the_reward_mass_one_row_accumulated_over_its_return() -> N
 
 
 def test_the_trace_max_abs_reward_is_preferred_when_an_artifact_records_it() -> None:
-    trace = [
-        {
-            "valid_count": 192.0,
-            "time_steps": 24,
-            "return_mean": 0.4,
-            "reward_sum": 0.0,
-            "reward_abs_max": 0.001,
-        }
-    ]
-    segments = [
-        {"rollout": {"summary": {"reward_abs_sum": 0.012, "reward_min": -0.9, "reward_max": 0.9}}}
-    ]
+    trace = [{"valid_count": 192.0, "time_steps": 24, "return_mean": 0.4, "reward_sum": 0.0, "reward_abs_max": 0.001}]
+    segments = [{"rollout": {"summary": {"reward_abs_sum": 0.012, "reward_min": -0.9, "reward_max": 0.9}}}]
 
     metrics = learning_horizon._reward_metrics(trace, segments)
 
@@ -153,8 +138,7 @@ def test_paired_seeds_count_a_repeated_gap_as_agreement() -> None:
     ]
 
     paired = learning_horizon.build_comparison(
-        {"reset": _policy("reset", 0.496, 5.9e-3), "carry": _policy("carry", 0.568, 8.1e-3)},
-        runs,
+        {"reset": _policy("reset", 0.496, 5.9e-3), "carry": _policy("carry", 0.568, 8.1e-3)}, runs
     )["paired_seeds"]
 
     assert paired["seeds_compared"] == 3
@@ -176,8 +160,7 @@ def test_paired_seeds_expose_a_split_ranking() -> None:
     ]
 
     paired = learning_horizon.build_comparison(
-        {"reset": _policy("reset", 0.496, 5.9e-3), "carry": _policy("carry", 0.506, 8.1e-3)},
-        runs,
+        {"reset": _policy("reset", 0.496, 5.9e-3), "carry": _policy("carry", 0.506, 8.1e-3)}, runs
     )["paired_seeds"]
 
     assert paired["seeds_compared"] == 2

@@ -26,6 +26,7 @@ Usage::
         --name 16.635.1 --runtime-feature-dim 21 \
         --expect-checkpoint .resource/RoyaleFish/models/B-general-v275.pt
 """
+
 from __future__ import annotations
 
 import argparse
@@ -68,9 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runtime-feature-dim", type=int, default=21)
     parser.add_argument("--descriptor-dir", type=Path, default=REPO_ROOT / "native_runner" / "releases")
     parser.add_argument(
-        "--expect-checkpoint",
-        type=Path,
-        help="fail unless the adopted catalog ids equal this checkpoint's contract",
+        "--expect-checkpoint", type=Path, help="fail unless the adopted catalog ids equal this checkpoint's contract"
     )
     args = parser.parse_args(argv)
 
@@ -108,9 +107,7 @@ def main(argv: list[str] | None = None) -> int:
     fe["evidence"]["card_specs_hash"] = cards.specs_hash
     fe["evidence"]["ability_specs_hash"] = cards.ability_specs_hash
     fe["catalog_source_files_sha256"] = content_hash(dict(cards.source_files))
-    (output / "form_evidence.json").write_text(
-        json.dumps(fe, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    (output / "form_evidence.json").write_text(json.dumps(fe, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     # Adopt the model snapshot; repair only the stale input ids.
     _, model = _read(_find(source, "model_catalogs"))
@@ -133,9 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.expect_checkpoint:
         import torch
 
-        expected = torch.load(args.expect_checkpoint, map_location="cpu", weights_only=False)["contract"][
-            "catalog_ids"
-        ]
+        expected = torch.load(args.expect_checkpoint, map_location="cpu", weights_only=False)["contract"]["catalog_ids"]
         if dict(expected) != short_catalog_ids:
             print("catalog id mismatch", file=sys.stderr)
             for key in sorted(set(expected) | set(catalog_ids)):
@@ -185,8 +180,8 @@ def main(argv: list[str] | None = None) -> int:
     manifest_path = output / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
-    from native_runner.competitive_release import CompetitiveRelease, ReleaseIdentity, use_release
     from native_runner.card_specs import build_card_catalog as load_card_catalog
+    from native_runner.competitive_release import CompetitiveRelease, ReleaseIdentity, use_release
     from native_runner.normal_form_evidence import build_normal_mode_policy_form_evidence
 
     release_identity = ReleaseIdentity(
@@ -207,10 +202,7 @@ def main(argv: list[str] | None = None) -> int:
         catalog_source_files_sha256=identity["catalog_source_files_sha256"],
     )
     release = CompetitiveRelease(
-        name="adopt",
-        data_root=output,
-        manifest_sha256=_sha256(manifest_path.read_bytes()),
-        identity=release_identity,
+        name="adopt", data_root=output, manifest_sha256=_sha256(manifest_path.read_bytes()), identity=release_identity
     )
     with use_release(release):
         evidence = build_normal_mode_policy_form_evidence(load_card_catalog())

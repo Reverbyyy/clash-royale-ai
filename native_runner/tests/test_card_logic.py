@@ -1,16 +1,11 @@
 from __future__ import annotations
 
-from native_runner.paths import WORKSPACE_ROOT
-
 from pathlib import Path
 
 import pytest
 
-from native_runner.card_logic import (
-    StaticCardLogicCatalogV1,
-    build_static_card_logic_catalog,
-)
-
+from native_runner.card_logic import StaticCardLogicCatalogV1, build_static_card_logic_catalog
+from native_runner.paths import WORKSPACE_ROOT
 
 WORKSPACE = WORKSPACE_ROOT
 
@@ -38,16 +33,12 @@ def test_static_logic_catalog_roots_every_card_and_keeps_full_namespaces(
     assert counts["ABILITY"] >= 23
     assert summary["source_failure_count"] == 0
     assert summary["source_placeholder_count"] == 5
-    assert {
-        item["raw_sha256"] for item in logic_catalog.source_placeholders
-    } == {
+    assert {item["raw_sha256"] for item in logic_catalog.source_placeholders} == {
         "0573b69cc2c4df3d5e5a3f29e7d2929ae2655bfe1e03e2edba4a020c5ba56da8"
     }
 
 
-def test_known_status_and_mechanic_chains_are_reachable(
-    logic_catalog: StaticCardLogicCatalogV1,
-) -> None:
+def test_known_status_and_mechanic_chains_are_reachable(logic_catalog: StaticCardLogicCatalogV1) -> None:
     cards = logic_catalog.cards_by_name
     nodes = logic_catalog.nodes
 
@@ -79,11 +70,7 @@ def test_known_status_and_mechanic_chains_are_reachable(
         "VARIABLE.InfernoDragon_EV1_AttackDecayCounter",
         "ACTION.InfernoDragon_EV1_UpdateAttackSequence",
     }.issubset(cards["InfernoDragon"]["closure_node_ids"])
-    assert {
-        "AEO.Rage",
-        "BUFF.Rage",
-        "BUILDING.RageBottle",
-    }.issubset(cards["Rage"]["closure_node_ids"])
+    assert {"AEO.Rage", "BUFF.Rage", "BUILDING.RageBottle"}.issubset(cards["Rage"]["closure_node_ids"])
     assert {
         "AEO.Vines_AeO",
         "ACTION.Vines_Start_Action_Group",
@@ -139,19 +126,14 @@ def test_known_status_and_mechanic_chains_are_reachable(
     assert inferno_dragon["VariableDamageTime2"] == 2_000
 
 
-def test_august_runtime_replacements_and_new_action_edges_are_closed(
-    logic_catalog: StaticCardLogicCatalogV1,
-) -> None:
+def test_august_runtime_replacements_and_new_action_edges_are_closed(logic_catalog: StaticCardLogicCatalogV1) -> None:
     cards = logic_catalog.cards_by_name
     nodes = logic_catalog.nodes
 
     barbarian_evo = nodes["CHARACTER.Barbarian_EV1"]["merged_record"]
     assert "Hitpoints" not in barbarian_evo
-    assert {
-        fragment["source_record"]
-        for fragment in nodes["CHARACTER.Barbarian_EV1"]["fragments"]
-    } == {
-        "runtime-update/csv_logic/characters_evo.toml#CHARACTER.Barbarian_EV1",
+    assert {fragment["source_record"] for fragment in nodes["CHARACTER.Barbarian_EV1"]["fragments"]} == {
+        "runtime-update/csv_logic/characters_evo.toml#CHARACTER.Barbarian_EV1"
     }
 
     drill = cards["GoblinDrill"]["closure_node_ids"]
@@ -163,10 +145,7 @@ def test_august_runtime_replacements_and_new_action_edges_are_closed(
         "EXT.GoblinDrill_EV1",
     }.issubset(drill)
     drill_damage = nodes["AEO.GoblinDrillDamage"]["merged_record"]
-    assert (drill_damage["Damage"], drill_damage["CrownTowerDamagePercent"]) == (
-        33,
-        -100,
-    )
+    assert (drill_damage["Damage"], drill_damage["CrownTowerDamagePercent"]) == (33, -100)
 
     witch = cards["Witch"]["closure_node_ids"]
     assert {
@@ -179,10 +158,7 @@ def test_august_runtime_replacements_and_new_action_edges_are_closed(
     }.issubset(witch)
     assert nodes["EXT.Witch_EV1"]["merged_record"]["SpawnPauseTime"] == 300_000
     witch_heal = nodes["BUFF.Witch_EV1_Heal_Buff"]["merged_record"]
-    assert (witch_heal["HealPerSecond"], witch_heal["HitFrequency"]) == (
-        1_200,
-        50,
-    )
+    assert (witch_heal["HealPerSecond"], witch_heal["HitFrequency"]) == (1_200, 50)
 
     tombstone = cards["Tombstone"]["closure_node_ids"]
     assert {
@@ -191,14 +167,12 @@ def test_august_runtime_replacements_and_new_action_edges_are_closed(
         "ACTION.Tombstone_hero_Monster_TrackHealthValue_Action",
         "CHARACTER.TombstoneHero_Monster_Active",
     }.issubset(tombstone)
-    tombstone_active = nodes[
-        "CHARACTER.TombstoneHero_Monster_Active"
-    ]["merged_record"]
-    assert (
-        tombstone_active["Damage"],
-        tombstone_active["Hitpoints"],
-        tombstone_active["SightRange"],
-    ) == (165, 1_650, 7_000)
+    tombstone_active = nodes["CHARACTER.TombstoneHero_Monster_Active"]["merged_record"]
+    assert (tombstone_active["Damage"], tombstone_active["Hitpoints"], tombstone_active["SightRange"]) == (
+        165,
+        1_650,
+        7_000,
+    )
 
     goblins = cards["Goblins"]["closure_node_ids"]
     assert {
@@ -207,9 +181,7 @@ def test_august_runtime_replacements_and_new_action_edges_are_closed(
         "ACTION.GoblinHero_Spawn_Second_Wave_0",
         "ACTION.GoblinHero_Spawn_Second_Wave_1",
     }.issubset(goblins)
-    goblin_wave = nodes[
-        "ACTION.GoblinHero_Ability_Activated_Group"
-    ]["merged_record"]
+    goblin_wave = nodes["ACTION.GoblinHero_Ability_Activated_Group"]["merged_record"]
     assert goblin_wave["SubActions"][:3] == (
         "GoblinHero_Set_Custom_Tag",
         "GoblinHero_Spawn_Second_Wave_0",
@@ -223,18 +195,11 @@ def test_august_runtime_replacements_and_new_action_edges_are_closed(
         "PROJECTILE.Archer_EV1_Arrow",
         "PROJECTILE.Archer_EV1_ArrowDoubleDamage",
     }.issubset(archer)
-    assert nodes["CHARACTER.Archer_EV1"]["merged_record"]["Projectile2"] == (
-        "Archer_EV1_ArrowDoubleDamage"
-    )
-    assert nodes["PROJECTILE.Archer_EV1_ArrowDoubleDamage"]["merged_record"][
-        "Damage"
-    ] == ("%", 125)
+    assert nodes["CHARACTER.Archer_EV1"]["merged_record"]["Projectile2"] == ("Archer_EV1_ArrowDoubleDamage")
+    assert nodes["PROJECTILE.Archer_EV1_ArrowDoubleDamage"]["merged_record"]["Damage"] == ("%", 125)
 
     healer = cards["BattleHealer"]["closure_node_ids"]
-    assert {
-        "BUFF.BattleHealerAll",
-        "BUFF.BattleHealerSpawnBuff",
-    }.issubset(healer)
+    assert {"BUFF.BattleHealerAll", "BUFF.BattleHealerSpawnBuff"}.issubset(healer)
     assert nodes["CHARACTER.BattleHealer"]["merged_record"]["IgnoreBuff"] == (
         "BattleHealerAll",
         "BattleHealerSpawnBuff",
@@ -245,10 +210,7 @@ def test_august_runtime_replacements_and_new_action_edges_are_closed(
         if reference["source_node_id"] == "CHARACTER.BattleHealer"
         and str(reference["field_path"]).startswith("IgnoreBuff[")
     ]
-    assert {
-        tuple(reference["target_node_ids"])
-        for reference in ignore_buff_references
-    } == {
+    assert {tuple(reference["target_node_ids"]) for reference in ignore_buff_references} == {
         ("BUFF.BattleHealerAll",),
         ("BUFF.BattleHealerSpawnBuff",),
     }
@@ -266,18 +228,13 @@ def test_august_runtime_replacements_and_new_action_edges_are_closed(
     references = [
         reference
         for reference in logic_catalog.references
-        if str(reference["field_path"]).rsplit(".", 1)[-1].split("[", 1)[0]
-        in newly_typed_fields
+        if str(reference["field_path"]).rsplit(".", 1)[-1].split("[", 1)[0] in newly_typed_fields
     ]
-    assert {reference["field_path"] for reference in references}.issuperset(
-        newly_typed_fields
-    )
+    assert {reference["field_path"] for reference in references}.issuperset(newly_typed_fields)
     assert all(reference["status"] == "resolved" for reference in references)
 
 
-def test_level_profiles_cover_every_card_without_guessing_rounding(
-    logic_catalog: StaticCardLogicCatalogV1,
-) -> None:
+def test_level_profiles_cover_every_card_without_guessing_rounding(logic_catalog: StaticCardLogicCatalogV1) -> None:
     summary = logic_catalog.summary
     common = logic_catalog.rarity_curves["Common"]
     legendary = logic_catalog.rarity_curves["Legendary"]
@@ -318,9 +275,7 @@ def test_level_profiles_cover_every_card_without_guessing_rounding(
         ("Princess", "Legendary", 102, 261),
         ("ArcherQueen", "Champion", 391, 1_000),
     )
-    for name, card_rarity, base_value, level_11_value in (
-        representative_hitpoints
-    ):
+    for name, card_rarity, base_value, level_11_value in representative_hitpoints:
         card = logic_catalog.cards_by_name[name]
         card_projection = card["level_projection"]
         projection = card["field_level_projections"]["hitpoints"]
@@ -334,65 +289,45 @@ def test_level_profiles_cover_every_card_without_guessing_rounding(
         assert projection["carrier_curve"]["node_id"] == "RARITY.Common"
         assert projection["level_11_multiplier_percent"] == 256
         assert projection["level_11_value"] == level_11_value
-        assert projection["level_11_rounding_rule"] == (
-            "integer_truncation_toward_zero"
-        )
+        assert projection["level_11_rounding_rule"] == ("integer_truncation_toward_zero")
 
     heal = logic_catalog.cards_by_name["Heal"]
     heal_candidates = {
-        (candidate["node_id"], candidate["field_path"]): candidate
-        for candidate in heal["level_scaling_candidates"]
+        (candidate["node_id"], candidate["field_path"]): candidate for candidate in heal["level_scaling_candidates"]
     }
     heal_hitpoints = heal_candidates[("CHARACTER.HealSpirit", "Hitpoints")]
-    heal_damage = heal_candidates[
-        ("PROJECTILE.HealSpiritProjectile", "Damage")
-    ]
+    heal_damage = heal_candidates[("PROJECTILE.HealSpiritProjectile", "Damage")]
     assert heal_hitpoints["base_value_kind"] == "exact_numeric"
     assert heal_hitpoints["carrier_rarity_resolution"] == "direct"
-    assert heal_hitpoints["carrier_rarity_source_node_id"] == (
-        "CHARACTER.HealSpirit"
-    )
+    assert heal_hitpoints["carrier_rarity_source_node_id"] == ("CHARACTER.HealSpirit")
     assert heal_hitpoints["level_11_value"] == 215
     assert heal_damage["carrier_rarity"] == "Common"
     assert heal_damage["level_11_value"] == 110
 
     inherited_princess_damage = next(
         candidate
-        for candidate in logic_catalog.cards_by_name["Princess"][
-            "level_scaling_candidates"
-        ]
-        if candidate["node_id"] == "EXT.Princess_EV1_DeathFreeze_Damage"
-        and candidate["field_path"] == "Damage"
+        for candidate in logic_catalog.cards_by_name["Princess"]["level_scaling_candidates"]
+        if candidate["node_id"] == "EXT.Princess_EV1_DeathFreeze_Damage" and candidate["field_path"] == "Damage"
     )
-    assert inherited_princess_damage["carrier_rarity_resolution"] == (
-        "base_inheritance"
-    )
-    assert inherited_princess_damage["carrier_rarity_source_node_id"] == (
-        "AEO.Princess_EV1_DeathFreeze"
-    )
+    assert inherited_princess_damage["carrier_rarity_resolution"] == ("base_inheritance")
+    assert inherited_princess_damage["carrier_rarity_source_node_id"] == ("AEO.Princess_EV1_DeathFreeze")
     assert inherited_princess_damage["carrier_rarity"] == "Common"
 
 
-def test_level_scaling_candidates_resolve_percentage_override_values(
-    logic_catalog: StaticCardLogicCatalogV1,
-) -> None:
+def test_level_scaling_candidates_resolve_percentage_override_values(logic_catalog: StaticCardLogicCatalogV1) -> None:
     node_id = "PROJECTILE.Archer_EV1_ArrowDoubleDamage"
     assert logic_catalog.nodes[node_id]["merged_record"]["Damage"] == ("%", 125)
     assert logic_catalog.nodes[node_id]["effective_record"]["Damage"] == 55
     candidate = next(
         candidate
-        for candidate in logic_catalog.cards_by_name["Archer"][
-            "level_scaling_candidates"
-        ]
+        for candidate in logic_catalog.cards_by_name["Archer"]["level_scaling_candidates"]
         if candidate["node_id"] == node_id
     )
     assert candidate["carrier_rarity_resolution"] == "base_inheritance"
     assert candidate["level_11_value"] == 140
 
 
-def test_all_static_references_resolve_with_proved_semantic_aliases(
-    logic_catalog: StaticCardLogicCatalogV1,
-) -> None:
+def test_all_static_references_resolve_with_proved_semantic_aliases(logic_catalog: StaticCardLogicCatalogV1) -> None:
     summary = logic_catalog.summary
 
     assert summary["cards_with_unresolved_gameplay_references"] == 0
@@ -409,43 +344,22 @@ def test_all_static_references_resolve_with_proved_semantic_aliases(
         for reference in logic_catalog.references
         if reference["status"] == "resolved_supplemental_mode_scoped"
     ]
-    assert [
-        (
-            item["source_node_id"],
-            item["field_path"],
-            item["raw_value"],
-        )
-        for item in supplemental
-    ] == [
-        (
-            "ACTION.giantbuffer_collect_friend_troops",
-            "TargetFilter",
-            "friendly_troops_for_rune_giant",
-        )
+    assert [(item["source_node_id"], item["field_path"], item["raw_value"]) for item in supplemental] == [
+        ("ACTION.giantbuffer_collect_friend_troops", "TargetFilter", "friendly_troops_for_rune_giant")
     ]
     rune_reference = supplemental[0]
     assert rune_reference["target_node_ids"] == ()
-    assert rune_reference["supplemental_target_ids"] == (
-        "FILTER.friendly_troops_for_rune_giant",
-    )
-    assert rune_reference["resolution_rule"] == (
-        "unique_scdb_json_mode_scoped"
-    )
+    assert rune_reference["supplemental_target_ids"] == ("FILTER.friendly_troops_for_rune_giant",)
+    assert rune_reference["resolution_rule"] == ("unique_scdb_json_mode_scoped")
     assert rune_reference["normal_mode_runtime_available"] is None
     assert rune_reference["requires_native_runtime_evidence"] is True
 
-    rune_filter = logic_catalog.supplemental_mode_scoped_nodes[
-        "FILTER.friendly_troops_for_rune_giant"
-    ]
+    rune_filter = logic_catalog.supplemental_mode_scoped_nodes["FILTER.friendly_troops_for_rune_giant"]
     assert rune_filter["scope"] == "mode_scoped"
     assert rune_filter["asset_type"] == "LogicChaosDataAsset"
-    assert rune_filter["asset_path"] == (
-        "logic/chaos_arena/season_2/game/zap_chaos_1"
-    )
+    assert rune_filter["asset_path"] == ("logic/chaos_arena/season_2/game/zap_chaos_1")
     assert rune_filter["source"] == "runtime-update/assets.scdb"
-    assert rune_filter["source_sha256"] == (
-        "4b99bfd5d5fb52fe79bba74cd1990ce08fc4f46064d905c64cb5c281b6474e7b"
-    )
+    assert rune_filter["source_sha256"] == ("4b99bfd5d5fb52fe79bba74cd1990ce08fc4f46064d905c64cb5c281b6474e7b")
     assert rune_filter["record"]["ExcludeCharactersWithData"] == (
         "Wallbreaker",
         "Wallbreaker_EV1",
@@ -465,14 +379,10 @@ def test_all_static_references_resolve_with_proved_semantic_aliases(
     building_aliases = [
         reference
         for reference in logic_catalog.references
-        if reference["resolution_rule"]
-        == "qualified_character_data_building_alias"
+        if reference["resolution_rule"] == "qualified_character_data_building_alias"
     ]
     assert len(building_aliases) == 9
-    assert {
-        (reference["raw_value"], reference["target_node_ids"][0])
-        for reference in building_aliases
-    } == {
+    assert {(reference["raw_value"], reference["target_node_ids"][0]) for reference in building_aliases} == {
         ("CHARACTER.Cannon", "BUILDING.Cannon"),
         ("CHARACTER.GoblinCage", "BUILDING.GoblinCage"),
         ("CHARACTER.KingTower", "BUILDING.KingTower"),
@@ -480,17 +390,12 @@ def test_all_static_references_resolve_with_proved_semantic_aliases(
         ("CHARACTER.RageBarbarianBottle", "BUILDING.RageBarbarianBottle"),
     }
     assert all(
-        logic_catalog.nodes[reference["target_node_ids"][0]][
-            "merged_record"
-        ]["IsBuilding"]
-        is True
+        logic_catalog.nodes[reference["target_node_ids"][0]]["merged_record"]["IsBuilding"] is True
         for reference in building_aliases
     )
 
 
-def test_dash_filter_exports_remain_raw_visual_fields_not_logic_edges(
-    logic_catalog: StaticCardLogicCatalogV1,
-) -> None:
+def test_dash_filter_exports_remain_raw_visual_fields_not_logic_edges(logic_catalog: StaticCardLogicCatalogV1) -> None:
     nodes = logic_catalog.nodes
     expected = {
         "CHARACTER.Assassin": "filter_bandit_charge",
@@ -500,24 +405,15 @@ def test_dash_filter_exports_remain_raw_visual_fields_not_logic_edges(
         "EXT.MegaKnight_EV1": "filter_mega_knight_jump_evolution",
     }
 
-    assert {
-        node_id: nodes[node_id]["merged_record"]["DashFilter"]
-        for node_id in expected
-    } == expected
-    assert not any(
-        reference["field_path"] == "DashFilter"
-        for reference in logic_catalog.references
-    )
+    assert {node_id: nodes[node_id]["merged_record"]["DashFilter"] for node_id in expected} == expected
+    assert not any(reference["field_path"] == "DashFilter" for reference in logic_catalog.references)
 
 
-def test_elite_archer_hero_partial_table_is_folded_into_derived_object(
-    logic_catalog: StaticCardLogicCatalogV1,
-) -> None:
+def test_elite_archer_hero_partial_table_is_folded_into_derived_object(logic_catalog: StaticCardLogicCatalogV1) -> None:
     references = [
         reference
         for reference in logic_catalog.references
-        if reference["source_node_id"] == "SPELL_HERO.EliteArcher_hero"
-        and reference["field_path"] == "SummonCharacter"
+        if reference["source_node_id"] == "SPELL_HERO.EliteArcher_hero" and reference["field_path"] == "SummonCharacter"
     ]
     assert len(references) == 1
     reference = references[0]
@@ -526,31 +422,19 @@ def test_elite_archer_hero_partial_table_is_folded_into_derived_object(
 
     extension = logic_catalog.nodes["EXT.EliteArcherHero"]
     assert "CHARACTER.EliteArcherHero" not in logic_catalog.nodes
-    assert extension["semantic_overlay_source_node_ids"] == (
-        "CHARACTER.EliteArcherHero",
-    )
+    assert extension["semantic_overlay_source_node_ids"] == ("CHARACTER.EliteArcherHero",)
     assert extension["merged_record"]["Base"] == "CHARACTER.EliteArcher"
     assert len(extension["merged_record"]["AttackSequenceList"]) == 2
-    assert {
-        str(fragment["source_record"]).split("#", 1)[1]
-        for fragment in extension["fragments"]
-    } == {
+    assert {str(fragment["source_record"]).split("#", 1)[1] for fragment in extension["fragments"]} == {
         "EXT.EliteArcherHero",
         "CHARACTER.EliteArcherHero",
     }
 
 
-def test_visual_action_lists_are_not_promoted_to_gameplay_edges(
-    logic_catalog: StaticCardLogicCatalogV1,
-) -> None:
-    assert not any(
-        "VisualActions" in str(reference["field_path"])
-        for reference in logic_catalog.references
-    )
+def test_visual_action_lists_are_not_promoted_to_gameplay_edges(logic_catalog: StaticCardLogicCatalogV1) -> None:
+    assert not any("VisualActions" in str(reference["field_path"]) for reference in logic_catalog.references)
     visual = [
-        reference
-        for reference in logic_catalog.references
-        if reference["reference_class"] == "visual_native_action"
+        reference for reference in logic_catalog.references if reference["reference_class"] == "visual_native_action"
     ]
     assert visual
     assert all(reference["gameplay_reference"] is False for reference in visual)
@@ -563,11 +447,7 @@ def test_native_actions_are_signature_typed_and_list_deployments_are_closed(
     logic_catalog: StaticCardLogicCatalogV1,
 ) -> None:
     summary = logic_catalog.summary
-    typed = {
-        action["class_type"]
-        for card in logic_catalog.cards
-        for action in card["typed_native_actions"]
-    }
+    typed = {action["class_type"] for card in logic_catalog.cards for action in card["typed_native_actions"]}
 
     assert summary["typed_native_action_count"] == 31
     assert summary["cards_with_typed_native_actions"] == 22
@@ -599,9 +479,7 @@ def test_native_actions_are_signature_typed_and_list_deployments_are_closed(
     assert "deploy_form_reference_absent" not in three["unknown_fields"]
 
 
-def test_default_serialized_fields_do_not_become_mechanic_tags(
-    logic_catalog: StaticCardLogicCatalogV1,
-) -> None:
+def test_default_serialized_fields_do_not_become_mechanic_tags(logic_catalog: StaticCardLogicCatalogV1) -> None:
     arrows = logic_catalog.cards_by_name["Arrows"]["mechanic_families"]["gameplay"]
     balloon = logic_catalog.cards_by_name["Balloon"]["mechanic_families"]["gameplay"]
 
@@ -609,10 +487,7 @@ def test_default_serialized_fields_do_not_become_mechanic_tags(
     assert not any("clone" in tag for tag in balloon)
 
 
-def test_content_addressed_round_trip_is_byte_stable(
-    logic_catalog: StaticCardLogicCatalogV1,
-    tmp_path: Path,
-) -> None:
+def test_content_addressed_round_trip_is_byte_stable(logic_catalog: StaticCardLogicCatalogV1, tmp_path: Path) -> None:
     first = logic_catalog.save_content_addressed(tmp_path)
     second = logic_catalog.save_content_addressed(tmp_path)
     restored = StaticCardLogicCatalogV1.load(first)

@@ -5,6 +5,7 @@ This is deliberately a coarse calibration recorder. It does not infer state;
 it preserves reproducible snapshots for later correlation and never writes to
 the Android process.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -13,7 +14,6 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-
 
 HERE = Path(__file__).resolve().parent
 CAPTURE = HERE / "capture_android_memory.py"
@@ -42,16 +42,25 @@ def main() -> int:
             folder = args.output / f"sample-{index:04d}"
             folder.mkdir(parents=True, exist_ok=True)
             command = [
-                sys.executable, str(CAPTURE), "--adb", args.adb,
-                "--serial", args.serial, "--package", args.package,
-                "--module", args.module, "--output", str(folder / "snapshot.bin"),
-                "--segments-dir", str(folder / "segments"),
+                sys.executable,
+                str(CAPTURE),
+                "--adb",
+                args.adb,
+                "--serial",
+                args.serial,
+                "--package",
+                args.package,
+                "--module",
+                args.module,
+                "--output",
+                str(folder / "snapshot.bin"),
+                "--segments-dir",
+                str(folder / "segments"),
             ]
             if args.scudo_classes:
                 command += ["--scudo-classes", args.scudo_classes]
             result = subprocess.run(command, check=False)
-            row = {"index": index, "t_ms": stamp, "returncode": result.returncode,
-                   "folder": str(folder)}
+            row = {"index": index, "t_ms": stamp, "returncode": result.returncode, "folder": str(folder)}
             log.write(json.dumps(row) + "\n")
             log.flush()
             index += 1

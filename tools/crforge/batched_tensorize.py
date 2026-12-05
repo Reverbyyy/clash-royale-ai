@@ -186,9 +186,7 @@ def _action_sequence(candidates: Any, config: ModelConfigV4) -> ActionSequenceV4
     )
 
 
-def _reference(
-    stock: Any, tables: Any, timeline: Any, batch: Any, lane: int, episode_id: str, *, seat: int = 0
-) -> Any:
+def _reference(stock: Any, tables: Any, timeline: Any, batch: Any, lane: int, episode_id: str, *, seat: int = 0) -> Any:
     """The per-lane oracle observation for one actor seat.
 
     ``model_frame=False`` leaves the native placement grid intact: the stock
@@ -217,10 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timing-samples", type=int, default=8)
     parser.add_argument("--verify-lanes", type=int, default=32, help="lanes compared every step after step 0")
     parser.add_argument(
-        "--warmup-steps",
-        type=int,
-        default=60,
-        help="WAIT-only decisions before the loop, past the start cooldown",
+        "--warmup-steps", type=int, default=60, help="WAIT-only decisions before the loop, past the start cooldown"
     )
     parser.add_argument("--play-rate", type=float, default=0.5)
     parser.add_argument(
@@ -351,10 +346,7 @@ def main(argv: list[str] | None = None) -> int:
                 for lane in persistent_lanes:
                     if lane in lanes:
                         stock_by_lane[(seat, lane)].record_action(
-                            lane_sequence(sequence, lane),
-                            stock_batches[(seat, lane)],
-                            row=0,
-                            validate=True,
+                            lane_sequence(sequence, lane), stock_batches[(seat, lane)], row=0, validate=True
                         )
                 micro_actions_recorded += int(sequence.micro_action_count.sum())
 
@@ -423,9 +415,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             for seat in seats
         }
-        batched_median = statistics.median(
-            [_timed(batched, args.timing_repeats) for _ in range(args.timing_samples)]
-        )
+        batched_median = statistics.median([_timed(batched, args.timing_repeats) for _ in range(args.timing_samples)])
         oracle_median = statistics.median([_timed(oracle, args.timing_repeats) for _ in range(args.timing_samples)])
         record_median = statistics.median([_timed(record, args.timing_repeats) for _ in range(args.timing_samples)])
         # One decision per actor per lane: a two-seat run is ``count * seats``
@@ -516,9 +506,7 @@ def main(argv: list[str] | None = None) -> int:
                         "oracle_ms_per_lane": per_seat_oracle[seat] / args.count,
                         "record_actions_ms": per_seat_record[seat],
                         "record_actions_ms_per_lane": per_seat_record[seat] / args.count,
-                        "speedup": (
-                            per_seat_oracle[seat] / per_seat_batched[seat] if per_seat_batched[seat] else 0.0
-                        ),
+                        "speedup": (per_seat_oracle[seat] / per_seat_batched[seat] if per_seat_batched[seat] else 0.0),
                     }
                     for seat in seats
                 },

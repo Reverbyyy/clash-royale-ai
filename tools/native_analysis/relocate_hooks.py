@@ -10,6 +10,7 @@ Usage:
         .resource/native/16.635.1/reference/libg.so \
         --probe native_runner/probe --out docs/native/16.635.1/hook-relocation.json
 """
+
 from __future__ import annotations
 
 import argparse
@@ -21,11 +22,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cr_elf import Binary  # noqa: E402
+from cr_elf import Binary
 
 PROLOGUE_RE = re.compile(
-    r"(?:constexpr|inline\s+constexpr)\s+std::uint8_t\s+(\w+?)(?:Prologue)?\[16\]\s*=\s*\{(.*?)\};",
-    re.S,
+    r"(?:constexpr|inline\s+constexpr)\s+std::uint8_t\s+(\w+?)(?:Prologue)?\[16\]\s*=\s*\{(.*?)\};", re.DOTALL
 )
 OFFSET_RE = re.compile(r"(?:constexpr|inline\s+constexpr)\s+std::uintptr_t\s+(\w+)Offset\s*=\s*(0x[0-9a-fA-F]+);")
 BYTE_RE = re.compile(r"0x([0-9a-fA-F]{2})")
@@ -52,7 +52,7 @@ def parse_probe(root: Path) -> list[Hook]:
             values = [int(value, 16) for value in BYTE_RE.findall(body)]
             if len(values) != 16:
                 continue
-            name = full_name[: -len("Prologue")] if full_name.endswith("Prologue") else full_name
+            name = full_name.removesuffix("Prologue")
             offset = offsets.get(name)
             hooks.append(Hook(name, offset, bytes(values), str(path)))
     return hooks
@@ -74,9 +74,11 @@ def _is_function_start(data: bytes, va: int) -> bool:
     if va < 4 or va + 4 > len(data):
         return True
     previous = struct.unpack_from("<I", data, va - 4)[0]
-    return previous in (0xD65F03C0, 0xD503201F, 0x00000000) or (
-        previous & 0xFC000000
-    ) == 0x14000000 or (previous & 0xFFFFFC1F) == 0xD61F0000
+    return (
+        previous in (0xD65F03C0, 0xD503201F, 0x00000000)
+        or (previous & 0xFC000000) == 0x14000000
+        or (previous & 0xFFFFFC1F) == 0xD61F0000
+    )
 
 
 def main() -> int:

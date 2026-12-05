@@ -147,10 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timing-samples", type=int, default=10)
     parser.add_argument("--verify-lanes", type=int, default=32, help="lanes compared every step after step 0")
     parser.add_argument(
-        "--warmup-steps",
-        type=int,
-        default=60,
-        help="WAIT-only decisions before the loop, past the start cooldown",
+        "--warmup-steps", type=int, default=60, help="WAIT-only decisions before the loop, past the start cooldown"
     )
     parser.add_argument("--play-rate", type=float, default=0.5)
     parser.add_argument("--seed", type=int, default=1)
@@ -195,24 +192,18 @@ def main(argv: list[str] | None = None) -> int:
                 mismatches.append(f"step={step} scalars.shape")
             if not bool(torch.isfinite(section.scalars).all()):
                 mismatches.append(f"step={step} scalars.nonfinite")
-            found = compare_scalar_section(
-                section, tensorizer, batch, tables=tables, timeline=timeline, lanes=lanes
-            )
+            found = compare_scalar_section(section, tensorizer, batch, tables=tables, timeline=timeline, lanes=lanes)
             if found:
                 mismatches.extend(f"step={step} {value}" for value in found)
                 steps_run = step
                 break
             scalars = section.scalars.numpy()
-            phases_seen.update(
-                "tiebreak" if row[3] else ("overtime" if row[2] else "normal") for row in scalars
-            )
+            phases_seen.update("tiebreak" if row[3] else ("overtime" if row[2] else "normal") for row in scalars)
             max_elixir = max(max_elixir, float(scalars[:, 4].max(initial=0.0)) * 10.0)
             max_candidates = max(
                 max_candidates, round(float(scalars[:, 13].max(initial=0.0)) * config.max_action_candidates)
             )
-            max_entities = max(
-                max_entities, round(float(scalars[:, 7].max(initial=0.0)) * config.max_children_total)
-            )
+            max_entities = max(max_entities, round(float(scalars[:, 7].max(initial=0.0)) * config.max_children_total))
             steps_run = step + 1
             _step(vector, rng, args.play_rate)
             encoder.encode(batch)

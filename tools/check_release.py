@@ -1,17 +1,20 @@
 """Check the current source-release file set, excluding Git-ignored local inputs."""
-from pathlib import Path
-import subprocess
-import json
-import hashlib
+
 import gzip
+import hashlib
+import json
+import subprocess
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    names = subprocess.check_output(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=ROOT
-    ).decode("utf-8").split("\0")
+    names = (
+        subprocess.check_output(["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=ROOT)
+        .decode("utf-8")
+        .split("\0")
+    )
     failures = []
     model_manifest = json.loads((ROOT / "checkpoints/manifest.json").read_text(encoding="utf-8"))
     models = {"checkpoints/" + item["path"]: item for item in model_manifest["models"]}
@@ -22,7 +25,9 @@ def main():
             continue
         count += 1
         size += path.stat().st_size
-        if path.suffix.lower() in {".apk", ".so", ".scdb", ".keystore", ".jks", ".parquet"} or (path.suffix.lower() == ".pt" and name not in models):
+        if path.suffix.lower() in {".apk", ".so", ".scdb", ".keystore", ".jks", ".parquet"} or (
+            path.suffix.lower() == ".pt" and name not in models
+        ):
             failures.append(f"Local binary/data in release: {name}")
         if path.name == ".env" or path.name.startswith(".env.") and path.name != ".env.example":
             failures.append(f"Local configuration in release: {name}")

@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import socket
 import struct
 import time
-from typing import Any, Mapping, Sequence
 import zlib
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
 
 import orjson
 
@@ -19,7 +20,6 @@ from .cr_native_env import (
     _validate_atomic_observation,
 )
 from .training_capture import TrainingAtomicCaptureV1, TrainingCaptureError, decode_training_capture
-
 
 _VERSION = 1
 _HANDSHAKE = struct.Struct("<4sHHHH")
@@ -145,15 +145,13 @@ class ResidentBatchChannelV1:
         self._socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         handshake_started = time.perf_counter_ns()
         self._socket.sendall(
-            (
-                b"batch-fast-zlib-v1\n"
-                if self.training_capture and self.compressed_json
-                else b"batch-fast-v1\n"
-                if self.training_capture
-                else b"batch-zlib-v1\n"
-                if self.compressed_json
-                else b"batch-v1\n"
-            )
+            b"batch-fast-zlib-v1\n"
+            if self.training_capture and self.compressed_json
+            else b"batch-fast-v1\n"
+            if self.training_capture
+            else b"batch-zlib-v1\n"
+            if self.compressed_json
+            else b"batch-v1\n"
         )
         handshake = self._receive_exact(_HANDSHAKE.size)
         self._profile["last_request_ack_ns"] = time.perf_counter_ns() - handshake_started
@@ -440,7 +438,7 @@ class ResidentBatchChannelV1:
             pass
         self._socket.close()
 
-    def __enter__(self) -> "ResidentBatchChannelV1":
+    def __enter__(self) -> ResidentBatchChannelV1:
         return self
 
     def __exit__(self, _exc_type: object, _exc: object, _traceback: object) -> None:

@@ -21,6 +21,7 @@ Usage:
 The runner hook list is the same ordered system the probe installs in
 ``cr_replay_probe.cpp``; the touch JNI entry is emitted separately.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,7 +30,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cr_elf import Binary  # noqa: E402
+from cr_elf import Binary
 
 CLIENT_VERSION = "16.635.1"
 NAMESPACE = "cr_native_16_635_1"
@@ -90,10 +91,7 @@ CORE_UNRESOLVED_ANCHORS = (
 )
 # Data anchors: these are GOT/global slots, not code.  Their contents are the
 # relocated pointer/value, so no 16-byte fingerprint is emitted for them.
-CORE_DATA_ANCHORS = (
-    "kEglSwapBuffersGot",
-    "kGameStateContextRootSlot",
-)
+CORE_DATA_ANCHORS = ("kEglSwapBuffersGot", "kGameStateContextRootSlot")
 ALLOWED_CONFIDENCE = {"EXACT", "LIKELY", "MANUAL"}
 
 
@@ -120,11 +118,7 @@ def format_prologue(values: list[int]) -> str:
 
 
 def is_resolved(row: dict | None) -> bool:
-    return (
-        row is not None
-        and row.get("confidence") in ALLOWED_CONFIDENCE
-        and "new_offset" in row
-    )
+    return row is not None and row.get("confidence") in ALLOWED_CONFIDENCE and "new_offset" in row
 
 
 def _refuse_tiny_shape_mismatch(name: str, row: dict | None) -> None:
@@ -148,9 +142,7 @@ def _refuse_tiny_shape_mismatch(name: str, row: dict | None) -> None:
 def resolve_anchor(name: str, rows: dict[str, dict], binary: Binary) -> tuple[int, list[int], str]:
     row = rows.get(name)
     if not is_resolved(row):
-        raise SystemExit(
-            f"anchor {name} is not resolved (confidence={None if row is None else row.get('confidence')})"
-        )
+        raise SystemExit(f"anchor {name} is not resolved (confidence={None if row is None else row.get('confidence')})")
     _refuse_tiny_shape_mismatch(name, row)
     offset = int(row["new_offset"], 16)
     if offset % 4:
@@ -190,9 +182,7 @@ def render_core_anchor(
     if not data:
         prologue = prologue_bytes(binary, offset)
         lines.insert(
-            1,
-            f"inline constexpr std::uint8_t {constant_name(hook, 'Prologue')}[16] = "
-            f"{{{format_prologue(prologue)}}};",
+            1, f"inline constexpr std::uint8_t {constant_name(hook, 'Prologue')}[16] = {{{format_prologue(prologue)}}};"
         )
     return lines, True
 
@@ -265,8 +255,7 @@ def render(
     for hook, offset, prologue, _confidence in anchors:
         lines.append(f"inline constexpr std::uintptr_t {constant_name(hook, 'Offset')} = 0x{offset:08x};")
         lines.append(
-            f"inline constexpr std::uint8_t {constant_name(hook, 'Prologue')}[16] = "
-            f"{{{format_prologue(prologue)}}};"
+            f"inline constexpr std::uint8_t {constant_name(hook, 'Prologue')}[16] = {{{format_prologue(prologue)}}};"
         )
 
     lines.extend(["", "// Core code anchors called directly by the runner path."])
@@ -311,12 +300,7 @@ def render(
             lines.append(f"inline constexpr std::uintptr_t {name} = {row['offset']};")
             lines.append(f"inline constexpr bool {name.removesuffix('Offset')}Resolved = true;")
     if champion_fields:
-        lines.extend(
-            [
-                "",
-                "// Champion ability-data field offsets (LogicCharacterAbilityData).",
-            ]
-        )
+        lines.extend(["", "// Champion ability-data field offsets (LogicCharacterAbilityData)."])
         for name in sorted(champion_fields):
             row = champion_fields[name]
             was = f"  // was {row['was']}" if row.get("was") else ""
@@ -324,9 +308,7 @@ def render(
 
     lines.extend(["", "// Layout fields confirmed by the 16.635.1 disassembly."])
     for field in fields:
-        lines.append(
-            f"inline constexpr std::size_t {field['name']} = {field['new']};  // was {field['old']}"
-        )
+        lines.append(f"inline constexpr std::size_t {field['name']} = {field['new']};  // was {field['old']}")
 
     lines.extend(["", "// Anchors the probe intentionally leaves unavailable on this build."])
     if unresolved:
@@ -364,17 +346,8 @@ def main() -> int:
     build = Binary(args.new_libg)
     rows = load_hooks(Path(args.diff))
     fields = json.loads(Path(args.fields).read_text(encoding="utf-8"))["fields"]
-    champion_anchors, champion_fields = load_champion_layout(
-        Path(args.champion) if args.champion else None
-    )
-    header = render(
-        build,
-        rows,
-        fields,
-        "tools/native_analysis/gen_layout.py",
-        champion_anchors,
-        champion_fields,
-    )
+    champion_anchors, champion_fields = load_champion_layout(Path(args.champion) if args.champion else None)
+    header = render(build, rows, fields, "tools/native_analysis/gen_layout.py", champion_anchors, champion_fields)
 
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)

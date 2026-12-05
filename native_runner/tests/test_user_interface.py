@@ -70,13 +70,15 @@ def test_model_deck_role_check_blocks_three_evolutions_before_start(tmp_path: Pa
     app = object.__new__(interface.CRHarnessInterface)
     app.busy = False
     app.model_checkpoint_var = _FakeVar(str(checkpoint))
-    app.model_deck0_editor = SimpleNamespace(values=lambda: (
-        (26000021, 26000030, 26000014, 26000038, 28000011, 27000000, 28000000, 26000010),
-        (0, 1, 2, 0, 0, 1, 0, 1),
-    ))
-    app.model_deck1_editor = SimpleNamespace(values=lambda: (
-        interface.PEKKA_BRIDGE_SPAM_DECK, interface.PEKKA_BRIDGE_SPAM_FORMS,
-    ))
+    app.model_deck0_editor = SimpleNamespace(
+        values=lambda: (
+            (26000021, 26000030, 26000014, 26000038, 28000011, 27000000, 28000000, 26000010),
+            (0, 1, 2, 0, 0, 1, 0, 1),
+        )
+    )
+    app.model_deck1_editor = SimpleNamespace(
+        values=lambda: (interface.PEKKA_BRIDGE_SPAM_DECK, interface.PEKKA_BRIDGE_SPAM_FORMS)
+    )
     errors: list[BaseException] = []
     app._show_error = errors.append
     app._confirm_replace_owned_session = lambda _kind: pytest.fail("session changed before role validation")
@@ -99,9 +101,10 @@ def test_model_match_launches_deterministic_argmax(monkeypatch, tmp_path: Path) 
     app.owns_native_session = True
     app.model_checkpoint_var = _FakeVar(str(checkpoint))
     app.model_status_var = _FakeVar()
-    app.model_deck0_editor = SimpleNamespace(values=lambda: (
-        interface.PEKKA_BRIDGE_SPAM_DECK, interface.PEKKA_BRIDGE_SPAM_FORMS,
-    ), tower_troop_id=lambda: 159_000_004)
+    app.model_deck0_editor = SimpleNamespace(
+        values=lambda: (interface.PEKKA_BRIDGE_SPAM_DECK, interface.PEKKA_BRIDGE_SPAM_FORMS),
+        tower_troop_id=lambda: 159_000_004,
+    )
     app.model_deck1_editor = SimpleNamespace(values=app.model_deck0_editor.values, tower_troop_id=lambda: 159_000_001)
     app._confirm_replace_owned_session = lambda _kind: True
     app._check_operation_conflicts = lambda: True
@@ -139,9 +142,10 @@ def test_ai_duel_launches_both_checkpoints_and_decks(monkeypatch, tmp_path: Path
     app.owns_native_session = True
     app.duel_checkpoint0_var = _FakeVar(str(checkpoints[0]))
     app.duel_checkpoint1_var = _FakeVar(str(checkpoints[1]))
-    app.duel_deck0_editor = SimpleNamespace(values=lambda: (
-        interface.PEKKA_BRIDGE_SPAM_DECK, interface.PEKKA_BRIDGE_SPAM_FORMS,
-    ), tower_troop_id=lambda: 159_000_002)
+    app.duel_deck0_editor = SimpleNamespace(
+        values=lambda: (interface.PEKKA_BRIDGE_SPAM_DECK, interface.PEKKA_BRIDGE_SPAM_FORMS),
+        tower_troop_id=lambda: 159_000_002,
+    )
     app.duel_deck1_editor = SimpleNamespace(values=app.duel_deck0_editor.values, tower_troop_id=lambda: 159_000_004)
     app.duel_status_var = _FakeVar()
     app._confirm_replace_owned_session = lambda _kind: True
@@ -183,10 +187,7 @@ def test_force_ai_play_sends_request_to_chosen_side(tmp_path: Path) -> None:
     assert not (tmp_path / "force-0").exists()
 
 
-def test_custom_collected_replay_directory_is_exclusive(
-    monkeypatch,
-    tmp_path: Path,
-) -> None:
+def test_custom_collected_replay_directory_is_exclusive(monkeypatch, tmp_path: Path) -> None:
     dataset_root = tmp_path / "merged"
     dataset_root.mkdir()
     app = object.__new__(interface.CRHarnessInterface)
@@ -202,11 +203,7 @@ def test_custom_collected_replay_directory_is_exclusive(
         captured.update(kwargs)
         return ()
 
-    monkeypatch.setattr(
-        royaleapi_replay,
-        "list_collected_replays",
-        fake_list_collected_replays,
-    )
+    monkeypatch.setattr(royaleapi_replay, "list_collected_replays", fake_list_collected_replays)
 
     app.refresh_collected_replays()
 
@@ -219,11 +216,7 @@ def test_custom_collected_replay_directory_is_exclusive(
 
 def test_resource_warnings_include_peak_gpu_vram_memory_and_training() -> None:
     warnings = interface.resource_warnings(
-        interface.MemoryStatus(
-            used_percent=91.0,
-            available_gib=2.0,
-            total_gib=32.0,
-        ),
+        interface.MemoryStatus(used_percent=91.0, available_gib=2.0, total_gib=32.0),
         interface.GpuStatus(
             available=True,
             utilization_percent=69.0,
@@ -235,11 +228,7 @@ def test_resource_warnings_include_peak_gpu_vram_memory_and_training() -> None:
         ),
         (
             interface.ProcessStatus(
-                pid=1234,
-                command_line=(
-                    "python -m "
-                    "native_runner.training.future_training_entrypoint"
-                ),
+                pid=1234, command_line=("python -m native_runner.training.future_training_entrypoint")
             ),
         ),
     )
@@ -252,71 +241,59 @@ def test_resource_warnings_include_peak_gpu_vram_memory_and_training() -> None:
 
 
 def test_resource_warnings_stay_empty_below_thresholds() -> None:
-    assert interface.resource_warnings(
-        interface.MemoryStatus(
-            used_percent=40.0,
-            available_gib=12.0,
-            total_gib=32.0,
-        ),
-        _quiet_gpu(),
-        (),
-    ) == ()
+    assert (
+        interface.resource_warnings(
+            interface.MemoryStatus(used_percent=40.0, available_gib=12.0, total_gib=32.0), _quiet_gpu(), ()
+        )
+        == ()
+    )
 
 
-def test_runtime_conflicts_fail_closed_without_mutating_processes(
-    monkeypatch,
-) -> None:
+def test_runtime_conflicts_fail_closed_without_mutating_processes(monkeypatch) -> None:
     monkeypatch.setattr(
         interface,
         "query_training_processes",
         lambda: (
             interface.ProcessStatus(
-                pid=55,
-                command_line=(
-                    "python -m "
-                    "native_runner.training.future_training_entrypoint"
-                ),
+                pid=55, command_line=("python -m native_runner.training.future_training_entrypoint")
             ),
         ),
     )
-    monkeypatch.setattr(
-        interface,
-        "query_established_native_clients",
-        lambda: (),
-    )
+    monkeypatch.setattr(interface, "query_established_native_clients", lambda: ())
     monkeypatch.setattr(
         interface,
         "_probe_native",
-        lambda command: (
-            {"occupied": 8}
-            if command == "multi-status"
-            else {"mode": "native-render"}
-        ),
+        lambda command: {"occupied": 8} if command == "multi-status" else {"mode": "native-render"},
     )
 
-    conflicts = interface.runtime_conflicts(
-        allow_owned_native_render=False,
-    )
+    conflicts = interface.runtime_conflicts(allow_owned_native_render=False)
 
     assert not any("PID 55" in item for item in conflicts)
     assert any("8 个 resident" in item for item in conflicts)
     assert any("不属于本界面" in item for item in conflicts)
 
 
-def test_replay_runs_include_current_runs_replay_directory(
-    monkeypatch,
-    tmp_path: Path,
-) -> None:
+def test_replay_runs_include_current_runs_replay_directory(monkeypatch, tmp_path: Path) -> None:
     package_root = tmp_path / "native_runner"
     workspace_root = tmp_path
-    replay_directory = (
-        workspace_root / "runs" / "pekka_bridge_spam_v1" / "replays"
-    )
+    replay_directory = workspace_root / "runs" / "pekka_bridge_spam_v1" / "replays"
     replay_directory.mkdir(parents=True)
-    (
-        replay_directory
-        / "match-000000000512-seed-1-episode-test.crr.json.gz"
-    ).touch()
+    (replay_directory / "match-000000000512-seed-1-episode-test.crr.json.gz").touch()
+    package_root.mkdir(exist_ok=True)
+    monkeypatch.setattr(interface, "PACKAGE_ROOT", package_root)
+    monkeypatch.setattr(interface, "WORKSPACE_ROOT", workspace_root)
+
+    runs = interface.discover_replay_runs()
+
+    assert runs == (interface.ReplayRun(label="正式训练 · pekka_bridge_spam_v1", directory=replay_directory.resolve()),)
+
+
+def test_replay_runs_include_nested_formal_run_directory(monkeypatch, tmp_path: Path) -> None:
+    package_root = tmp_path / "native_runner"
+    workspace_root = tmp_path
+    replay_directory = workspace_root / "runs" / "pekka_bridge_spam_reward_v3" / "formal-20260802-005535" / "replays"
+    replay_directory.mkdir(parents=True)
+    (replay_directory / "match-000000000512-seed-1-episode-test.crr.json.gz").touch()
     package_root.mkdir(exist_ok=True)
     monkeypatch.setattr(interface, "PACKAGE_ROOT", package_root)
     monkeypatch.setattr(interface, "WORKSPACE_ROOT", workspace_root)
@@ -325,50 +302,13 @@ def test_replay_runs_include_current_runs_replay_directory(
 
     assert runs == (
         interface.ReplayRun(
-            label="正式训练 · pekka_bridge_spam_v1",
+            label=("正式训练 · pekka_bridge_spam_reward_v3 / formal-20260802-005535"),
             directory=replay_directory.resolve(),
         ),
     )
 
 
-def test_replay_runs_include_nested_formal_run_directory(
-    monkeypatch,
-    tmp_path: Path,
-) -> None:
-    package_root = tmp_path / "native_runner"
-    workspace_root = tmp_path
-    replay_directory = (
-        workspace_root
-        / "runs"
-        / "pekka_bridge_spam_reward_v3"
-        / "formal-20260802-005535"
-        / "replays"
-    )
-    replay_directory.mkdir(parents=True)
-    (
-        replay_directory
-        / "match-000000000512-seed-1-episode-test.crr.json.gz"
-    ).touch()
-    package_root.mkdir(exist_ok=True)
-    monkeypatch.setattr(interface, "PACKAGE_ROOT", package_root)
-    monkeypatch.setattr(interface, "WORKSPACE_ROOT", workspace_root)
-
-    runs = interface.discover_replay_runs()
-
-    assert runs == (
-        interface.ReplayRun(
-            label=(
-                "正式训练 · pekka_bridge_spam_reward_v3 / "
-                "formal-20260802-005535"
-            ),
-            directory=replay_directory.resolve(),
-        ),
-    )
-
-
-def test_offline_launcher_receives_exact_interactive_worker(
-    monkeypatch,
-) -> None:
+def test_offline_launcher_receives_exact_interactive_worker(monkeypatch) -> None:
     calls: list[tuple[str, ...]] = []
     monkeypatch.setattr(interface, "_endpoint_is_cold_ready", lambda: False)
 
@@ -387,9 +327,7 @@ def test_offline_launcher_receives_exact_interactive_worker(
     assert command[command.index("-ControlPort") + 1] == str(interface.CONTROL_PORT)
 
 
-def test_force_restart_does_not_reuse_a_cold_ready_endpoint(
-    monkeypatch,
-) -> None:
+def test_force_restart_does_not_reuse_a_cold_ready_endpoint(monkeypatch) -> None:
     calls: list[tuple[str, ...]] = []
     monkeypatch.setattr(interface, "_endpoint_is_cold_ready", lambda: True)
 
@@ -400,20 +338,14 @@ def test_force_restart_does_not_reuse_a_cold_ready_endpoint(
 
     monkeypatch.setattr(interface, "_run_hidden", run_hidden)
 
-    interface.ensure_offline_runner(
-        lambda _message: None,
-        force_restart=True,
-    )
+    interface.ensure_offline_runner(lambda _message: None, force_restart=True)
 
     assert len(calls) == 1
     assert "start_offline.ps1" in calls[0][calls[0].index("-File") + 1]
 
 
 def _configuration_timeout(
-    *,
-    sequence: int,
-    processed: int,
-    loaded: int,
+    *, sequence: int, processed: int, loaded: int
 ) -> royaleapi_replay.NativeRenderConfigurationLoadError:
     return royaleapi_replay.NativeRenderConfigurationLoadError(
         "02LY92UU8GJQ",
@@ -428,9 +360,7 @@ def _configuration_timeout(
     )
 
 
-def test_replay_calibration_restarts_dedicated_runner_exactly_once(
-    monkeypatch,
-) -> None:
+def test_replay_calibration_restarts_dedicated_runner_exactly_once(monkeypatch) -> None:
     prepared = SimpleNamespace(replay_tag="02LY92UU8GJQ")
     natives = iter((object(), object()))
     made: list[object] = []
@@ -453,17 +383,10 @@ def test_replay_calibration_restarts_dedicated_runner_exactly_once(
             raise _configuration_timeout(sequence=6, processed=1, loaded=0)
         return "calibrated"
 
-    monkeypatch.setattr(
-        royaleapi_replay,
-        "calibrate_collected_replay_deal",
-        calibrate,
-    )
+    monkeypatch.setattr(royaleapi_replay, "calibrate_collected_replay_deal", calibrate)
 
     result, native = interface._calibrate_collected_replay_with_one_restart(
-        prepared,
-        make_native=make_native,
-        restart_runner=lambda: restarts.append("restart"),
-        progress=progress.append,
+        prepared, make_native=make_native, restart_runner=lambda: restarts.append("restart"), progress=progress.append
     )
 
     assert result == "calibrated"
@@ -474,9 +397,7 @@ def test_replay_calibration_restarts_dedicated_runner_exactly_once(
     assert any("sequence=6/processed=1/loaded=0" in item for item in progress)
 
 
-def test_replay_calibration_stops_after_second_load_timeout(
-    monkeypatch,
-) -> None:
+def test_replay_calibration_stops_after_second_load_timeout(monkeypatch) -> None:
     prepared = SimpleNamespace(replay_tag="02LY92UU8GJQ")
     made: list[object] = []
     restarts: list[str] = []
@@ -496,11 +417,7 @@ def test_replay_calibration_stops_after_second_load_timeout(
         del on_attempt
         raise next(errors)
 
-    monkeypatch.setattr(
-        royaleapi_replay,
-        "calibrate_collected_replay_deal",
-        calibrate,
-    )
+    monkeypatch.setattr(royaleapi_replay, "calibrate_collected_replay_deal", calibrate)
 
     with pytest.raises(royaleapi_replay.RoyaleAPIReplayError) as raised:
         interface._calibrate_collected_replay_with_one_restart(
@@ -518,9 +435,7 @@ def test_replay_calibration_stops_after_second_load_timeout(
     assert "sequence=1/processed=1/loaded=0" in message
 
 
-def test_replay_calibration_does_not_restart_for_a_deal_error(
-    monkeypatch,
-) -> None:
+def test_replay_calibration_does_not_restart_for_a_deal_error(monkeypatch) -> None:
     prepared = SimpleNamespace(replay_tag="02LY92UU8GJQ")
     made: list[object] = []
     restarts: list[str] = []
@@ -532,20 +447,11 @@ def test_replay_calibration_does_not_restart_for_a_deal_error(
 
     def calibrate(_value, _native, *, on_attempt):
         del on_attempt
-        raise royaleapi_replay.RoyaleAPIReplayError(
-            "observed native 4+4 is genuinely incompatible"
-        )
+        raise royaleapi_replay.RoyaleAPIReplayError("observed native 4+4 is genuinely incompatible")
 
-    monkeypatch.setattr(
-        royaleapi_replay,
-        "calibrate_collected_replay_deal",
-        calibrate,
-    )
+    monkeypatch.setattr(royaleapi_replay, "calibrate_collected_replay_deal", calibrate)
 
-    with pytest.raises(
-        royaleapi_replay.RoyaleAPIReplayError,
-        match="genuinely incompatible",
-    ):
+    with pytest.raises(royaleapi_replay.RoyaleAPIReplayError, match="genuinely incompatible"):
         interface._calibrate_collected_replay_with_one_restart(
             prepared,
             make_native=make_native,
@@ -557,61 +463,30 @@ def test_replay_calibration_does_not_restart_for_a_deal_error(
     assert restarts == []
 
 
-def test_owned_native_render_is_not_reported_as_foreign(
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(
-        interface,
-        "query_training_processes",
-        lambda: (),
-    )
-    monkeypatch.setattr(
-        interface,
-        "query_established_native_clients",
-        lambda: (),
-    )
+def test_owned_native_render_is_not_reported_as_foreign(monkeypatch) -> None:
+    monkeypatch.setattr(interface, "query_training_processes", lambda: ())
+    monkeypatch.setattr(interface, "query_established_native_clients", lambda: ())
     monkeypatch.setattr(
         interface,
         "_probe_native",
-        lambda command: (
-            {"occupied": 0}
-            if command == "multi-status"
-            else {"mode": "native-render"}
-        ),
+        lambda command: {"occupied": 0} if command == "multi-status" else {"mode": "native-render"},
     )
 
-    assert interface.runtime_conflicts(
-        allow_owned_native_render=True,
-    ) == ()
+    assert interface.runtime_conflicts(allow_owned_native_render=True) == ()
 
 
 def test_speed_xbow_preset_cards_and_requested_forms_exist() -> None:
-    options = {
-        option.card_id: option
-        for option in interface.load_card_options()
-    }
+    options = {option.card_id: option for option in interface.load_card_options()}
 
     assert set(interface.SPEED_XBOW_DECK) <= options.keys()
-    for card_id, form_mask in zip(
-        interface.SPEED_XBOW_DECK,
-        interface.SPEED_XBOW_FORMS,
-        strict=True,
-    ):
+    for card_id, form_mask in zip(interface.SPEED_XBOW_DECK, interface.SPEED_XBOW_FORMS, strict=True):
         requested_form = interface.MASK_TO_FORM[form_mask]
         assert requested_form in options[card_id].forms
 
 
 def test_gui_preflight_defers_vm_detection(monkeypatch) -> None:
-    monkeypatch.setattr(
-        interface,
-        "query_vm_status",
-        lambda **_kwargs: pytest.fail("startup must not inspect the VM"),
-    )
-    monkeypatch.setattr(
-        interface,
-        "query_memory_status",
-        lambda: interface.MemoryStatus(40.0, 12.0, 32.0),
-    )
+    monkeypatch.setattr(interface, "query_vm_status", lambda **_kwargs: pytest.fail("startup must not inspect the VM"))
+    monkeypatch.setattr(interface, "query_memory_status", lambda: interface.MemoryStatus(40.0, 12.0, 32.0))
     monkeypatch.setattr(interface, "query_gpu_status", _quiet_gpu)
     monkeypatch.setattr(interface, "query_training_processes", lambda: ())
 
@@ -621,10 +496,7 @@ def test_gui_preflight_defers_vm_detection(monkeypatch) -> None:
     assert report.vm.detail == "离线 VM 将在实际操作时检测"
 
 
-def test_model_checkpoint_discovery_prefers_newest(
-    monkeypatch,
-    tmp_path: Path,
-) -> None:
+def test_model_checkpoint_discovery_prefers_newest(monkeypatch, tmp_path: Path) -> None:
     checkpoint_root = tmp_path / "checkpoints" / "run"
     checkpoint_root.mkdir(parents=True)
     older = checkpoint_root / "checkpoint-step-00000001.pt"
@@ -639,10 +511,7 @@ def test_model_checkpoint_discovery_prefers_newest(
     os.utime(older, ns=(older_time, older_time))
     monkeypatch.setattr(interface, "REPOSITORY_ROOT", tmp_path)
 
-    assert interface.discover_model_checkpoints() == (
-        newer.resolve(),
-        older.resolve(),
-    )
+    assert interface.discover_model_checkpoints() == (newer.resolve(), older.resolve())
 
     specialist = checkpoint_root / "hog-specialist.pt"
     specialist.write_bytes(b"specialist")
@@ -684,7 +553,9 @@ def test_every_selectable_card_has_game_chinese_and_english_labels() -> None:
 
 def test_saved_decks_round_trip_keeps_card_order_and_forms(tmp_path: Path) -> None:
     path = tmp_path / "custom_decks.json"
-    saved = interface.SavedDeck("我的皮卡牌组", interface.PEKKA_BRIDGE_SPAM_DECK, interface.PEKKA_BRIDGE_SPAM_FORMS, 159_000_004)
+    saved = interface.SavedDeck(
+        "我的皮卡牌组", interface.PEKKA_BRIDGE_SPAM_DECK, interface.PEKKA_BRIDGE_SPAM_FORMS, 159_000_004
+    )
 
     assert interface.load_saved_decks(path) == {}
     interface.write_saved_decks(path, {saved.name: saved})
@@ -695,10 +566,21 @@ def test_saved_decks_round_trip_keeps_card_order_and_forms(tmp_path: Path) -> No
 
 def test_saved_decks_without_tower_troop_still_use_princess_tower(tmp_path: Path) -> None:
     path = tmp_path / "custom_decks.json"
-    path.write_text(json.dumps({"version": 1, "decks": [{
-        "name": "old deck", "deck": list(interface.PEKKA_BRIDGE_SPAM_DECK),
-        "forms": list(interface.PEKKA_BRIDGE_SPAM_FORMS),
-    }]}), encoding="utf-8")
+    path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "decks": [
+                    {
+                        "name": "old deck",
+                        "deck": list(interface.PEKKA_BRIDGE_SPAM_DECK),
+                        "forms": list(interface.PEKKA_BRIDGE_SPAM_FORMS),
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
 
     assert interface.load_saved_decks(path)["old deck"].tower_troop_id == 159_000_000
 
@@ -714,8 +596,7 @@ def test_saved_decks_reject_invalid_file_without_replacing_it(tmp_path: Path) ->
 
 
 @pytest.mark.parametrize(
-    "mode_name,expected_mode_id",
-    tuple((m.name, m.game_mode) for m in interface.DUEL_MODES if not m.unavailable_reason),
+    "mode_name,expected_mode_id", tuple((m.name, m.game_mode) for m in interface.DUEL_MODES if not m.unavailable_reason)
 )
 def test_ai_duel_game_modes(monkeypatch, tmp_path: Path, mode_name: str, expected_mode_id: int) -> None:
     checkpoints = (tmp_path / "top.pt", tmp_path / "bottom.pt")
@@ -735,10 +616,7 @@ def test_ai_duel_game_modes(monkeypatch, tmp_path: Path, mode_name: str, expecte
     if expected_mode_id == 72000232:
         test_deck = tuple(o.card_id for o in interface.load_card_options() if o.supports_evolution)[:8]
         test_forms = (1,) * 8
-    app.duel_deck0_editor = SimpleNamespace(
-        values=lambda: (test_deck, test_forms),
-        tower_troop_id=lambda: 159_000_002,
-    )
+    app.duel_deck0_editor = SimpleNamespace(values=lambda: (test_deck, test_forms), tower_troop_id=lambda: 159_000_002)
     app.duel_deck1_editor = SimpleNamespace(
         values=app.duel_deck0_editor.values,
         tower_troop_id=lambda: 159_000_000 if expected_mode_id == 72000232 else 159_000_004,
@@ -768,8 +646,6 @@ def test_ai_duel_game_modes(monkeypatch, tmp_path: Path, mode_name: str, expecte
             assert f & 1 == 1
 
 
-
-
 def test_failed_duel_surfaces_engine_error_and_releases_controls(tmp_path):
     app = object.__new__(interface.CRHarnessInterface)
     app.model_process = process = object()
@@ -787,7 +663,6 @@ def test_failed_duel_surfaces_engine_error_and_releases_controls(tmp_path):
     assert "native battle result is invalid" in app.duel_status_var.get()
     assert active == [False, "released"]
     assert app.model_process is None
-
 
 
 def test_7x_elixir_preserves_previewed_evolution_decks_and_standard_towers(monkeypatch, tmp_path: Path) -> None:
@@ -856,7 +731,6 @@ def test_7x_elixir_preserves_previewed_evolution_decks_and_standard_towers(monke
     assert len(deck1_state) == 1
 
 
-
 def test_randomize_duel_evolution_decks_deals_fresh_cards() -> None:
     app = object.__new__(interface.CRHarnessInterface)
     app._append_log = lambda _message: None
@@ -876,7 +750,6 @@ def test_randomize_duel_evolution_decks_deals_fresh_cards() -> None:
     assert len(deck1) == 8 and len(set(deck1)) == 8
     assert forms0 == (1,) * 8
     assert forms1 == (1,) * 8
-
 
 
 def test_builtin_decks_are_valid_and_support_meta() -> None:

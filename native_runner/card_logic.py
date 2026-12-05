@@ -5,13 +5,15 @@ Current gameplay is constrained by normal-mode policy contracts.
 """
 
 from __future__ import annotations
+
+import json
+import re
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-import json
 from pathlib import Path
-import re
 from typing import Any, ClassVar
+
 from .card_specs import CardSpecCatalog, build_card_catalog, discover_card_source
 from .competitive_data import load_competitive_data
 from .contracts import ContractError, ContractMixin, content_hash, frozen_mapping
@@ -137,7 +139,7 @@ class StaticCardLogicCatalogV1(ContractMixin):
         }
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "StaticCardLogicCatalogV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> StaticCardLogicCatalogV1:
         if value.get("version") != cls.VERSION:
             raise ContractError(f"unsupported static card logic version: {value.get('version')}")
         return cls(
@@ -176,7 +178,7 @@ class StaticCardLogicCatalogV1(ContractMixin):
         return self.save(Path(directory) / f"card-logic-{self.catalog_id}.json")
 
     @classmethod
-    def load(cls, path: str | Path) -> "StaticCardLogicCatalogV1":
+    def load(cls, path: str | Path) -> StaticCardLogicCatalogV1:
         return cls.from_mapping(json.loads(Path(path).read_text(encoding="utf-8")))
 
 

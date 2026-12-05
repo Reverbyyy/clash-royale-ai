@@ -141,10 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timing-samples", type=int, default=10)
     parser.add_argument("--verify-lanes", type=int, default=32, help="lanes compared every step after step 0")
     parser.add_argument(
-        "--warmup-steps",
-        type=int,
-        default=60,
-        help="WAIT-only decisions before the loop, past the start cooldown",
+        "--warmup-steps", type=int, default=60, help="WAIT-only decisions before the loop, past the start cooldown"
     )
     parser.add_argument("--play-rate", type=float, default=0.5)
     parser.add_argument("--seed", type=int, default=1)
@@ -184,12 +181,7 @@ def main(argv: list[str] | None = None) -> int:
             section = builder.build(batch)
             section.towers.validate(tensorizer.config, batch_size=int(batch.count))
             found = compare_tower_section(
-                section,
-                tensorizer,
-                batch,
-                tables=tables,
-                tower_troop_id=TOWER_TROOP,
-                lanes=lanes,
+                section, tensorizer, batch, tables=tables, tower_troop_id=TOWER_TROOP, lanes=lanes
             )
             if found:
                 mismatches.extend(f"step={step} {value}" for value in found)

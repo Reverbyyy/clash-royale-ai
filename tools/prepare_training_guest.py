@@ -1,14 +1,15 @@
 """Install a locally built offline APK on a user-prepared, rooted Android AVD."""
+
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 def main():
-    from native_runner.local_config import setting
     from native_runner import offline_install
+    from native_runner.local_config import setting
     from native_runner.training.v4 import configure_emulator_engine_guests as guests
 
     parser = argparse.ArgumentParser(description=__doc__)

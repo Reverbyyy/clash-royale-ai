@@ -8,12 +8,12 @@ and a PettingZoo-style parallel step signature.
 
 from __future__ import annotations
 
-from collections import deque
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
 import math
 import time
 import uuid
+from collections import deque
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Any
 
 from .arena import (
@@ -25,30 +25,29 @@ from .arena import (
     native_building_footprint,
     uses_entity_deployment_center,
 )
+from .attestation import RunnerAttestationError, verify_crforge_attestation, verify_runner_attestation
 from .building_placement_profiles import building_placement_profile
 from .card_specs import CardSpecCatalog, build_card_catalog, sha256_file
-from .attestation import (
-    RunnerAttestationError,
-    verify_crforge_attestation,
-    verify_runner_attestation,
-)
 from .contracts import (
+    COMBAT_EVENT_FIELDS,
+    COMPETITIVE_TOWER_TROOP_IDS,
+    ENTITY_RUNTIME_SEMANTIC_FIELDS,
+    EVOLUTION_RUNTIME_STATE_FIELDS,
+    PLAYER_RUNTIME_SEMANTIC_FIELDS,
+    ROYAL_CHEF_TOWER_TROOP_ID,
+    TOWER_RUNTIME_SEMANTIC_FIELDS,
+    AbilityPhase,
+    AbilityRuntimeStateV1,
     ActionKind,
     ActionMaskV1,
     ActionV1,
-    AbilityPhase,
-    AbilityRuntimeStateV1,
     CausalGroupKind,
     CausalGroupRefV1,
-    COMBAT_EVENT_FIELDS,
-    COMPETITIVE_TOWER_TROOP_IDS,
     CombatEventKind,
     CombatEventV1,
     CrforgeAttestationV1,
     DaggerDuchessRuntimeStateV1,
     EntityStateV1,
-    EVOLUTION_RUNTIME_STATE_FIELDS,
-    ENTITY_RUNTIME_SEMANTIC_FIELDS,
     EnvironmentConfigV1,
     EpisodeConfigV1,
     EventV1,
@@ -57,10 +56,8 @@ from .contracts import (
     ObservationTier,
     ObservationV1,
     OpponentBeliefV1,
-    PLAYER_RUNTIME_SEMANTIC_FIELDS,
     PendingActionV1,
     PlayerStateV1,
-    ROYAL_CHEF_TOWER_TROOP_ID,
     RoyalChefRuntimeStateV1,
     RunnerAttestationV1,
     SemanticEvidenceLevel,
@@ -68,10 +65,9 @@ from .contracts import (
     TargetKind,
     TerminalV1,
     TimeStateV1,
-    TOWER_RUNTIME_SEMANTIC_FIELDS,
     TowerStateV1,
-    content_hash,
     construct_contract,
+    content_hash,
     frozen_mapping,
     unknown_provenance,
 )
@@ -95,17 +91,17 @@ from .normal_form_evidence import NORMAL_MODE_HERO_FORM_TO_BASE_CARD
 from .phase_runtime import PhaseHookEvent
 from .rich_telemetry_adapter import (
     EntityKey,
-    RichObjectTelemetry,
-    RichDaggerDuchessRuntimeTelemetry,
     RichCombatDeploymentContext,
     RichCombatEntityFact,
     RichCombatEventTelemetry,
-    RichRemainingRuntimeEvent,
-    RichVisibilityRuntimeEvent,
+    RichDaggerDuchessRuntimeTelemetry,
+    RichObjectTelemetry,
     RichPlayerRuntimeTelemetry,
+    RichRemainingRuntimeEvent,
     RichRoyalChefRuntimeTelemetry,
     RichTelemetryMergeError,
     RichTelemetrySnapshot,
+    RichVisibilityRuntimeEvent,
     RuntimeEffectCatalog,
     bind_rich_telemetry,
     load_default_effect_catalog,
@@ -121,7 +117,6 @@ from .semantic_subset import (
     build_semantic_supported_subset,
 )
 from .timeline import GameModeTimelineV1, load_game_mode_timeline
-
 
 TICKS_PER_SECOND = 20
 TICK_MS = 50
@@ -340,9 +335,7 @@ def _normalize_run_refusals(receipt: object) -> tuple[Mapping[str, Any], ...]:
             continue
         if code <= 0 or owner not in (0, 1) or tick < 0:
             continue
-        normalized.append(
-            {"owner": owner, "code": code, "name": str(value.get("name", "")), "tick": tick}
-        )
+        normalized.append({"owner": owner, "code": code, "name": str(value.get("name", "")), "tick": tick})
     return tuple(normalized)
 
 
@@ -418,10 +411,7 @@ _TOUCH_AFFORDABLE_TOLERANCE_RAW = 0.5
 
 
 def _touch_window_elixir_raw(
-    native_tick: int,
-    effective_elixir_raw: int,
-    *,
-    bins: int = TOUCH_WINDOW_DELAY_BINS,
+    native_tick: int, effective_elixir_raw: int, *, bins: int = TOUCH_WINDOW_DELAY_BINS
 ) -> tuple[float, ...]:
     """Raw elixir available at each touch delay bin of the decision at ``native_tick``.
 
@@ -1417,11 +1407,7 @@ class BattleEnvV1:
         return carried[3]
 
     def _extract_towers(
-        self,
-        raw: Mapping[str, Any],
-        *,
-        rich_context: _RichObservationContext | None = None,
-        lean: bool = False,
+        self, raw: Mapping[str, Any], *, rich_context: _RichObservationContext | None = None, lean: bool = False
     ) -> tuple[TowerStateV1, ...]:
         # One tick has one tower answer.  A rich result is a superset of the
         # ordinary one, so either kind can satisfy a non-rich caller, but a
@@ -1549,7 +1535,10 @@ class BattleEnvV1:
                         else SemanticEvidenceLevel.UNKNOWN
                     )
                     tower_provenance = SemanticProvenanceV1(
-                        field_evidence={**tower_provenance.field_evidence, "tower_troop_runtime": tower_runtime_evidence},
+                        field_evidence={
+                            **tower_provenance.field_evidence,
+                            "tower_troop_runtime": tower_runtime_evidence,
+                        },
                         source_fields={
                             **tower_provenance.source_fields,
                             **(
@@ -1599,9 +1588,7 @@ class BattleEnvV1:
                 "status": (("activated",) if entity_id in self._activated_king_tower_ids else ()),
                 **runtime_fields,
             }
-            result.append(
-                construct_contract(TowerStateV1, **tower_payload) if lean else TowerStateV1(**tower_payload)
-            )
+            result.append(construct_contract(TowerStateV1, **tower_payload) if lean else TowerStateV1(**tower_payload))
         towers = tuple(result)
         if rich_context is not None:
             if len(self._rich_tower_cache) >= 4:
@@ -1737,9 +1724,7 @@ class BattleEnvV1:
         # then apply the reserved-elixir and per-bin sequential checks.
         ability_elixir_raw = int(raw_player.get("elixirRaw", 0))
         if self.runner_engine == "crforge":
-            ability_elixir_raw = max(
-                0, ability_elixir_raw - int(raw_player.get("elixirReservedRaw", 0) or 0)
-            )
+            ability_elixir_raw = max(0, ability_elixir_raw - int(raw_player.get("elixirReservedRaw", 0) or 0))
         raw_window = self._touch_window_elixir_raw(int(source.get("tick", 0)), ability_elixir_raw)
         candidates: dict[int, tuple[AbilityRuntimeStateV1, EntityKey]] = {}
         reasons: dict[str, str] = {}
@@ -2237,9 +2222,7 @@ class BattleEnvV1:
             return 0
         return _action_touch_delay_bin(action)
 
-    def action_mask(
-        self, owner: int, raw: Mapping[str, Any] | None = None, *, lean: bool = False
-    ) -> ActionMaskV1:
+    def action_mask(self, owner: int, raw: Mapping[str, Any] | None = None, *, lean: bool = False) -> ActionMaskV1:
         source = raw or self.raw_observation
         deadline = self._decision_deadline_native.get(owner, int(source.get("tick", 0)))
         identity = self._rich_identity(source)
@@ -2309,9 +2292,7 @@ class BattleEnvV1:
         # The bridge used not to project this, so a play the model queued could
         # stay pending in the engine while its own record resolved, reopening
         # the mask and replaying the card into CARD_PENDING.
-        pending_hand_slots.update(
-            int(slot) for slot in player.get("pendingHandSlots", ()) if 0 <= int(slot) < 4
-        )
+        pending_hand_slots.update(int(slot) for slot in player.get("pendingHandSlots", ()) if 0 <= int(slot) < 4)
         # Touch-time legality: a card or ability is a candidate when it is
         # affordable at some delay bin of this decision window; the earliest
         # such bin (0..4, native hand slot / source entity keys) is exported
@@ -2438,10 +2419,7 @@ class BattleEnvV1:
                 "effective_elixir": effective_elixir_raw / 10_000.0,
                 "elixir_regen_per_tick": _elixir_raw_per_tick(int(source.get("tick", 0))) / 10_000.0,
                 "touch_window_elixir": tuple(value / 10_000.0 for value in window_elixir_raw),
-                "affordable_from_bin": {
-                    "slots": slot_affordable_from_bin,
-                    "abilities": ability_affordable_from_bin,
-                },
+                "affordable_from_bin": {"slots": slot_affordable_from_bin, "abilities": ability_affordable_from_bin},
                 "pending_action_count": (len(pending_cards) + len(pending_abilities)),
                 "territory_source": "v15 standard rules + native-probed terrain",
                 "post_tower_pockets": "conservative captured-command bounds",
@@ -2454,12 +2432,7 @@ class BattleEnvV1:
         return result
 
     def _validate_action(
-        self,
-        action: ActionV1,
-        raw: Mapping[str, Any],
-        *,
-        mask: ActionMaskV1 | None = None,
-        lean: bool = False,
+        self, action: ActionV1, raw: Mapping[str, Any], *, mask: ActionMaskV1 | None = None, lean: bool = False
     ) -> None:
         mask = mask or self.action_mask(action.owner, raw, lean=lean)
         if action.kind in {ActionKind.PLAY_CARD, ActionKind.ACTIVATE_ABILITY} and action.execute_offset_ticks > 0xFFFF:
@@ -2956,9 +2929,7 @@ class BattleEnvV1:
                         # describe time since the decision observation, so do not
                         # restart the clock when the native queue is reached.
                         queued = self.native.queue_hand_action_at(
-                            hand_action,
-                            execute_tick=before_native_tick + execute_in,
-                            clamp_late=True,
+                            hand_action, execute_tick=before_native_tick + execute_in, clamp_late=True
                         )
                     else:
                         queued = self.native.queue_hand_action_at(hand_action, execute_in_ticks=execute_in)
@@ -3387,9 +3358,7 @@ class BattleEnvV1:
                 and abs(item.expected_native_tick - play.tick) <= TICKS_PER_SECOND
             ]
             if nearby:
-                matched = min(
-                    nearby, key=lambda item: abs(item.expected_native_tick - play.tick)
-                )
+                matched = min(nearby, key=lambda item: abs(item.expected_native_tick - play.tick))
                 if matched.status != "executed":
                     raise BattleEnvError("native card_play contradicts a rejected local action")
                 # The private queue can expose a runtime form global with
@@ -5072,9 +5041,7 @@ class BattleEnvV1:
             self._fair_scene_cache = (rich_context, towers, entities, raw_entity_count)
         visible_events = self._events_for(owner, tick)
         terminal = self._terminal(raw, towers)
-        action_mask = (
-            self.action_mask(owner, raw, lean=policy_features_only) if owner is not None else ActionMaskV1()
-        )
+        action_mask = self.action_mask(owner, raw, lean=policy_features_only) if owner is not None else ActionMaskV1()
         # The model-facing clock ends with the five-minute gameplay timeline.
         # ``max_battle_ticks`` is only the later native-finalization watchdog.
         remaining = max(0, NATIVE_GAMEPLAY_END_TICK - tick) * TICK_MS

@@ -37,8 +37,11 @@ def test_invalid_configuration_reports_the_line(tmp_path, line):
 
 
 def test_public_example_contains_only_blank_settings():
-    entries = [line for line in (REPOSITORY_ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
-               if line.strip() and not line.startswith("#")]
+    entries = [
+        line
+        for line in (REPOSITORY_ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
     assert entries
     assert all(line.partition("=")[2] == "" for line in entries)
     keys = [line.partition("=")[0] for line in entries]
@@ -54,17 +57,23 @@ def test_powershell_reader_preserves_literal_paths_and_override(tmp_path):
     script = package / "local_config.ps1"
     shutil.copyfile(PACKAGE_ROOT / script.name, script)
     (tmp_path / ".env").write_text(
-        "FIRSTLIGHT_TEST_PATH='folder with spaces/$HOME/$(not-a-command)=value'\n"
-        "FIRSTLIGHT_TEST_OVERRIDE=file\n", encoding="utf-8",
+        "FIRSTLIGHT_TEST_PATH='folder with spaces/$HOME/$(not-a-command)=value'\nFIRSTLIGHT_TEST_OVERRIDE=file\n",
+        encoding="utf-8",
     )
     env = dict(os.environ, FIRSTLIGHT_TEST_OVERRIDE="process")
     env.pop("FIRSTLIGHT_TEST_PATH", None)
-    command = "$value='caller-value'; . '" + str(script).replace("'", "''") + "'; " + (
-        "@((Get-LocalSetting FIRSTLIGHT_TEST_PATH), "
-        "(Get-LocalSetting FIRSTLIGHT_TEST_OVERRIDE), $value) | ConvertTo-Json -Compress"
+    command = (
+        "$value='caller-value'; . '"
+        + str(script).replace("'", "''")
+        + "'; "
+        + (
+            "@((Get-LocalSetting FIRSTLIGHT_TEST_PATH), "
+            "(Get-LocalSetting FIRSTLIGHT_TEST_OVERRIDE), $value) | ConvertTo-Json -Compress"
+        )
     )
-    result = subprocess.run([powershell, "-NoProfile", "-Command", command],
-                            env=env, capture_output=True, text=True, check=True, timeout=15)
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-Command", command], env=env, capture_output=True, text=True, check=True, timeout=15
+    )
     assert json.loads(result.stdout) == ["folder with spaces/$HOME/$(not-a-command)=value", "process", "caller-value"]
 
 
@@ -80,8 +89,9 @@ def test_powershell_entry_points_parse():
         "$_.FullName, [ref]$tokens, [ref]$errors); "
         "if ($errors.Count) { throw ($errors | Out-String) } }"
     )
-    subprocess.run([powershell, "-NoProfile", "-Command", command],
-                   capture_output=True, text=True, check=True, timeout=15)
+    subprocess.run(
+        [powershell, "-NoProfile", "-Command", command], capture_output=True, text=True, check=True, timeout=15
+    )
 
 
 def test_interface_launcher_passes_no_spurious_empty_argument():
@@ -95,6 +105,7 @@ def test_interface_launcher_passes_no_spurious_empty_argument():
         f". '{launcher}'"
     )
     env = dict(os.environ, CR_PYTHONW="test-interpreter")
-    result = subprocess.run([powershell, "-NoProfile", "-Command", command],
-                            env=env, capture_output=True, text=True, check=True, timeout=15)
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-Command", command], env=env, capture_output=True, text=True, check=True, timeout=15
+    )
     assert json.loads(result.stdout) == '"-X" "utf8" "-m" "native_runner.user_interface"'

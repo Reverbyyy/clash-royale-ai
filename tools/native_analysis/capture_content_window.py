@@ -21,6 +21,7 @@ Launch or force-stop the client between runs so the capture spans a fresh boot::
 The probe must expose the ``content-window`` command (present on both the
 15.535.13 and 16.635.1 builds).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -32,7 +33,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from native_runner.cr_native_env import RunnerError, NativeClashEnv  # noqa: E402
+from native_runner.cr_native_env import NativeClashEnv, RunnerError
 
 
 def parse_hex(value: str) -> int:

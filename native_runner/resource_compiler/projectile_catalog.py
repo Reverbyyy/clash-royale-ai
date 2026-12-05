@@ -12,20 +12,20 @@ tracking target; that runtime state remains explicitly unavailable here.
 
 from __future__ import annotations
 
-from native_runner.paths import WORKSPACE_ROOT
-
 import csv
-from dataclasses import dataclass, field
 import hashlib
 import io
 import json
-from pathlib import Path
 import re
-from typing import Any, ClassVar, Mapping
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, ClassVar
 
+from native_runner.contracts import ContractError, ContractMixin, content_hash, frozen_mapping
+from native_runner.paths import WORKSPACE_ROOT
 from native_runner.resource_compiler.card_logic import StaticCardLogicCatalogV1
 from native_runner.resource_compiler.card_specs import sha256_file
-from native_runner.contracts import ContractError, ContractMixin, content_hash, frozen_mapping
 
 try:
     from sc_compression import decompress as _sc_decompress
@@ -237,7 +237,7 @@ class NativeProjectileDefinitionV1(ContractMixin):
             raise ContractError("native projectile definition requires source records")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "NativeProjectileDefinitionV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> NativeProjectileDefinitionV1:
         if value.get("version") != cls.VERSION:
             raise ContractError(f"unsupported native projectile definition: {value.get('version')}")
         return cls(
@@ -390,7 +390,7 @@ class NativeProjectileCatalogV1(ContractMixin):
         return self.save(Path(directory) / f"projectile-catalog-{self.catalog_id}.json")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "NativeProjectileCatalogV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> NativeProjectileCatalogV1:
         if value.get("version") != cls.VERSION:
             raise ContractError(f"unsupported native projectile catalog: {value.get('version')}")
         projectiles = value.get("projectiles", ())
@@ -404,7 +404,7 @@ class NativeProjectileCatalogV1(ContractMixin):
         )
 
     @classmethod
-    def load(cls, path: str | Path) -> "NativeProjectileCatalogV1":
+    def load(cls, path: str | Path) -> NativeProjectileCatalogV1:
         return cls.from_mapping(json.loads(Path(path).read_text(encoding="utf-8")))
 
 

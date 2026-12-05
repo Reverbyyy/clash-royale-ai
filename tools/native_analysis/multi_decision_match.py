@@ -22,6 +22,7 @@ Check the device crash buffer before and after the run::
 
     adb logcat -b crash -d
 """
+
 from __future__ import annotations
 
 import argparse
@@ -34,8 +35,8 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from native_runner.cr_native_env import HandAction, NativeClashEnv, RunnerError  # noqa: E402
-from native_runner.match_factory import MatchConfig  # noqa: E402
+from native_runner.cr_native_env import HandAction, NativeClashEnv, RunnerError
+from native_runner.match_factory import MatchConfig
 
 # Elixir regenerates continuously; one decision advances 22 ticks (~1.1 s), so
 # the post-play balance can only rise from the pre-play balance by the regen
@@ -96,10 +97,7 @@ def choose_actions(before: dict[str, Any], owners: tuple[int, ...], x: int, y: i
 
 
 def validate_decision(
-    before: dict[str, Any],
-    after: dict[str, Any],
-    actions: list[HandAction],
-    ticks: int,
+    before: dict[str, Any], after: dict[str, Any], actions: list[HandAction], ticks: int
 ) -> list[str]:
     """Return human-readable violations for one played decision."""
 
@@ -112,15 +110,11 @@ def validate_decision(
         if before_player is None or after_player is None:
             problems.append(f"owner {action.owner} missing from an observation")
             continue
-        played = next(
-            (card for card in before_player["hand"] if int(card["handIndex"]) == action.hand_index), None
-        )
+        played = next((card for card in before_player["hand"] if int(card["handIndex"]) == action.hand_index), None)
         if played is None:
             problems.append(f"owner {action.owner} hand slot {action.hand_index} was not observed")
             continue
-        replacement = next(
-            (card for card in after_player["hand"] if int(card["handIndex"]) == action.hand_index), None
-        )
+        replacement = next((card for card in after_player["hand"] if int(card["handIndex"]) == action.hand_index), None)
         if replacement is None:
             problems.append(f"owner {action.owner} lost hand slot {action.hand_index}")
         else:
@@ -189,9 +183,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "decision": len(report["decisions"]),
             "before": observe_summary(before),
             "after": observe_summary(after),
-            "actions": [
-                {"owner": a.owner, "handIndex": a.hand_index, "x": a.x, "y": a.y} for a in actions
-            ],
+            "actions": [{"owner": a.owner, "handIndex": a.hand_index, "x": a.x, "y": a.y} for a in actions],
             "transitionOk": bool(result.get("ok")),
             "seconds": round(time.monotonic() - decision_started, 3),
         }

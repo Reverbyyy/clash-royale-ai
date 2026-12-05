@@ -5,13 +5,16 @@ Policy and deck validation admit only the 122 cards in normal-mode readiness.
 """
 
 from __future__ import annotations
+
+import hashlib
+import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import lru_cache
-import hashlib
-import json
 from pathlib import Path
 from typing import Any
+
+from .competitive_data import _manifest, load_competitive_data
 from .contracts import (
     AbilitySpecV1,
     CardSpecV1,
@@ -21,7 +24,6 @@ from .contracts import (
     content_hash,
     frozen_mapping,
 )
-from .competitive_data import load_competitive_data, _manifest
 from .paths import WORKSPACE_ROOT
 
 CATALOG_VERSION = "card-spec-catalog.v1"
@@ -101,7 +103,7 @@ class CardSpecCatalog(ContractMixin):
         return _cached_ability_specs_hash(self.abilities)
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "CardSpecCatalog":
+    def from_mapping(cls, value: Mapping[str, Any]) -> CardSpecCatalog:
         if value.get("version") != CATALOG_VERSION:
             raise ContractError(f"unsupported card catalog version: {value.get('version')}")
         return cls(
@@ -127,7 +129,7 @@ class CardSpecCatalog(ContractMixin):
         return destination
 
     @classmethod
-    def load(cls, path: str | Path) -> "CardSpecCatalog":
+    def load(cls, path: str | Path) -> CardSpecCatalog:
         value = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls.from_mapping(value)
 

@@ -1,5 +1,5 @@
-from dataclasses import asdict
 import json
+from dataclasses import asdict
 from types import SimpleNamespace
 
 import pytest
@@ -67,7 +67,7 @@ def test_model_overlay_uses_manual_play_path_for_human_side(owner, hand_temporar
                     ),
                     "elixirRaw": 100000,
                 }
-            ]
+            ],
         },
         queue_hand_action_at=lambda action, **kwargs: queued.append((action, kwargs)),
     )
@@ -102,9 +102,7 @@ def test_model_cards_play_on_next_native_tick_without_delaying_human_path():
     assert rendered.metadata["policy_delay_offset_ms"] == 150
     assert rendered.card_id == action.card_id
     assert rendered.target_grid == action.target_grid
-    assert offline_agent._rendered_action(
-        ActionV1.play(0, 0, (3, 6), execute_offset_ticks=1)
-    ).execute_offset_ticks == 1
+    assert offline_agent._rendered_action(ActionV1.play(0, 0, (3, 6), execute_offset_ticks=1)).execute_offset_ticks == 1
     wait = ActionV1.wait(0, ticks=5)
     assert offline_agent._rendered_action(wait) is wait
 

@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+
 try:
     import tkinter as tk
     from tkinter import ttk
@@ -34,6 +35,7 @@ def scrollable_tab(notebook):
                 canvas.yview_scroll(int(-event.delta / 120), "units")
                 return
             widget = getattr(widget, "master", None)
+
     page.winfo_toplevel().bind("<MouseWheel>", wheel, add="+")
     return page, content
 
@@ -41,17 +43,27 @@ def scrollable_tab(notebook):
 @lru_cache(maxsize=1)
 def card_metadata():
     from .card_specs import build_card_catalog
+
     return {int(s["card_id"]): s for s in build_card_catalog().to_dict()["specs"]}
 
 
 def filter_cards(options, query="", kind="", cost="全部"):
     query = query.strip().casefold()
     specs = card_metadata()
-    return tuple(o for o in options if
-                 (not query or query in " ".join((*CARD_NAMES[o.card_id], str(o.card_id))).casefold())
-                 and (not kind or specs[o.card_id]["kind"] == kind)
-                 and (cost == "全部" or (float(specs[o.card_id].get("elixir_cost") or 0) >= 7
-                      if cost == "7+" else float(specs[o.card_id].get("elixir_cost") or 0) == float(cost))))
+    return tuple(
+        o
+        for o in options
+        if (not query or query in " ".join((*CARD_NAMES[o.card_id], str(o.card_id))).casefold())
+        and (not kind or specs[o.card_id]["kind"] == kind)
+        and (
+            cost == "全部"
+            or (
+                float(specs[o.card_id].get("elixir_cost") or 0) >= 7
+                if cost == "7+"
+                else float(specs[o.card_id].get("elixir_cost") or 0) == float(cost)
+            )
+        )
+    )
 
 
 def deck_summary(options, forms):
@@ -69,18 +81,27 @@ class VisualDeckMixin:
         top.transient(self.frame.winfo_toplevel())
         for i, (name, cid) in enumerate(self.tower_ids.items()):
             reason = getattr(self, "disallowed_towers", {}).get(cid)
+
             def choose(value=name):
                 self.tower_troop_var.set(value)
                 top.destroy()
-            ttk.Button(top, text=name.replace(" / ", "\n"), image=self._photo(cid, size=(80, 96)) or "",
-                       compound="top", command=choose, state="disabled" if reason else "normal").grid(
-                           row=0, column=i, padx=8, pady=(16, 4 if reason else 16))
+
+            ttk.Button(
+                top,
+                text=name.replace(" / ", "\n"),
+                image=self._photo(cid, size=(80, 96)) or "",
+                compound="top",
+                command=choose,
+                state="disabled" if reason else "normal",
+            ).grid(row=0, column=i, padx=8, pady=(16, 4 if reason else 16))
             if reason:
                 ttk.Label(top, text=reason, wraplength=150, foreground="#b91c1c").grid(
-                    row=1, column=i, sticky="n", padx=8, pady=(0, 12))
+                    row=1, column=i, sticky="n", padx=8, pady=(0, 12)
+                )
 
     def _photo(self, card_id, form=0, size=(64, 80)):
         from PIL import Image, ImageTk
+
         root = self.frame.winfo_toplevel()
         if not hasattr(root, "_card_photo_cache"):
             root._card_photo_cache = {}
@@ -112,10 +133,20 @@ class VisualDeckMixin:
             tile = ttk.Frame(grid)
             tile.grid(row=i // 4, column=i % 4, sticky="nsew", padx=4, pady=4)
             grid.columnconfigure(i % 4, weight=1, uniform="cards")
-            button = tk.Button(tile, text=f"{i+1}  选择卡牌", compound="top", width=96, height=116,
-                               relief="flat", bg="#ffffff", activebackground="#dbeafe",
-                               highlightthickness=2, highlightbackground="#dbe3ed", wraplength=96,
-                               command=lambda slot=i: self.open_palette(slot))
+            button = tk.Button(
+                tile,
+                text=f"{i + 1}  选择卡牌",
+                compound="top",
+                width=96,
+                height=116,
+                relief="flat",
+                bg="#ffffff",
+                activebackground="#dbeafe",
+                highlightthickness=2,
+                highlightbackground="#dbe3ed",
+                wraplength=96,
+                command=lambda slot=i: self.open_palette(slot),
+            )
             button.pack(fill="x")
             self.slot_buttons.append(button)
             variable = tk.StringVar(value="")
@@ -127,12 +158,12 @@ class VisualDeckMixin:
             self.form_boxes.append(box)
             form.trace_add("write", lambda *_: self.refresh_visuals())
         self.summary_var = tk.StringVar()
-        ttk.Label(parent, textvariable=self.summary_var).grid(row=row+1, column=0, columnspan=3, sticky="w")
+        ttk.Label(parent, textvariable=self.summary_var).grid(row=row + 1, column=0, columnspan=3, sticky="w")
         self.validation_var = tk.StringVar()
         self.validation_label = ttk.Label(parent, textvariable=self.validation_var, wraplength=440)
-        self.validation_label.grid(row=row+2, column=0, columnspan=3, sticky="w", pady=4)
+        self.validation_label.grid(row=row + 2, column=0, columnspan=3, sticky="w", pady=4)
         actions = ttk.Frame(parent)
-        actions.grid(row=row+3, column=0, columnspan=3, sticky="ew", pady=4)
+        actions.grid(row=row + 3, column=0, columnspan=3, sticky="ew", pady=4)
         ttk.Button(actions, text="浏览卡牌图鉴", command=lambda: self.open_palette()).pack(side="left")
         ttk.Button(actions, text="移除选中卡牌", command=self.remove_selected).pack(side="left", padx=4)
         self.refresh_visuals()
@@ -142,22 +173,43 @@ class VisualDeckMixin:
             return
         options = [self.by_display.get(v.get()) for v in self.card_vars]
         forms = [v.get() for v in self.form_vars]
-        duplicate_ids = {o.card_id for o in options if o and sum(p is not None and p.card_id == o.card_id for p in options) > 1}
+        duplicate_ids = {
+            o.card_id for o in options if o and sum(p is not None and p.card_id == o.card_id for p in options) > 1
+        }
         over = forms.count("觉醒") > 2 or forms.count("精英（英雄）") > 2 or sum(f != "基础" for f in forms) > 3
         for i, (button, option) in enumerate(zip(self.slot_buttons, options)):
-            invalid = option and (option.card_id in duplicate_ids or (over and not self.experimental and forms[i] != "基础"))
+            invalid = option and (
+                option.card_id in duplicate_ids or (over and not self.experimental and forms[i] != "基础")
+            )
             border = "#dc2626" if invalid else "#2563eb" if i == self.active_slot else "#dbe3ed"
             image = self._photo(option.card_id, {"觉醒": 1, "精英（英雄）": 2}.get(forms[i], 0)) if option else None
-            text = f"{i+1}  选择卡牌" if option is None else f"{CARD_NAMES[option.card_id][0]}\n{card_metadata()[option.card_id].get('elixir_cost', '?'):g} 圣水"
+            text = (
+                f"{i + 1}  选择卡牌"
+                if option is None
+                else f"{CARD_NAMES[option.card_id][0]}\n{card_metadata()[option.card_id].get('elixir_cost', '?'):g} 圣水"
+            )
             # Tk button width is in pixels only when an image is assigned.
-            button.configure(image=image or "", text=text, width=96 if image else 12,
-                             height=116 if image else 6, highlightbackground=border,
-                             highlightcolor=border, bg="#eff6ff" if i == self.active_slot else "#ffffff")
+            button.configure(
+                image=image or "",
+                text=text,
+                width=96 if image else 12,
+                height=116 if image else 6,
+                highlightbackground=border,
+                highlightcolor=border,
+                bg="#eff6ff" if i == self.active_slot else "#ffffff",
+            )
         self.summary_var.set(deck_summary(options, forms))
-        message = "同一卡组不能重复选牌。" if duplicate_ids else (
-            "实验玩法：超额觉醒角色超出模型训练范围。" if over and self.experimental else
-            "普通模式最多两张觉醒、两张英雄，合计三张。" if over else
-            "点击卡槽替换卡牌；下方切换普通、觉醒或英雄形态。")
+        message = (
+            "同一卡组不能重复选牌。"
+            if duplicate_ids
+            else (
+                "实验玩法：超额觉醒角色超出模型训练范围。"
+                if over and self.experimental
+                else "普通模式最多两张觉醒、两张英雄，合计三张。"
+                if over
+                else "点击卡槽替换卡牌；下方切换普通、觉醒或英雄形态。"
+            )
+        )
         tower_id = self.tower_ids.get(self.tower_troop_var.get()) if hasattr(self, "tower_troop_var") else None
         tower_reason = getattr(self, "disallowed_towers", {}).get(tower_id)
         if tower_reason:
@@ -239,8 +291,13 @@ class VisualDeckMixin:
         ttk.Label(controls, text="搜索").pack(side="left")
         entry = ttk.Entry(controls, textvariable=self.search_var, width=24)
         entry.pack(side="left", fill="x", expand=True, padx=8)
-        for var, choices in ((self.kind_var, tuple(KINDS)), (self.cost_var, ("全部", "1", "2", "3", "4", "5", "6", "7+"))):
-            ttk.Combobox(controls, textvariable=var, values=choices, state="readonly", width=8).pack(side="left", padx=4)
+        for var, choices in (
+            (self.kind_var, tuple(KINDS)),
+            (self.cost_var, ("全部", "1", "2", "3", "4", "5", "6", "7+")),
+        ):
+            ttk.Combobox(controls, textvariable=var, values=choices, state="readonly", width=8).pack(
+                side="left", padx=4
+            )
             var.trace_add("write", lambda *_: self._palette_filter_changed())
         self.search_var.trace_add("write", lambda *_: self._palette_search_changed())
         ttk.Label(top, textvariable=self.palette_hint, padding=12).pack(fill="x")
@@ -254,9 +311,7 @@ class VisualDeckMixin:
         self.palette_grid = ttk.Frame(canvas)
         self.palette_card_buttons = {}
         self.palette_empty_label = ttk.Label(
-            self.palette_grid,
-            text="没有匹配的卡牌，请换个关键词或筛选条件。",
-            padding=24,
+            self.palette_grid, text="没有匹配的卡牌，请换个关键词或筛选条件。", padding=24
         )
         self.palette_empty_label.grid_remove()
         window = canvas.create_window((0, 0), window=self.palette_grid, anchor="nw")
@@ -304,9 +359,14 @@ class VisualDeckMixin:
         selected = {o.card_id for v in self.card_vars if (o := self.by_display.get(v.get()))}
         for i, button in enumerate(self.palette_slot_buttons):
             option = self.by_display.get(self.card_vars[i].get())
-            button.configure(text=f"{'▸' if i == self.active_slot else ''}{i+1} {CARD_NAMES[option.card_id][0] if option else '空位'}")
+            button.configure(
+                text=f"{'▸' if i == self.active_slot else ''}{i + 1} {CARD_NAMES[option.card_id][0] if option else '空位'}"
+            )
         cards = filter_cards(self.options, self._palette_applied_query, KINDS[self.kind_var.get()], self.cost_var.get())
-        self.palette_hint.set(f"找到 {len(cards)} 张卡牌 · " + (f"正在替换第 {self.active_slot+1} 槽" if self.active_slot is not None else "点击卡牌填入空位"))
+        self.palette_hint.set(
+            f"找到 {len(cards)} 张卡牌 · "
+            + (f"正在替换第 {self.active_slot + 1} 槽" if self.active_slot is not None else "点击卡牌填入空位")
+        )
         if not cards:
             self.palette_empty_label.grid(row=0, column=0, columnspan=6, sticky="nsew")
         else:
@@ -319,15 +379,28 @@ class VisualDeckMixin:
             cost = card_metadata()[option.card_id].get("elixir_cost")
             button = self.palette_card_buttons.get(option.card_id)
             if button is None:
-                button = tk.Button(self.palette_grid, compound="top", wraplength=112,
-                                   relief="flat", highlightthickness=1, highlightbackground="#dbe3ed",
-                                   command=lambda o=option: self.choose_card(o))
+                button = tk.Button(
+                    self.palette_grid,
+                    compound="top",
+                    wraplength=112,
+                    relief="flat",
+                    highlightthickness=1,
+                    highlightbackground="#dbe3ed",
+                    command=lambda o=option: self.choose_card(o),
+                )
                 self.palette_card_buttons[option.card_id] = button
             image = self._photo(option.card_id)
-            button.configure(image=image or "",
-                             text=f"{'已选 · ' if option.card_id in selected else ''}{CARD_NAMES[option.card_id][0]}\n{cost:g} 圣水",
-                             bg="#dbeafe" if option.card_id in selected else "#ffffff")
-            button.grid(row=i//6, column=i%6, sticky="nsew", padx=4, pady=4)
-            self.palette_grid.columnconfigure(i%6, weight=1, uniform="library")
-        self.palette_canvas.after_idle(lambda: self.palette_canvas.yview_moveto(scroll_position)
-                                       if self.palette and self.palette.winfo_exists() else None)
+            button.configure(
+                image=image or "",
+                text=f"{'已选 · ' if option.card_id in selected else ''}{CARD_NAMES[option.card_id][0]}\n{cost:g} 圣水",
+                bg="#dbeafe" if option.card_id in selected else "#ffffff",
+            )
+            button.grid(row=i // 6, column=i % 6, sticky="nsew", padx=4, pady=4)
+            self.palette_grid.columnconfigure(i % 6, weight=1, uniform="library")
+        self.palette_canvas.after_idle(
+            lambda: (
+                self.palette_canvas.yview_moveto(scroll_position)
+                if self.palette and self.palette.winfo_exists()
+                else None
+            )
+        )

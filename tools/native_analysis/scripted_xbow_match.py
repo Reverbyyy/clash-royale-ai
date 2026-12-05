@@ -28,6 +28,7 @@ device crash buffer before and after::
 
     adb logcat -b crash -d
 """
+
 from __future__ import annotations
 
 import argparse
@@ -44,10 +45,11 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from multi_decision_match import validate_decision  # noqa: E402
-from native_runner.cr_native_env import AbilityAction, HandAction, NativeClashEnv, RunnerError  # noqa: E402
-from native_runner.match_factory import MatchConfig  # noqa: E402
-from native_runner.normal_form_evidence import NORMAL_MODE_HERO_FORM_TO_BASE_CARD  # noqa: E402
+from multi_decision_match import validate_decision
+
+from native_runner.cr_native_env import AbilityAction, HandAction, NativeClashEnv, RunnerError
+from native_runner.match_factory import MatchConfig
+from native_runner.normal_form_evidence import NORMAL_MODE_HERO_FORM_TO_BASE_CARD
 
 # FirstLight-Zero's exact deck and form masks (bit 0 evolution, bit 1 Hero).
 XBOW_DECK = (27000008, 26000000, 26000001, 27000006, 26000010, 26000084, 28000000, 28000011)
@@ -65,9 +67,7 @@ THE_LOG = 28000011
 # Hero forms deploy as runtime card ids (e.g. Hero Knight 203000000). Normalize
 # them back to the deck card id before matching support/threat roles.
 HERO_TO_BASE = dict(NORMAL_MODE_HERO_FORM_TO_BASE_CARD)
-KNIGHT_HERO_ID = next(
-    runtime for runtime, base in HERO_TO_BASE.items() if base == KNIGHT
-)
+KNIGHT_HERO_ID = next(runtime for runtime, base in HERO_TO_BASE.items() if base == KNIGHT)
 
 CARD_NAMES = {
     XBOW: "X-Bow",
@@ -175,9 +175,7 @@ class ScriptedXBowPolicy:
         # Projectiles inherit their source card id but carry no hitpoint
         # component (``hp`` is null); only hp-bearing objects are units.
         units = [
-            item
-            for item in observation.get("objects", [])
-            if int(item.get("cardId", -1)) > 0 and cls._hp(item) > 0
+            item for item in observation.get("objects", []) if int(item.get("cardId", -1)) > 0 and cls._hp(item) > 0
         ]
         if owner is None:
             return units
@@ -210,10 +208,7 @@ class ScriptedXBowPolicy:
         return card
 
     def _choose_cell(
-        self,
-        memory: SeatMemory,
-        card_id: int,
-        candidates: list[tuple[int, int]],
+        self, memory: SeatMemory, card_id: int, candidates: list[tuple[int, int]]
     ) -> tuple[int, int] | None:
         for x, y in candidates:
             if (card_id, x, y) not in memory.blocked_cells:
@@ -232,10 +227,7 @@ class ScriptedXBowPolicy:
         ratio = 0.62
         x = king_x + (local_x - king_x) * ratio
         y = king_y + (local_y - king_y) * ratio
-        return (
-            int(max(2200, min(15800, x))),
-            int(max(5200, min(15200, y))),
-        )
+        return (int(max(2200, min(15800, x))), int(max(5200, min(15200, y))))
 
     @staticmethod
     def _cluster_center(owner: int, units: list[dict[str, Any]]) -> tuple[int, int]:
@@ -268,13 +260,19 @@ class ScriptedXBowPolicy:
         fireball = self._available(player, FIREBALL, elixir)
         if len(threats) >= 3 and fireball is not None:
             x, y = self._cluster_center(owner, threats)
-            return Decision(owner, HandAction(owner, int(fireball["handIndex"]), x, y), "spell.fireball",
-                            FIREBALL, f"{len(threats)} threats")
+            return Decision(
+                owner,
+                HandAction(owner, int(fireball["handIndex"]), x, y),
+                "spell.fireball",
+                FIREBALL,
+                f"{len(threats)} threats",
+            )
         log = self._available(player, THE_LOG, elixir)
         if len(threats) >= 2 and log is not None:
             x, y = self._cluster_center(owner, threats)
-            return Decision(owner, HandAction(owner, int(log["handIndex"]), x, y), "spell.log",
-                            THE_LOG, f"{len(threats)} threats")
+            return Decision(
+                owner, HandAction(owner, int(log["handIndex"]), x, y), "spell.log", THE_LOG, f"{len(threats)} threats"
+            )
 
         big = max(threats, key=lambda item: self._hp(item))
         big_hp = self._hp(big)
@@ -293,8 +291,13 @@ class ScriptedXBowPolicy:
                 )
                 if cell is None:
                     continue
-                return Decision(owner, HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
-                                "defense.tank", card_id, f"hp {big_hp}")
+                return Decision(
+                    owner,
+                    HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
+                    "defense.tank",
+                    card_id,
+                    f"hp {big_hp}",
+                )
 
         # Cheap cycle cards are the default answer to a single unit; they also
         # keep the deck moving toward the next X-Bow / Tesla.
@@ -305,8 +308,13 @@ class ScriptedXBowPolicy:
             cell = self._choose_cell(memory, card_id, [target, (9000, 9000)])
             if cell is None:
                 continue
-            return Decision(owner, HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
-                            "defense.cheap", card_id, f"hp {self._hp(urgent)}")
+            return Decision(
+                owner,
+                HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
+                "defense.cheap",
+                card_id,
+                f"hp {self._hp(urgent)}",
+            )
 
         for card_id in tanks:
             card = self._available(player, card_id, elixir)
@@ -315,8 +323,13 @@ class ScriptedXBowPolicy:
             cell = self._choose_cell(memory, card_id, [target])
             if cell is None:
                 continue
-            return Decision(owner, HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
-                            "defense.unit", card_id, f"hp {self._hp(urgent)}")
+            return Decision(
+                owner,
+                HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
+                "defense.unit",
+                card_id,
+                f"hp {self._hp(urgent)}",
+            )
         return None
 
     def _support_xbow(
@@ -333,9 +346,7 @@ class ScriptedXBowPolicy:
 
         own_units = self._units(observation, owner)
         own_tesla = [item for item in own_units if self._card_id(item) == TESLA]
-        own_support = [
-            item for item in own_units if self._card_id(item) in {TESLA, KNIGHT, ARCHERS}
-        ]
+        own_support = [item for item in own_units if self._card_id(item) in {TESLA, KNIGHT, ARCHERS}]
         near_support = [
             item
             for item in own_support
@@ -347,40 +358,34 @@ class ScriptedXBowPolicy:
         if len(own_tesla) == 0 and self._available(player, TESLA, elixir):
             card = self._available(player, TESLA, elixir)
             assert card is not None
-            cell = self._choose_cell(
-                memory,
-                TESLA,
-                [
-                    (int(lane_x), TESLA_Y),
-                    (9000, 11000),
-                    (int(lane_x), 10500),
-                ],
-            )
+            cell = self._choose_cell(memory, TESLA, [(int(lane_x), TESLA_Y), (9000, 11000), (int(lane_x), 10500)])
             if cell is not None:
-                return Decision(owner, HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
-                                "offense.tesla", TESLA)
+                return Decision(
+                    owner, HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)), "offense.tesla", TESLA
+                )
         if len(near_support) <= 1 and self._available(player, KNIGHT, elixir) and elixir >= 6:
             card = self._available(player, KNIGHT, elixir)
             assert card is not None
             cell = self._choose_cell(memory, KNIGHT, [(int(lane_x), BRIDGE_Y + 600)])
             if cell is not None:
-                return Decision(owner, HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
-                                "offense.knight", KNIGHT)
+                return Decision(
+                    owner, HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)), "offense.knight", KNIGHT
+                )
         if len(near_support) <= 1 and self._available(player, ARCHERS, elixir) and elixir >= 6:
             card = self._available(player, ARCHERS, elixir)
             assert card is not None
             cell = self._choose_cell(memory, ARCHERS, [(int(lane_x), ARCHERS_Y)])
             if cell is not None:
-                return Decision(owner, HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
-                                "offense.archers", ARCHERS)
+                return Decision(
+                    owner,
+                    HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
+                    "offense.archers",
+                    ARCHERS,
+                )
         return None
 
     def _cycle(
-        self,
-        observation: dict[str, Any],
-        owner: int,
-        player: dict[str, Any],
-        memory: SeatMemory,
+        self, observation: dict[str, Any], owner: int, player: dict[str, Any], memory: SeatMemory
     ) -> Decision | None:
         elixir = float(player["elixir"])
         if elixir < 8.5:
@@ -393,8 +398,7 @@ class ScriptedXBowPolicy:
             cell = self._choose_cell(memory, card_id, [CYCLE_CELL, (9000, 7200), (5500, 6200)])
             if cell is None:
                 continue
-            return Decision(owner, HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
-                            "cycle", card_id)
+            return Decision(owner, HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)), "cycle", card_id)
         return None
 
     def decide(self, observation: dict[str, Any], owner: int) -> Decision:
@@ -431,8 +435,13 @@ class ScriptedXBowPolicy:
                 lane_x = self._lane_local_x(observation, owner, memory)
                 cell = self._choose_cell(memory, XBOW, [(lane_x, BRIDGE_Y), (9000, 13800)])
                 if cell is not None:
-                    return Decision(owner, HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
-                                    "offense.xbow", XBOW, f"lane {memory.lane} elixir {elixir:.1f}")
+                    return Decision(
+                        owner,
+                        HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
+                        "offense.xbow",
+                        XBOW,
+                        f"lane {memory.lane} elixir {elixir:.1f}",
+                    )
             # No X-Bow in hand: cycle the cheap cards until it arrives.
             decision = self._cycle(observation, owner, player, memory)
             if decision is not None:
@@ -444,8 +453,12 @@ class ScriptedXBowPolicy:
                 cell = self._choose_cell(memory, card_id, [CYCLE_CELL])
                 if cell is None:
                     continue
-                return Decision(owner, HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
-                                "cycle.expensive", card_id)
+                return Decision(
+                    owner,
+                    HandAction(owner, int(card["handIndex"]), *to_world(owner, *cell)),
+                    "cycle.expensive",
+                    card_id,
+                )
 
         if elixir >= MAX_ELIXIR - 0.1:
             decision = self._cycle(observation, owner, player, memory)
@@ -459,19 +472,10 @@ class ScriptedXBowPolicy:
         self.memory[owner].blocked_cells.add((card_id, int(round(local[0])), int(round(local[1]))))
 
 
-def evaluate_action(
-    before: dict[str, Any],
-    after: dict[str, Any],
-    decision: Decision,
-) -> list[str]:
+def evaluate_action(before: dict[str, Any], after: dict[str, Any], decision: Decision) -> list[str]:
     if decision.action is None:
         return []
-    problems = validate_decision(
-        before,
-        after,
-        [decision.action],
-        int(after["tick"]) - int(before["tick"]),
-    )
+    problems = validate_decision(before, after, [decision.action], int(after["tick"]) - int(before["tick"]))
     return problems
 
 
@@ -496,22 +500,17 @@ def placement_refused(before: dict[str, Any], after: dict[str, Any], decision: D
     if before_player is None or after_player is None:
         return False
     played = next(
-        (card for card in before_player.get("hand", []) if int(card["handIndex"]) == decision.action.hand_index),
-        None,
+        (card for card in before_player.get("hand", []) if int(card["handIndex"]) == decision.action.hand_index), None
     )
     replacement = next(
-        (card for card in after_player.get("hand", []) if int(card["handIndex"]) == decision.action.hand_index),
-        None,
+        (card for card in after_player.get("hand", []) if int(card["handIndex"]) == decision.action.hand_index), None
     )
     if played is None or replacement is None:
         return False
     return int(replacement["cardId"]) == int(played["cardId"])
 
 
-def ready_knight_ability(
-    rich: dict[str, Any],
-    owner: int,
-) -> tuple[AbilityAction, dict[str, Any]] | None:
+def ready_knight_ability(rich: dict[str, Any], owner: int) -> tuple[AbilityAction, dict[str, Any]] | None:
     """Return the queued-ready Hero Knight ability for one owner, if any.
 
     The source is the controller's own ``championEntityKeys`` entry from the
@@ -521,15 +520,13 @@ def ready_knight_ability(
     identity the probe resolves and validates.
     """
 
-    player = next(
-        (item for item in rich.get("players", []) if int(item.get("owner", -1)) == owner), None
-    )
+    player = next((item for item in rich.get("players", []) if int(item.get("owner", -1)) == owner), None)
     if player is None:
         return None
     for runtime in player.get("abilityRuntime") or []:
-        if int(runtime.get("selectedCharacterDataGlobalId") or 0) != KNIGHT_HERO_ID and "Knight_hero_Ability" not in str(
-            runtime.get("actionDataName") or ""
-        ):
+        if int(
+            runtime.get("selectedCharacterDataGlobalId") or 0
+        ) != KNIGHT_HERO_ID and "Knight_hero_Ability" not in str(runtime.get("actionDataName") or ""):
             continue
         if not bool(runtime.get("available")):
             continue
@@ -712,15 +709,17 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             # (seen on seed 7). Record the block and move on.
             if decision.card_id is not None and placement_refused(before, after, decision):
                 report["blockedPlacements"].append(
-                    {"owner": decision.action.owner, "cardId": decision.card_id,
-                     "x": decision.action.x, "y": decision.action.y}
+                    {
+                        "owner": decision.action.owner,
+                        "cardId": decision.card_id,
+                        "x": decision.action.x,
+                        "y": decision.action.y,
+                    }
                 )
                 policy.note_blocked(decision.action.owner, decision.action, decision.card_id)
                 continue
             problems = evaluate_action(before, after, decision)
-            entry.setdefault("problems", []).extend(
-                f"owner {decision.action.owner}: {problem}" for problem in problems
-            )
+            entry.setdefault("problems", []).extend(f"owner {decision.action.owner}: {problem}" for problem in problems)
             report["problems"].extend(
                 f"decision {decision_index} owner {decision.action.owner}: {problem}" for problem in problems
             )
@@ -748,8 +747,13 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                     "crowns": after.get("crownsRaw"),
                     "count": after.get("count"),
                     "towers": [
-                        {"owner": item.get("owner"), "x": item.get("x"), "y": item.get("y"),
-                         "hp": item.get("hp"), "maxHp": item.get("maxHp")}
+                        {
+                            "owner": item.get("owner"),
+                            "x": item.get("x"),
+                            "y": item.get("y"),
+                            "hp": item.get("hp"),
+                            "maxHp": item.get("maxHp"),
+                        }
                         for item in after.get("objects", [])
                         if int(item.get("cardId", 0)) == -1
                     ],
@@ -773,8 +777,13 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "crowns": final.get("crownsRaw"),
         "players": [summarize(final, 0), summarize(final, 1)],
         "towers": [
-            {"owner": item.get("owner"), "x": item.get("x"), "y": item.get("y"),
-             "hp": item.get("hp"), "maxHp": item.get("maxHp")}
+            {
+                "owner": item.get("owner"),
+                "x": item.get("x"),
+                "y": item.get("y"),
+                "hp": item.get("hp"),
+                "maxHp": item.get("maxHp"),
+            }
             for item in final.get("objects", [])
             if int(item.get("cardId", 0)) == -1
         ],
@@ -806,10 +815,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-ticks", type=int, default=7200, help="stop at this tick if the match has not ended")
     parser.add_argument("--max-decisions", type=int, default=800)
     parser.add_argument(
-        "--level",
-        type=int,
-        default=0,
-        help="normalize cards and both King Towers to this level (0 = template)",
+        "--level", type=int, default=0, help="normalize cards and both King Towers to this level (0 = template)"
     )
     parser.add_argument("--owners", default="0,1")
     parser.add_argument(
@@ -833,8 +839,10 @@ def main(argv: list[str] | None = None) -> int:
         f"{len(report['decisions'])} decisions, {report['totalActions']} actions, "
         f"{report['seconds']} s, {len(report['problems'])} problems"
     )
-    print(f"final tick {report['final']['tick']} ended {report['final']['ended']} "
-          f"crowns {report['final']['crowns']} winner {report['final']['winner']}")
+    print(
+        f"final tick {report['final']['tick']} ended {report['final']['ended']} "
+        f"crowns {report['final']['crowns']} winner {report['final']['winner']}"
+    )
     print(f"modules {report['modules']}")
     print(f"plays {report['cardPlays']}")
     print(f"abilities {len(report['abilities'])} (rejected {len(report['abilityRejections'])})")

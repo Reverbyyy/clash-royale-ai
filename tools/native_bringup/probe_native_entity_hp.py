@@ -17,24 +17,24 @@ Usage (worker already listening)::
         --port 39031 --targets 27000008 \
         --output builds/native/xbow-entity-hp-15.535.29-xbow-seed1.json
 """
+
 from __future__ import annotations
 
 import argparse
 import json
 import sys
 import time
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Mapping
-
-import numpy as np
+from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SANDBOX = PROJECT_ROOT / ".resource" / "cr-native-sandbox"
 if str(SANDBOX) not in sys.path:
     sys.path.insert(0, str(SANDBOX))
 
-from native_core.env import NativeRoyaleEnv  # noqa: E402
-from training.deck_spec import XBOW_DECK  # noqa: E402
+from native_core.env import NativeRoyaleEnv
+from training.deck_spec import XBOW_DECK
 
 ARENA_COLUMNS = 18
 ARENA_ROWS = 32
@@ -128,11 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--max-ticks", type=int, default=4000)
     parser.add_argument("--decision-period", type=int, default=20)
-    parser.add_argument(
-        "--replay",
-        type=Path,
-        default=SANDBOX / "examples" / "xbow-3.0.json",
-    )
+    parser.add_argument("--replay", type=Path, default=SANDBOX / "examples" / "xbow-3.0.json")
     parser.add_argument(
         "--targets",
         default=",".join(str(card) for card in DEFAULT_TARGETS),
@@ -201,7 +197,8 @@ def main(argv: list[str] | None = None) -> int:
                 side = int(player["side"])
                 elixir = int(player["elixir"])
                 hand = [
-                    int(deck_index) for deck_index in player.get("hand_deck_indices", [])
+                    int(deck_index)
+                    for deck_index in player.get("hand_deck_indices", [])
                     if 0 <= int(deck_index) < len(XBOW_DECK.cards)
                 ]
                 # Prefer an explicit target card; the X-Bow needs a banked bar.
@@ -242,12 +239,14 @@ def main(argv: list[str] | None = None) -> int:
                     if str(card_id) in plays:
                         plays[str(card_id)] += 1
             else:
-                rejected.append({
-                    "tick": int(state["tick"]),
-                    "side": int(item["side"]),
-                    "result_code": int(result.get("result_code", -1)),
-                    "result_reason": result.get("result_reason"),
-                })
+                rejected.append(
+                    {
+                        "tick": int(state["tick"]),
+                        "side": int(item["side"]),
+                        "result_code": int(result.get("result_code", -1)),
+                        "result_reason": result.get("result_reason"),
+                    }
+                )
         episode = transition["step"]["episode"]
         if bool(episode.get("terminated") or episode.get("truncated")):
             state = transition.get("state", state)
@@ -259,8 +258,7 @@ def main(argv: list[str] | None = None) -> int:
         maybe_activate(state)
 
     entity_hp = {
-        key: {**row, "name": CARD_LABELS.get(int(row["cardId"]), row["name"])}
-        for key, row in entity_hp.items()
+        key: {**row, "name": CARD_LABELS.get(int(row["cardId"]), row["name"])} for key, row in entity_hp.items()
     }
     report = {
         "schema": "xbow-native-entity-hp-v1",

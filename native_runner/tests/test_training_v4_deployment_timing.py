@@ -43,9 +43,7 @@ def test_spawn_cannot_match_different_deployment_and_missing_spawn_is_reported()
     logs = []
     recorder = DeploymentTimingRecorder(logs.append)
     recorder.submit(1, 100, [{"kind": "play_card", "cardId": 26000010}])
-    recorder.observe(
-        [event("card_play", 101, 1), event("spawn", 102, 2, deployment="1:8")], 105
-    )
+    recorder.observe([event("card_play", 101, 1), event("spawn", 102, 2, deployment="1:8")], 105)
     recorder.finish()
     assert not any(r["event"] == "deployment_spawn_latency" for r in logs)
     assert logs[-1]["reason"] == "no_native_spawn"

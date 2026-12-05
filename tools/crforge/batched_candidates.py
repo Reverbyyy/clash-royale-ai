@@ -144,10 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timing-samples", type=int, default=10)
     parser.add_argument("--verify-lanes", type=int, default=32, help="lanes compared every step after step 0")
     parser.add_argument(
-        "--warmup-steps",
-        type=int,
-        default=60,
-        help="WAIT-only decisions before the loop, past the start cooldown",
+        "--warmup-steps", type=int, default=60, help="WAIT-only decisions before the loop, past the start cooldown"
     )
     parser.add_argument("--play-rate", type=float, default=0.5)
     parser.add_argument("--seed", type=int, default=1)
@@ -232,9 +229,7 @@ def main(argv: list[str] | None = None) -> int:
             candidates_builder.build(batch)
 
         def oracle() -> None:
-            for observation, (card_to_row, group_index, child_index) in zip(
-                references, oracle_inputs, strict=True
-            ):
+            for observation, (card_to_row, group_index, child_index) in zip(references, oracle_inputs, strict=True):
                 tensorizer._candidates(
                     observation,
                     card_to_row=card_to_row,

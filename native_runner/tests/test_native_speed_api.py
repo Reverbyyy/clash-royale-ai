@@ -22,19 +22,9 @@ class StubNativeClashEnv(NativeClashEnv):
                 "paused": False,
             }
         if command == "pause":
-            return {
-                "ok": True,
-                "mode": "native-render",
-                "speed": 1,
-                "paused": True,
-            }
+            return {"ok": True, "mode": "native-render", "speed": 1, "paused": True}
         if command == "resume":
-            return {
-                "ok": True,
-                "mode": "native-render",
-                "speed": 1,
-                "paused": False,
-            }
+            return {"ok": True, "mode": "native-render", "speed": 1, "paused": False}
         if command.startswith("advance-native "):
             ticks = int(command.removeprefix("advance-native "))
             return {
@@ -47,19 +37,11 @@ class StubNativeClashEnv(NativeClashEnv):
                 "paused": True,
             }
         if command == "touch status":
-            return {
-                "ok": True,
-                "mode": "native-render-touch",
-                "selectedOwner": 0,
-                "selectedHandIndex": 3,
-            }
+            return {"ok": True, "mode": "native-render-touch", "selectedOwner": 0, "selectedHandIndex": 3}
         raise AssertionError(f"unexpected request: {command}")
 
 
-@pytest.mark.parametrize(
-    ("multiplier", "wire_value"),
-    [(0.25, "0.25"), (0.5, "0.5"), (1, "1"), (2.0, "2"), (4, "4")],
-)
+@pytest.mark.parametrize(("multiplier", "wire_value"), [(0.25, "0.25"), (0.5, "0.5"), (1, "1"), (2.0, "2"), (4, "4")])
 def test_native_render_speed_protocol(multiplier: float, wire_value: str) -> None:
     env = StubNativeClashEnv()
 
@@ -70,10 +52,7 @@ def test_native_render_speed_protocol(multiplier: float, wire_value: str) -> Non
     assert env.requests == [f"speed {wire_value}"]
 
 
-@pytest.mark.parametrize(
-    "multiplier",
-    [0, 0.1, 0.75, 1.5, 8, -1, True, "2", None],
-)
+@pytest.mark.parametrize("multiplier", [0, 0.1, 0.75, 1.5, 8, -1, True, "2", None])
 def test_native_render_speed_rejects_unsupported_values(multiplier: object) -> None:
     env = StubNativeClashEnv()
 

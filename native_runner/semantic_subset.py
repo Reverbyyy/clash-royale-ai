@@ -12,22 +12,21 @@ native match is created.
 
 from __future__ import annotations
 
+import json
+import re
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import lru_cache
-import json
 from pathlib import Path
-import re
 from types import MappingProxyType
 from typing import Any, ClassVar
 
 from .card_specs import CATALOG_VERSION, CardSpecCatalog
 from .competitive_data import competitive_data_initialization, load_competitive_data
 from .competitive_release import active_release, current_identity
-from .runtime_scope import NORMAL_MODE_CASE_SCOPE_SHA256
 from .contracts import CardKind, CardSpecV1, ContractError, ContractMixin, content_hash
-
+from .runtime_scope import NORMAL_MODE_CASE_SCOPE_SHA256
 
 SEMANTIC_SUBSET_VERSION = "semantic-supported-subset.v4"
 SEMANTIC_SUBSET_CARD_VERSION = "semantic-supported-card.v3"
@@ -297,7 +296,7 @@ class NormalModePolicyFormCardEvidenceV1(ContractMixin):
         object.__setattr__(self, "evidence_refs", refs)
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "NormalModePolicyFormCardEvidenceV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> NormalModePolicyFormCardEvidenceV1:
         _reject_unknown(
             value,
             {"version", "card_id", "allowed_form_availability", "evidence_refs"},
@@ -358,7 +357,7 @@ class NormalModePolicyFormEvidenceV1(ContractMixin):
         return MappingProxyType({item.card_id: item.allowed_form_availability for item in self.cards})
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "NormalModePolicyFormEvidenceV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> NormalModePolicyFormEvidenceV1:
         _reject_unknown(
             value,
             {
@@ -424,9 +423,9 @@ def _load_readiness(name: str) -> NormalModePolicyReadinessV1:
         excluded_card_ids=frozenset(excluded_names),
         card_names_by_id=MappingProxyType(names),
         excluded_card_names_by_id=MappingProxyType(excluded_names),
-        card_evidence_sha256_by_id=MappingProxyType({
-            row["card_id"]: row["compatibility_sha256"] for row in manifest["supported_cards"]
-        }),
+        card_evidence_sha256_by_id=MappingProxyType(
+            {row["card_id"]: row["compatibility_sha256"] for row in manifest["supported_cards"]}
+        ),
         case_scope_id=compatibility["case_scope_id"],
     )
 
@@ -503,7 +502,7 @@ class SemanticSupportedCardV1(ContractMixin):
         object.__setattr__(self, "exclusion_reasons", reasons)
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "SemanticSupportedCardV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> SemanticSupportedCardV1:
         _reject_unknown(
             value,
             {
@@ -752,7 +751,7 @@ class SemanticSupportedSubsetV1(ContractMixin):
             raise SemanticSubsetError("semantic subset decisions do not match the bound catalog and criteria")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "SemanticSupportedSubsetV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> SemanticSupportedSubsetV1:
         _reject_unknown(
             value,
             {
@@ -819,7 +818,7 @@ class SemanticSupportedSubsetV1(ContractMixin):
         return destination
 
     @classmethod
-    def load(cls, path: str | Path) -> "SemanticSupportedSubsetV1":
+    def load(cls, path: str | Path) -> SemanticSupportedSubsetV1:
         return cls.from_mapping(json.loads(Path(path).read_text(encoding="utf-8")))
 
 
@@ -935,8 +934,7 @@ def build_semantic_supported_subset(
 
 
 from .card_specs import build_card_catalog
-from .normal_form_evidence import build_normal_mode_policy_form_evidence, NORMAL_MODE_POLICY_FORM_EVIDENCE_SHA256
-
+from .normal_form_evidence import NORMAL_MODE_POLICY_FORM_EVIDENCE_SHA256, build_normal_mode_policy_form_evidence
 
 # Build the canonical 62-card form contract only after all semantic contract
 # types and readiness validators exist, then pin the resulting content hash.

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-
 import pytest
 
+from native_runner.card_specs import build_card_catalog
+from native_runner.competitive_release import load_release, use_release
 from native_runner.contracts import content_hash
 from native_runner.runtime_scope import (
     NORMAL_MODE_CASE_SCOPE_SHA256,
@@ -15,8 +16,6 @@ from native_runner.semantic_subset import (
     build_semantic_supported_subset,
     load_normal_mode_policy_readiness,
 )
-from native_runner.card_specs import build_card_catalog
-from native_runner.competitive_release import load_release, use_release
 
 
 def _policy_scope():

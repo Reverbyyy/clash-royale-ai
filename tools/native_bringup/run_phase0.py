@@ -24,24 +24,20 @@ The PID and a ``RUNNING`` marker are written to the output directory.
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
 import re
 import signal
 import subprocess
 import sys
 import time
-
+from datetime import UTC, datetime
+from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SANDBOX = PROJECT_ROOT / ".resource" / "cr-native-sandbox"
 RUNTIME_SOURCE = PROJECT_ROOT / ".resource" / "cr-native-linux-bionic"
-BUNDLE = (
-    PROJECT_ROOT / "builds" / "bundles"
-    / "cr-native-linux-bionic-runtime-150535029-local-overlay"
-)
+BUNDLE = PROJECT_ROOT / "builds" / "bundles" / "cr-native-linux-bionic-runtime-150535029-local-overlay"
 MANIFEST = BUNDLE / "BUNDLE-MANIFEST.json"
 SYSTEM_ROOT = PROJECT_ROOT / "builds" / "rootless" / "system-root"
 RUNTIME_ROOT = PROJECT_ROOT / "builds" / "rootless" / "runtime"
@@ -50,20 +46,17 @@ SWEEP_SCRIPT = SANDBOX / "scripts" / "run_native_active_worker_sweep.py"
 
 if str(SANDBOX) not in sys.path:
     sys.path.insert(0, str(SANDBOX))
-from native_core.client import JsonLineClient  # noqa: E402
+from native_core.client import JsonLineClient
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def atomic_json(path: Path, value: object) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    temporary.write_text(
-        json.dumps(value, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     os.replace(temporary, path)
 
 
@@ -79,17 +72,24 @@ def ensure_slots(workers: int, output_dir: Path) -> None:
     environment = dict(os.environ)
     environment["PYTHONPATH"] = str(RUNTIME_SOURCE)
     command = [
-        sys.executable, "-m", "cr_native_bionic", "install",
-        "--bundle-dir", str(BUNDLE),
-        "--manifest", str(MANIFEST),
-        "--system-root", str(SYSTEM_ROOT),
-        "--runtime-root", str(RUNTIME_ROOT),
-        "--workers", str(workers),
+        sys.executable,
+        "-m",
+        "cr_native_bionic",
+        "install",
+        "--bundle-dir",
+        str(BUNDLE),
+        "--manifest",
+        str(MANIFEST),
+        "--system-root",
+        str(SYSTEM_ROOT),
+        "--runtime-root",
+        str(RUNTIME_ROOT),
+        "--workers",
+        str(workers),
         "--apply",
     ]
     with (output_dir / "install.log").open("w", encoding="utf-8") as log:
-        subprocess.run(command, check=True, env=environment, stdout=log,
-                       stderr=subprocess.STDOUT)
+        subprocess.run(command, check=True, env=environment, stdout=log, stderr=subprocess.STDOUT)
     still_missing = [slot for slot in range(workers) if not slot_dir(slot).is_dir()]
     if still_missing:
         raise RuntimeError(f"worker slots still missing after install: {still_missing}")
@@ -97,10 +97,7 @@ def ensure_slots(workers: int, output_dir: Path) -> None:
 
 def listener_pid(port: int) -> int | None:
     try:
-        output = subprocess.check_output(
-            ["ss", "-ltnp", f"sport = :{port}"],
-            text=True, stderr=subprocess.DEVNULL,
-        )
+        output = subprocess.check_output(["ss", "-ltnp", f"sport = :{port}"], text=True, stderr=subprocess.DEVNULL)
     except (OSError, subprocess.CalledProcessError):
         return None
     match = re.search(r"pid=(\d+)", output)
@@ -147,11 +144,7 @@ def start_worker(slot: int, port: int, output_dir: Path) -> subprocess.Popen:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log = log_path.open("w", encoding="utf-8")
     environment = dict(os.environ)
-    environment.update({
-        "SLOT": str(slot),
-        "PORT": str(port),
-        "LOG": str(log_path),
-    })
+    environment.update({"SLOT": str(slot), "PORT": str(port), "LOG": str(log_path)})
     process = subprocess.Popen(
         [str(WORKER_SCRIPT)],
         cwd=PROJECT_ROOT,
@@ -160,13 +153,11 @@ def start_worker(slot: int, port: int, output_dir: Path) -> subprocess.Popen:
         stderr=subprocess.STDOUT,
         start_new_session=True,
     )
-    setattr(process, "_log_handle", log)
+    process._log_handle = log
     return process
 
 
-def wait_ready(
-    ports: list[int], *, timeout: float, output_dir: Path
-) -> dict[int, int]:
+def wait_ready(ports: list[int], *, timeout: float, output_dir: Path) -> dict[int, int]:
     deadline = time.monotonic() + timeout
     pending = list(ports)
     ready: dict[int, int] = {}
@@ -228,17 +219,12 @@ def soak(
     samples = 0
     failures: list[dict] = []
     previous_cpu: dict[int, float] = {}
-    stats: dict[int, dict] = {
-        port: {"rss_kb": [], "cpu_pct": [], "ping_ms": [], "failures": 0}
-        for port in ports
-    }
+    stats: dict[int, dict] = {port: {"rss_kb": [], "cpu_pct": [], "ping_ms": [], "failures": 0} for port in ports}
     started = time.monotonic()
     deadline = started + minutes * 60.0
     next_report = started + 600.0
     with csv_path.open("w", encoding="utf-8") as csv:
-        csv.write(
-            "utc,elapsed_s,port,pid,rss_kb,threads,cpu_pct,ping_ms,ok\n"
-        )
+        csv.write("utc,elapsed_s,port,pid,rss_kb,threads,cpu_pct,ping_ms,ok\n")
         csv.flush()
         while time.monotonic() < deadline:
             for port in ports:
@@ -247,9 +233,7 @@ def soak(
                 ok, ping_ms = ping(port, ping_timeout)
                 cpu_pct = None
                 if cpu_seconds is not None and port in previous_cpu:
-                    cpu_pct = (
-                        (cpu_seconds - previous_cpu[port]) / interval * 100.0
-                    )
+                    cpu_pct = (cpu_seconds - previous_cpu[port]) / interval * 100.0
                 if cpu_seconds is not None:
                     previous_cpu[port] = cpu_seconds
                 if rss is not None:
@@ -259,12 +243,7 @@ def soak(
                 stats[port]["ping_ms"].append(ping_ms)
                 if not ok or pid is None:
                     stats[port]["failures"] += 1
-                    failures.append({
-                        "utc": utc_now(),
-                        "port": port,
-                        "pid": pid,
-                        "ok": ok,
-                    })
+                    failures.append({"utc": utc_now(), "port": port, "pid": pid, "ok": ok})
                 csv.write(
                     f"{utc_now()},{time.monotonic() - started:.1f},{port},"
                     f"{pid or ''},{rss or ''},{threads or ''},"
@@ -274,11 +253,7 @@ def soak(
             csv.flush()
             samples += 1
             if time.monotonic() >= next_report:
-                print(
-                    f"soak {int(time.monotonic() - started)}s "
-                    f"samples={samples} failures={len(failures)}",
-                    flush=True,
-                )
+                print(f"soak {int(time.monotonic() - started)}s samples={samples} failures={len(failures)}", flush=True)
                 next_report += 600.0
             time.sleep(max(0.0, min(interval, deadline - time.monotonic())))
 
@@ -314,38 +289,39 @@ def soak(
 
 
 def run_sweep(
-    ports: list[int], *, tiers: str, measure_seconds: float,
-    warmup_seconds: float, output_dir: Path,
+    ports: list[int], *, tiers: str, measure_seconds: float, warmup_seconds: float, output_dir: Path
 ) -> dict | None:
     output = output_dir / "sweep.json"
     command = [
-        sys.executable, str(SWEEP_SCRIPT),
-        "--ports", f"{ports[0]}-{ports[-1]}",
-        "--tiers", tiers,
-        "--output", str(output),
-        "--warmup-seconds", str(warmup_seconds),
-        "--measure-seconds", str(measure_seconds),
-        "--action-mode", "deterministic-legal",
+        sys.executable,
+        str(SWEEP_SCRIPT),
+        "--ports",
+        f"{ports[0]}-{ports[-1]}",
+        "--tiers",
+        tiers,
+        "--output",
+        str(output),
+        "--warmup-seconds",
+        str(warmup_seconds),
+        "--measure-seconds",
+        str(measure_seconds),
+        "--action-mode",
+        "deterministic-legal",
     ]
     print("sweep:", " ".join(command), flush=True)
     log_path = output_dir / "sweep.log"
     environment = dict(os.environ)
     environment["PYTHONPATH"] = str(SANDBOX)
     with log_path.open("w", encoding="utf-8") as log:
-        completed = subprocess.run(
-            command, cwd=SANDBOX, env=environment, stdout=log,
-            stderr=subprocess.STDOUT,
-        )
+        completed = subprocess.run(command, cwd=SANDBOX, env=environment, stdout=log, stderr=subprocess.STDOUT)
     if not output.is_file():
         raise RuntimeError(
-            f"active-worker sweep produced no output (returncode {completed.returncode}); "
-            f"see {log_path}"
+            f"active-worker sweep produced no output (returncode {completed.returncode}); see {log_path}"
         )
     report = json.loads(output.read_text(encoding="utf-8"))
     if completed.returncode != 0 or report.get("status") == "failed":
         raise RuntimeError(
-            f"active-worker sweep failed ({report.get('status')}: "
-            f"{report.get('error', 'unknown')}); see {log_path}"
+            f"active-worker sweep failed ({report.get('status')}: {report.get('error', 'unknown')}); see {log_path}"
         )
     summary = {
         "schema": "phase0-sweep-summary-v1",
@@ -380,9 +356,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ping-timeout", type=float, default=10.0)
     parser.add_argument("--no-sweep", action="store_true")
     parser.add_argument(
-        "--skip-soak",
-        action="store_true",
-        help="rerun only the sweep (reuses an existing soak result)",
+        "--skip-soak", action="store_true", help="rerun only the sweep (reuses an existing soak result)"
     )
     parser.add_argument("--sweep-tiers", default="4,8,12")
     parser.add_argument("--sweep-measure-seconds", type=float, default=180.0)
@@ -402,9 +376,7 @@ def main(argv: list[str] | None = None) -> int:
         "schema": "phase0-run-v1",
         "started_utc": utc_now(),
         "output_dir": str(args.output_dir),
-        "host": {
-            "logical_cpus": os.cpu_count(),
-        },
+        "host": {"logical_cpus": os.cpu_count()},
     }
     if args.skip_soak:
         prior = args.output_dir / "phase0-summary.json"
@@ -416,22 +388,18 @@ def main(argv: list[str] | None = None) -> int:
     workers: list[subprocess.Popen] = []
     ports: list[int] = []
     try:
-        tiers = [
-            int(value) for value in args.sweep_tiers.split(",") if value.strip()
-        ] if not args.no_sweep else []
+        tiers = [int(value) for value in args.sweep_tiers.split(",") if value.strip()] if not args.no_sweep else []
         max_slots = max([args.soak_workers, *tiers]) if tiers else args.soak_workers
         ensure_slots(max_slots, args.output_dir)
 
         # Phase A: soak on its own worker count (skippable for sweep reruns).
         if not args.skip_soak:
             ports = [args.base_port + slot for slot in range(args.soak_workers)]
-            workers = [
-                start_worker(slot, port, args.output_dir)
-                for slot, port in enumerate(ports)
-            ]
+            workers = [start_worker(slot, port, args.output_dir) for slot, port in enumerate(ports)]
             wait_ready(ports, timeout=args.ready_timeout, output_dir=args.output_dir)
             report["soak"] = soak(
-                ports, workers,
+                ports,
+                workers,
                 minutes=args.soak_minutes,
                 interval=args.sample_seconds,
                 output_dir=args.output_dir,
@@ -444,10 +412,7 @@ def main(argv: list[str] | None = None) -> int:
         # Phase B: active-worker sweep on the largest tier.
         if tiers:
             ports = [args.base_port + slot for slot in range(max(tiers))]
-            workers = [
-                start_worker(slot, port, args.output_dir)
-                for slot, port in enumerate(ports)
-            ]
+            workers = [start_worker(slot, port, args.output_dir) for slot, port in enumerate(ports)]
             wait_ready(ports, timeout=args.ready_timeout, output_dir=args.output_dir)
             report["sweep"] = run_sweep(
                 ports,
@@ -469,9 +434,7 @@ def main(argv: list[str] | None = None) -> int:
         report["finished_utc"] = utc_now()
         atomic_json(args.output_dir / "phase0-summary.json", report)
         marker.unlink(missing_ok=True)
-        (args.output_dir / "DONE").write_text(
-            f"status={report.get('status')} finished={utc_now()}\n"
-        )
+        (args.output_dir / "DONE").write_text(f"status={report.get('status')} finished={utc_now()}\n")
 
 
 if __name__ == "__main__":

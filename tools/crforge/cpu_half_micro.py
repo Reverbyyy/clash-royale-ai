@@ -47,7 +47,9 @@ for _path in (_REPO_ROOT, _REPO_ROOT / ".resource" / "crforge" / "python"):
 def _load_self_play() -> Any:
     """Import the producer script as a module (it is a tool, not a package)."""
 
-    spec = importlib.util.spec_from_file_location("crforge_self_play", _REPO_ROOT / "tools" / "crforge" / "self_play.py")
+    spec = importlib.util.spec_from_file_location(
+        "crforge_self_play", _REPO_ROOT / "tools" / "crforge" / "self_play.py"
+    )
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
@@ -230,9 +232,7 @@ def main(argv: list[str] | None = None) -> int:
         old_stacked = _stack_interleave([stacks[seat] for seat in seats])
         assert old_stacked.match_scalars.shape == stacked.match_scalars.shape
         interleave = {
-            "stack_then_reshape_ms": _time(
-                lambda: _stack_interleave([stacks[seat] for seat in seats]), args.repeats
-            ),
+            "stack_then_reshape_ms": _time(lambda: _stack_interleave([stacks[seat] for seat in seats]), args.repeats),
             "single_write_ms": _time(lambda: interleave_rows([stacks[seat] for seat in seats]), args.repeats),
         }
         interleave["saved_ms"] = interleave["stack_then_reshape_ms"] - interleave["single_write_ms"]
@@ -279,9 +279,7 @@ def main(argv: list[str] | None = None) -> int:
             if isinstance(left, np.ndarray):
                 return np.array_equal(left, right)
             if is_dataclass(left) and type(left) is type(right):
-                return all(
-                    _records_equal(getattr(left, item.name), getattr(right, item.name)) for item in fields(left)
-                )
+                return all(_records_equal(getattr(left, item.name), getattr(right, item.name)) for item in fields(left))
             return left == right
 
         wide_section = groups.build(batch, live_slots=False)
@@ -323,16 +321,15 @@ def main(argv: list[str] | None = None) -> int:
             return total
 
         assert np.array_equal(where_take(), inplace_take())
-        mask = {
-            "where_9_ms": _time(where_take, args.repeats),
-            "inplace_9_ms": _time(inplace_take, args.repeats),
-        }
+        mask = {"where_9_ms": _time(where_take, args.repeats), "inplace_9_ms": _time(inplace_take, args.repeats)}
         mask["saved_ms"] = mask["where_9_ms"] - mask["inplace_9_ms"]
 
         # ---- record_action -------------------------------------------------
         sequence = _sequence_for(stacks[0].candidates, model.config)
         tables = candidate_tables(stacks[0].candidates)
-        batch_stub = SimpleNamespace(count=int(batch.count), batch_size=int(batch.count), candidates=stacks[0].candidates)
+        batch_stub = SimpleNamespace(
+            count=int(batch.count), batch_size=int(batch.count), candidates=stacks[0].candidates
+        )
         tensorizer = rows[0]
         tensorizer.record_action(sequence, batch_stub, validate=False, tables=tables)
         expected = tensorizer.previous_action
@@ -382,8 +379,7 @@ def main(argv: list[str] | None = None) -> int:
             "record_action": record,
             "sections_ms_mean": sections,
             "note": (
-                "same-process A/B; the old shims are kept here only as the oracle and are not on the "
-                "producer path"
+                "same-process A/B; the old shims are kept here only as the oracle and are not on the producer path"
             ),
         }
         args.output.parent.mkdir(parents=True, exist_ok=True)

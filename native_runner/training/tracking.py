@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
+import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import IntEnum
-import math
-from typing import Mapping, Sequence
 
 from ..battle_env import ELIXIR_SEGMENTS, TICK_MS
 from ..contracts import EventV1, ObservationV1
-
 
 MIRROR_CARD_ID = 28_000_006
 

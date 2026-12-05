@@ -21,7 +21,6 @@ from native_runner.arena import (
 from native_runner.card_specs import build_card_catalog
 from native_runner.paths import WORKSPACE_ROOT
 
-
 RULESET_ID = "a" * 64
 
 
@@ -31,9 +30,7 @@ def cards() -> dict[int, Any]:
     return {spec.card_id: spec for spec in catalog.specs}
 
 
-def test_building_masks_use_native_tile_footprints_not_collision_radius(
-    cards: dict[int, Any],
-) -> None:
+def test_building_masks_use_native_tile_footprints_not_collision_radius(cards: dict[int, Any]) -> None:
     cannon = cards[27_000_000]
     goblin_hut = cards[27_000_001]
     tesla = cards[27_000_006]
@@ -63,8 +60,7 @@ def test_building_masks_use_native_tile_footprints_not_collision_radius(
     assert tesla_mask.rows != cannon_mask.rows
 
 
-def test_unverified_special_building_footprint_fails_closed(
-) -> None:
+def test_unverified_special_building_footprint_fails_closed() -> None:
     unknown_radius = {
         "card_id": 27_000_015,
         "kind": "building",
@@ -75,15 +71,10 @@ def test_unverified_special_building_footprint_fails_closed(
     assert result.accuracy == PlacementAccuracy.BLOCKED
     assert result.blocked and not result.conservative
     assert result.legal_cell_count == 0
-    assert any(
-        reason.startswith("unverified_native_building_footprint:")
-        for reason in result.reasons
-    )
+    assert any(reason.startswith("unverified_native_building_footprint:") for reason in result.reasons)
 
 
-def test_special_spell_as_deploy_building_is_not_approximated(
-    cards: dict[int, Any],
-) -> None:
+def test_special_spell_as_deploy_building_is_not_approximated(cards: dict[int, Any]) -> None:
     drill = cards[27_000_013]
     result = building_footprint_mask(drill, 0, ruleset_id=RULESET_ID)
     assert result.rule == PlacementRule.ANYWHERE
@@ -98,10 +89,7 @@ def test_special_spell_as_deploy_building_is_not_approximated(
     assert result.model_subcell_offset is None
     assert "evidence_backed_special_building_deploy" in result.reasons
     assert "no_stationary_collision_footprint" in result.reasons
-    assert any(
-        reason.startswith("building_placement_evidence:case-sha256:")
-        for reason in result.reasons
-    )
+    assert any(reason.startswith("building_placement_evidence:case-sha256:") for reason in result.reasons)
 
 
 def test_card_mask_is_content_addressed_and_owner_symmetric(cards: dict[int, Any]) -> None:
@@ -109,18 +97,11 @@ def test_card_mask_is_content_addressed_and_owner_symmetric(cards: dict[int, Any
     bottom = card_placement_mask(cannon, 0, ruleset_id=RULESET_ID)
     repeat = card_placement_mask(cannon, 0, ruleset_id=RULESET_ID)
     top = card_placement_mask(cannon, 1, ruleset_id=RULESET_ID)
-    pocket = card_placement_mask(
-        cannon,
-        0,
-        ruleset_id=RULESET_ID,
-        destroyed_enemy_princess_lanes=("left",),
-    )
+    pocket = card_placement_mask(cannon, 0, ruleset_id=RULESET_ID, destroyed_enemy_princess_lanes=("left",))
     assert bottom.mask_id == repeat.mask_id
     assert bottom.mask_id != top.mask_id != pocket.mask_id
     assert all(
-        bottom.rows[y][x] == top.rows[GRID_HEIGHT - 1 - y][x]
-        for y in range(GRID_HEIGHT)
-        for x in range(GRID_WIDTH)
+        bottom.rows[y][x] == top.rows[GRID_HEIGHT - 1 - y][x] for y in range(GRID_HEIGHT) for x in range(GRID_WIDTH)
     )
     assert pocket.accuracy == PlacementAccuracy.COARSE_CONSERVATIVE
 
@@ -155,27 +136,14 @@ def test_full_arena_non_spell_uses_terrain_guard_but_spell_does_not() -> None:
     assert spell_mask.accuracy == PlacementAccuracy.EXACT_COARSE_CENTERS
 
 
-def test_spirit_empress_variants_avoid_live_tower_bodies(
-    cards: dict[int, Any],
-) -> None:
+def test_spirit_empress_variants_avoid_live_tower_bodies(cards: dict[int, Any]) -> None:
     spirit_empress = cards[28_000_025]
     assert spirit_empress.kind.value == "spell"
     assert spirit_empress.formation == "Troop"
-    assert {
-        option["AvailableManaTrigger"]
-        for option in spirit_empress.attributes["Options"]
-    } == {3_000, 6_000}
+    assert {option["AvailableManaTrigger"] for option in spirit_empress.attributes["Options"]} == {3_000, 6_000}
 
-    bottom = card_placement_mask(
-        spirit_empress,
-        0,
-        ruleset_id=RULESET_ID,
-    )
-    top = card_placement_mask(
-        spirit_empress,
-        1,
-        ruleset_id=RULESET_ID,
-    )
+    bottom = card_placement_mask(spirit_empress, 0, ruleset_id=RULESET_ID)
+    top = card_placement_mask(spirit_empress, 1, ruleset_id=RULESET_ID)
 
     assert "active_tower_rectangles_enforced" in bottom.reasons
     assert "active_tower_rectangles_enforced" in top.reasons
@@ -188,9 +156,7 @@ def test_spirit_empress_variants_avoid_live_tower_bodies(
     assert bottom.rows[5][9]
     assert bottom.rows[4][11]
     assert all(
-        bottom.rows[y][x] == top.rows[GRID_HEIGHT - 1 - y][x]
-        for y in range(GRID_HEIGHT)
-        for x in range(GRID_WIDTH)
+        bottom.rows[y][x] == top.rows[GRID_HEIGHT - 1 - y][x] for y in range(GRID_HEIGHT) for x in range(GRID_WIDTH)
     )
 
 
@@ -207,33 +173,19 @@ def test_unknown_grid_rule_fails_closed() -> None:
     assert "unsupported_grid_placement_rule:unknown" in result.reasons
 
 
-def test_evolution_uses_the_root_cards_native_deployment_lattice(
-    cards: dict[int, Any],
-) -> None:
+def test_evolution_uses_the_root_cards_native_deployment_lattice(cards: dict[int, Any]) -> None:
     tesla = cards[27_000_006]
     assert raw_collision_radius(tesla, form="base") == 500
     assert raw_collision_radius(tesla, form="evolution") == 500
     base = card_placement_mask(tesla, 0, ruleset_id=RULESET_ID, form="base")
-    evolution = card_placement_mask(
-        tesla,
-        0,
-        ruleset_id=RULESET_ID,
-        form="evolution",
-    )
-    assert native_building_footprint(tesla, form="base") == (
-        native_building_footprint(tesla, form="evolution")
-    )
+    evolution = card_placement_mask(tesla, 0, ruleset_id=RULESET_ID, form="evolution")
+    assert native_building_footprint(tesla, form="base") == (native_building_footprint(tesla, form="evolution"))
     assert evolution.rows == base.rows
-    assert evolution.model_subcell_offset == base.model_subcell_offset == (
-        0.5,
-        0.5,
-    )
+    assert evolution.model_subcell_offset == base.model_subcell_offset == (0.5, 0.5)
     assert evolution.mask_id != base.mask_id
 
 
-def test_building_footprint_checks_global_terrain_not_enemy_territory(
-    cards: dict[int, Any],
-) -> None:
+def test_building_footprint_checks_global_terrain_not_enemy_territory(cards: dict[int, Any]) -> None:
     xbow = cards[27_000_008]
     mask = card_placement_mask(xbow, 0, ruleset_id=RULESET_ID)
     # A 3x3 center on row 13 occupies terrain rows 12..14 and is legal.
@@ -243,24 +195,14 @@ def test_building_footprint_checks_global_terrain_not_enemy_territory(
     assert not mask.rows[14][2]
 
 
-def test_destroyed_tower_expands_only_its_lane_and_keeps_buildings_off_river(
-    cards: dict[int, Any],
-) -> None:
+def test_destroyed_tower_expands_only_its_lane_and_keeps_buildings_off_river(cards: dict[int, Any]) -> None:
     knight = cards[26_000_000]
     cannon = cards[27_000_000]
     opening_troop = card_placement_mask(knight, 0, ruleset_id=RULESET_ID)
-    left_pocket_troop = card_placement_mask(
-        knight,
-        0,
-        ruleset_id=RULESET_ID,
-        destroyed_enemy_princess_lanes=("left",),
-    )
+    left_pocket_troop = card_placement_mask(knight, 0, ruleset_id=RULESET_ID, destroyed_enemy_princess_lanes=("left",))
     opening_building = card_placement_mask(cannon, 0, ruleset_id=RULESET_ID)
     left_pocket_building = card_placement_mask(
-        cannon,
-        0,
-        ruleset_id=RULESET_ID,
-        destroyed_enemy_princess_lanes=("left",),
+        cannon, 0, ruleset_id=RULESET_ID, destroyed_enemy_princess_lanes=("left",)
     )
 
     assert not opening_troop.rows[17][2]
@@ -278,9 +220,7 @@ def test_destroyed_tower_expands_only_its_lane_and_keeps_buildings_off_river(
     assert not left_pocket_building.rows[18][13]
 
 
-def test_even_building_requires_integer_tile_center_and_live_rectangles(
-    cards: dict[int, Any],
-) -> None:
+def test_even_building_requires_integer_tile_center_and_live_rectangles(cards: dict[int, Any]) -> None:
     tesla = cards[27_000_006]
     mask = card_placement_mask(tesla, 0, ruleset_id=RULESET_ID)
     assert mask.rows[10][8]
@@ -288,15 +228,8 @@ def test_even_building_requires_integer_tile_center_and_live_rectangles(
     assert card_placement_legal_world(tesla, 0, 9000, 11000)
     assert not card_placement_legal_world(tesla, 0, 8500, 10500)
 
-    occupied = (
-        OccupiedFootprintV1(9500, 10500, 3, 3, "live-xbow"),
-    )
-    blocked = card_placement_mask(
-        tesla,
-        0,
-        ruleset_id=RULESET_ID,
-        occupied_building_footprints=occupied,
-    )
+    occupied = (OccupiedFootprintV1(9500, 10500, 3, 3, "live-xbow"),)
+    blocked = card_placement_mask(tesla, 0, ruleset_id=RULESET_ID, occupied_building_footprints=occupied)
     # Tesla center (9000, 11000) overlaps the 3x3 X-Bow rectangle.
     assert not blocked.rows[10][8]
     # Center (12000, 11000) is exactly 2.5 tiles away horizontally; native

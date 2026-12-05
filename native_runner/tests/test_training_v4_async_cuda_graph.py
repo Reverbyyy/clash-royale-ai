@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import fields, is_dataclass
 import importlib.util
+from dataclasses import fields, is_dataclass
 from pathlib import Path
 
 import pytest
@@ -10,13 +10,13 @@ from torch import Tensor
 
 from native_runner.training.v4.async_cluster_self_play import (
     _ActorIdentityV4,
-    _PackedCudaGraphBatchV4,
-    _StochasticCudaGraphV4,
     _elixir_overflow_penalty_transition_v4,
     _frozen_opponent_opening_force_owner_v4,
     _inference_model_key,
+    _PackedCudaGraphBatchV4,
     _persistent_rollout_graph_v4,
     _ppo_cuda_graph_row_capacity_v4,
+    _StochasticCudaGraphV4,
 )
 from native_runner.training.v4.config import ModelConfigV4
 from native_runner.training.v4.decoding import ShadowCandidateLegality
@@ -45,32 +45,13 @@ def _tensor_rows(value: object, path: str = "batch") -> list[tuple[str, Tensor]]
     if isinstance(value, Tensor):
         return [(path, value)]
     if is_dataclass(value):
-        return [
-            row
-            for item in fields(value)
-            for row in _tensor_rows(
-                getattr(value, item.name),
-                f"{path}.{item.name}",
-            )
-        ]
+        return [row for item in fields(value) for row in _tensor_rows(getattr(value, item.name), f"{path}.{item.name}")]
     return []
 
 
 @pytest.mark.parametrize(
     ("rows", "capacity"),
-    (
-        (1, 1),
-        (2, 2),
-        (3, 4),
-        (8, 8),
-        (9, 16),
-        (16, 16),
-        (17, 32),
-        (32, 32),
-        (33, 64),
-        (64, 64),
-        (65, 96),
-    ),
+    ((1, 1), (2, 2), (3, 4), (8, 8), (9, 16), (16, 16), (17, 32), (32, 32), (33, 64), (64, 64), (65, 96)),
 )
 def test_ppo_cuda_graph_row_capacity(rows: int, capacity: int) -> None:
     assert _ppo_cuda_graph_row_capacity_v4(rows) == capacity
@@ -82,36 +63,36 @@ def test_ppo_cuda_graph_row_capacity_rejects_empty() -> None:
 
 
 def test_eval_opening_fallback_only_forces_a_passive_frozen_opponent() -> None:
-    assert _frozen_opponent_opening_force_owner_v4(
-        current_owners=(0,),
-        active_actions=(3, 0),
-        tick=15 * 20 - 1,
-        after_seconds=15,
-    ) is None
-    assert _frozen_opponent_opening_force_owner_v4(
-        current_owners=(0,),
-        active_actions=(3, 0),
-        tick=15 * 20,
-        after_seconds=15,
-    ) == 1
-    assert _frozen_opponent_opening_force_owner_v4(
-        current_owners=(0,),
-        active_actions=(3, 1),
-        tick=60 * 20,
-        after_seconds=15,
-    ) is None
-    assert _frozen_opponent_opening_force_owner_v4(
-        current_owners=(0, 1),
-        active_actions=(0, 0),
-        tick=60 * 20,
-        after_seconds=15,
-    ) is None
-    assert _frozen_opponent_opening_force_owner_v4(
-        current_owners=(0,),
-        active_actions=(0, 0),
-        tick=60 * 20,
-        after_seconds=None,
-    ) is None
+    assert (
+        _frozen_opponent_opening_force_owner_v4(
+            current_owners=(0,), active_actions=(3, 0), tick=15 * 20 - 1, after_seconds=15
+        )
+        is None
+    )
+    assert (
+        _frozen_opponent_opening_force_owner_v4(
+            current_owners=(0,), active_actions=(3, 0), tick=15 * 20, after_seconds=15
+        )
+        == 1
+    )
+    assert (
+        _frozen_opponent_opening_force_owner_v4(
+            current_owners=(0,), active_actions=(3, 1), tick=60 * 20, after_seconds=15
+        )
+        is None
+    )
+    assert (
+        _frozen_opponent_opening_force_owner_v4(
+            current_owners=(0, 1), active_actions=(0, 0), tick=60 * 20, after_seconds=15
+        )
+        is None
+    )
+    assert (
+        _frozen_opponent_opening_force_owner_v4(
+            current_owners=(0,), active_actions=(0, 0), tick=60 * 20, after_seconds=None
+        )
+        is None
+    )
 
 
 def test_personal_elixir_overflow_has_grace_then_is_linear() -> None:
@@ -262,12 +243,8 @@ def test_personal_and_unilateral_overflow_penalties_stack_after_grace() -> None:
         step_penalty_cap=0.1,
     )
 
-    assert combined == pytest.approx(
-        (3.0, 0.0025, 1.0, 0.00625, 0.0025, 0.00625)
-    )
-    assert combined[4] + combined[5] == pytest.approx(
-        0.0025 * (3.0 - 2.0) + 0.00625 * 1.0**2
-    )
+    assert combined == pytest.approx((3.0, 0.0025, 1.0, 0.00625, 0.0025, 0.00625))
+    assert combined[4] + combined[5] == pytest.approx(0.0025 * (3.0 - 2.0) + 0.00625 * 1.0**2)
 
 
 def test_storage_preserves_exact_candidate_elixir_for_shadow_legality() -> None:
@@ -290,12 +267,7 @@ def test_storage_preserves_exact_candidate_elixir_for_shadow_legality() -> None:
     assert stored.candidates.elixir.dtype == torch.float32
     assert stored.candidates.cost.dtype == torch.float32
     assert stored.candidates.building_half_width.dtype == torch.float16
-    torch.testing.assert_close(
-        stored.candidates.elixir,
-        candidates.elixir,
-        rtol=0.0,
-        atol=0.0,
-    )
+    torch.testing.assert_close(stored.candidates.elixir, candidates.elixir, rtol=0.0, atol=0.0)
 
     shadow = ShadowCandidateLegality(stored.candidates, ModelConfigV4())
     assert bool(torch.all(shadow.candidate_mask()[:, :2]))
@@ -330,14 +302,8 @@ def test_packed_cuda_graph_batch_is_field_exact() -> None:
         expected = fixed.to_model_input(device)
         expected_rows = _tensor_rows(expected)
         actual_rows = _tensor_rows(packed.device_batch)
-        assert [path for path, _tensor in actual_rows] == [
-            path for path, _tensor in expected_rows
-        ]
-        for (path, actual), (_expected_path, reference) in zip(
-            actual_rows,
-            expected_rows,
-            strict=True,
-        ):
+        assert [path for path, _tensor in actual_rows] == [path for path, _tensor in expected_rows]
+        for (path, actual), (_expected_path, reference) in zip(actual_rows, expected_rows, strict=True):
             assert actual.dtype == reference.dtype, path
             assert actual.shape == reference.shape, path
             assert torch.equal(actual, reference), path
@@ -357,14 +323,8 @@ def test_persistent_rollout_graph_variants_share_one_safe_pool() -> None:
     variants: list[tuple[_StochasticCudaGraphV4, object, Tensor, Tensor]] = []
 
     for capacity in (32, 64):
-        rows = torch.tensor(
-            [0, 1, *([0] * (capacity - 2))],
-            dtype=torch.long,
-        )
-        storage = fixture.index_select(rows).to_storage(
-            "cpu",
-            float_dtype=torch.float16,
-        )
+        rows = torch.tensor([0, 1, *([0] * (capacity - 2))], dtype=torch.long)
+        storage = fixture.index_select(rows).to_storage("cpu", float_dtype=torch.float16)
         graph = _persistent_rollout_graph_v4(
             model,
             device,
@@ -389,10 +349,7 @@ def test_frozen_rollout_graph_replays_argmax_deterministically() -> None:
     device = torch.device("cuda", 0)
     fixture = _model_test_batch()
     source = Path(__file__).with_name("test_training_v4_model.py")
-    spec = importlib.util.spec_from_file_location(
-        "v4_model_frozen_graph_fixture",
-        source,
-    )
+    spec = importlib.util.spec_from_file_location("v4_model_frozen_graph_fixture", source)
     if spec is None or spec.loader is None:
         raise RuntimeError("failed to load the V4 frozen graph fixture")
     module = importlib.util.module_from_spec(spec)
@@ -409,11 +366,7 @@ def test_frozen_rollout_graph_replays_argmax_deterministically() -> None:
     )
     assert graph is not None
     state = model.initial_state(storage.batch_size, device=device)
-    episode_start = torch.ones(
-        storage.batch_size,
-        dtype=torch.bool,
-        device=device,
-    )
+    episode_start = torch.ones(storage.batch_size, dtype=torch.bool, device=device)
 
     first = graph.run(model, storage, state, episode_start)
     first_gate = first.actions.gate.clone()
@@ -426,19 +379,10 @@ def test_frozen_rollout_graph_replays_argmax_deterministically() -> None:
     torch.cuda.synchronize(device)
 
     assert torch.equal(first_gate, second.actions.gate)
-    assert torch.equal(
-        first_count,
-        second.actions.micro_action_count,
-    )
-    assert torch.equal(
-        first_candidate,
-        second.actions.candidate_index,
-    )
+    assert torch.equal(first_count, second.actions.micro_action_count)
+    assert torch.equal(first_candidate, second.actions.candidate_index)
     assert torch.equal(first_target, second.actions.target_cell)
-    assert torch.equal(
-        first_delay,
-        second.actions.delay_offset_bin,
-    )
+    assert torch.equal(first_delay, second.actions.delay_offset_bin)
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA is required")
@@ -446,15 +390,9 @@ def test_distinct_policy_graphs_replay_on_parallel_streams() -> None:
     device = torch.device("cuda", 0)
     fixture = _model_test_batch()
     rows = torch.tensor([0, 1, *([0] * 30)], dtype=torch.long)
-    storage = fixture.index_select(rows).to_storage(
-        "cpu",
-        float_dtype=torch.float16,
-    )
+    storage = fixture.index_select(rows).to_storage("cpu", float_dtype=torch.float16)
     source = Path(__file__).with_name("test_training_v4_model.py")
-    spec = importlib.util.spec_from_file_location(
-        "v4_parallel_model_graph_fixture",
-        source,
-    )
+    spec = importlib.util.spec_from_file_location("v4_parallel_model_graph_fixture", source)
     if spec is None or spec.loader is None:
         raise RuntimeError("failed to load the V4 parallel graph fixture")
     module = importlib.util.module_from_spec(spec)
@@ -475,26 +413,14 @@ def test_distinct_policy_graphs_replay_on_parallel_streams() -> None:
         for model in models
     ]
     assert all(graph is not None for graph in graphs)
-    states = [
-        model.initial_state(storage.batch_size, device=device) for model in models
-    ]
-    episode_start = torch.zeros(
-        storage.batch_size,
-        dtype=torch.bool,
-        device=device,
-    )
+    states = [model.initial_state(storage.batch_size, device=device) for model in models]
+    episode_start = torch.zeros(storage.batch_size, dtype=torch.bool, device=device)
     streams = [torch.cuda.Stream(device=device) for _ in models]
     coordinator = torch.cuda.current_stream(device)
 
     for _ in range(8):
         outputs = []
-        for model, graph, state, stream in zip(
-            models,
-            graphs,
-            states,
-            streams,
-            strict=True,
-        ):
+        for model, graph, state, stream in zip(models, graphs, states, streams, strict=True):
             assert graph is not None
             stream.wait_stream(coordinator)
             with torch.cuda.stream(stream):

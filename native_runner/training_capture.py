@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import struct
-from typing import Any, Sequence
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
 
+from .phase_runtime import PhaseHookEvent, PhaseHookKind, PhaseRuntimeWindowV1
 from .rich_telemetry_adapter import (
     RichAbilityRuntimeTelemetry,
     RichActiveEffect,
@@ -24,8 +26,6 @@ from .rich_telemetry_adapter import (
     RichTelemetrySnapshot,
     RichTowerTroopRuntimeEnvelope,
 )
-from .phase_runtime import PhaseHookEvent, PhaseHookKind, PhaseRuntimeWindowV1
-
 
 _MAGIC = b"CRTF"
 _VERSION = 4

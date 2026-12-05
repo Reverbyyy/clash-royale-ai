@@ -12,28 +12,28 @@ the collector SQLite database; flushed rows are located through
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
-from dataclasses import dataclass, field, replace
-from datetime import datetime
-from functools import lru_cache
 import hashlib
 import itertools
 import json
 import os
-from pathlib import Path
 import random
 import re
 import sqlite3
-from typing import Any, Callable, Iterable, Mapping, Sequence
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from .contracts import ActionKind, ActionV1, EpisodeConfigV1, TargetKind, content_hash
+from .local_config import setting
 from .normal_form_evidence import NATIVE_CHAMPION_ABILITY_BINDINGS, NATIVE_HERO_FORM_ABILITY_BINDINGS
+from .paths import WORKSPACE_ROOT
 from .snapshot import SnapshotOperationV1
 from .training.replay_archive import TrainingReplayV1
-from .paths import WORKSPACE_ROOT
-from .local_config import setting
-
 
 DEFAULT_DATASET_ROOT = Path(setting("CR_REPLAY_DATASET_ROOT", str(WORKSPACE_ROOT / "datasets" / "royaleapi")))
 PERSONAL_DATASET_DIRECTORY_GLOB = "royaleapi_player_*"
@@ -119,12 +119,7 @@ def _native_battle_presentation(source_game_mode: object) -> tuple[int, int, int
         )
     from .match_factory import default_location_id
 
-    return (
-        DEFAULT_NATIVE_GAME_MODE_ID,
-        DEFAULT_NATIVE_ARENA_ID,
-        default_location_id(),
-        "default-ladder-arena.v1",
-    )
+    return (DEFAULT_NATIVE_GAME_MODE_ID, DEFAULT_NATIVE_ARENA_ID, default_location_id(), "default-ladder-arena.v1")
 
 
 class RoyaleAPIReplayError(RuntimeError):
@@ -407,7 +402,7 @@ def _observed_deal_layout(
 
 
 def _episode_match_config(episode: EpisodeConfigV1) -> Any:
-    from .match_factory import MatchConfig, PRINCESS_TOWER_TROOP_ID, default_location_id
+    from .match_factory import PRINCESS_TOWER_TROOP_ID, MatchConfig, default_location_id
 
     tags = episode.tags
     return MatchConfig(
@@ -569,7 +564,7 @@ def _relocate_omitted_card_for_probe(
             f"{replay_tag}|owner={owner}|native-deal-v3-multi-omit-slot-probe|"
             f"deck={','.join(map(str, actual_deck))}|"
             f"omitted={','.join(map(str, omitted))}"
-        ).encode("utf-8")
+        ).encode()
     ).digest()
     position_candidates = list(itertools.permutations(range(len(actual_deck)), len(omitted)))
     random.Random(int.from_bytes(digest[:8], "big")).shuffle(position_candidates)
@@ -761,7 +756,7 @@ def _parquet_part_signature(root: Path) -> tuple[tuple[str, int, int], ...]:
 
 
 def _search_parquet_participants_direct(replay_directory: Path, query: str) -> tuple[str, ...]:
-    import pyarrow.parquet as parquet
+    from pyarrow import parquet
 
     needle = _normalized_search_query(query)
     if not needle:
@@ -853,7 +848,7 @@ def _timestamp_text(value: object) -> str | None:
 def _list_personal_parquet_direct(
     parquet_path: Path, query: str
 ) -> tuple[tuple[str, str, str | None, str | None], ...]:
-    import pyarrow.parquet as parquet
+    from pyarrow import parquet
 
     available = set(parquet.ParquetFile(parquet_path).schema_arrow.names)
     required = {"replay_tag", "requested_player_tag"}
@@ -1082,7 +1077,7 @@ def list_collected_replays(
 
 
 def _read_parquet_payload_direct(part: Path, replay_tag: str) -> str:
-    import pyarrow.parquet as parquet
+    from pyarrow import parquet
 
     table = parquet.read_table(part, columns=["replay_tag", "payload_json"], filters=[("replay_tag", "=", replay_tag)])
     matches = [
@@ -1432,7 +1427,7 @@ def _random_compatible_cycle(
     ):
         raise ValueError("fixed queue cards must be distinct deck cards")
 
-    digest = hashlib.sha256(f"{replay_tag}|owner={owner}|{salt}".encode("utf-8")).digest()
+    digest = hashlib.sha256(f"{replay_tag}|owner={owner}|{salt}".encode()).digest()
     rng = random.Random(int.from_bytes(digest[:8], "big"))
     opening_eligible = tuple(card_id for card_id in ids if card_id not in omitted)
     first_card = observed_plays[0] if observed_plays else None

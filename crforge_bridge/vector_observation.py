@@ -541,11 +541,7 @@ class VectorObservationEncoder:
 
         deck = batch.deck_vocab
         hand = batch.hand_vocab
-        same_vocab = (
-            (hand[:, :, :, None] == deck[:, :, None, :])
-            & present[:, :, :, None]
-            & (deck[:, :, None, :] >= 0)
-        )
+        same_vocab = (hand[:, :, :, None] == deck[:, :, None, :]) & present[:, :, :, None] & (deck[:, :, None, :] >= 0)
         vocab_slot = same_vocab.argmax(axis=-1)
         has_vocab = same_vocab.any(axis=-1)
         same_card = (
@@ -558,9 +554,7 @@ class VectorObservationEncoder:
         flags = np.take_along_axis(batch.deck_slot_flags, slot, axis=-1)
         level = np.take_along_axis(batch.deck_level, slot, axis=-1)
         form = batch.hand_form
-        form_code = np.where(
-            form == FORM_EVOLVED, FORM_EVOLVED, np.where(form == FORM_HERO, FORM_HERO, FORM_BASE)
-        )
+        form_code = np.where(form == FORM_EVOLVED, FORM_EVOLVED, np.where(form == FORM_HERO, FORM_HERO, FORM_BASE))
         packed = (
             (form_code & 0xF)
             | (1 << 4)
@@ -591,12 +585,7 @@ class VectorObservationEncoder:
         batch.ability_charges[...] = columns("ability_charges")
         batch.ability_ticks[...] = columns("ability_command_ticks")
 
-    def _encode_entities(
-        self,
-        batch: VectorObservationBatch,
-        obs: np.ndarray,
-        raw_tick: np.ndarray,
-    ) -> None:
+    def _encode_entities(self, batch: VectorObservationBatch, obs: np.ndarray, raw_tick: np.ndarray) -> None:
         s = self.schema
         E = s.entity
         rows = obs[:, 0, s.header_ints :].reshape(self.count, s.max_entities, s.entity_ints)
@@ -631,9 +620,7 @@ class VectorObservationEncoder:
         batch.entity_state[...] = np.where(valid, rows[..., E["state"]], 0)
         batch.entity_flags[...] = np.where(valid, rows[..., E["flags"]], 0)
         batch.entity_target[...] = np.where(valid, rows[..., E["target"]], UNKNOWN)
-        batch.entity_target_x[...] = np.where(
-            valid, WORLD_WIDTH - rows[..., E["target_x"]].astype(np.int64), 0
-        )
+        batch.entity_target_x[...] = np.where(valid, WORLD_WIDTH - rows[..., E["target_x"]].astype(np.int64), 0)
         batch.entity_target_y[...] = np.where(valid, rows[..., E["target_y"]], 0)
         batch.entity_deploy_ms[...] = np.where(valid, rows[..., E["deploy_ms"]], 0)
 
@@ -654,18 +641,8 @@ class VectorObservationEncoder:
         moved = same_entity & (delta > 0)
         velocity_x = np.zeros(valid.shape, dtype=np.float64)
         velocity_y = np.zeros(valid.shape, dtype=np.float64)
-        np.divide(
-            batch.entity_x.astype(np.float64) - self._last_x,
-            delta,
-            out=velocity_x,
-            where=moved,
-        )
-        np.divide(
-            batch.entity_y.astype(np.float64) - self._last_y,
-            delta,
-            out=velocity_y,
-            where=moved,
-        )
+        np.divide(batch.entity_x.astype(np.float64) - self._last_x, delta, out=velocity_x, where=moved)
+        np.divide(batch.entity_y.astype(np.float64) - self._last_y, delta, out=velocity_y, where=moved)
         batch.entity_velocity[..., 0] = velocity_x
         batch.entity_velocity[..., 1] = velocity_y
         batch.entity_velocity_valid[...] = moved
@@ -740,9 +717,7 @@ class _SchemaView:
         self.ENTITY_INTS = schema.entity_ints
         self.PENDING_ROWS = schema.pending_rows
         pending_cards = schema.header["pending_card"]
-        self.PENDING_INTS = (
-            pending_cards[1] - pending_cards[0] if len(pending_cards) > 1 else 4
-        )
+        self.PENDING_INTS = pending_cards[1] - pending_cards[0] if len(pending_cards) > 1 else 4
         self.KIND_CHARACTER = schema.kinds["character"]
         self.KIND_TOWER = schema.kinds["tower"]
         self.hand_slots = schema.hand_slots
@@ -795,11 +770,7 @@ class _SchemaView:
         self.H_DECK_SLOTS = schema.header["deck_slot"][0]
 
 
-def compare_lane_facts(
-    encoder: VectorObservationEncoder,
-    batch: VectorObservationBatch,
-    lanes: Any,
-) -> list[str]:
+def compare_lane_facts(encoder: VectorObservationEncoder, batch: VectorObservationBatch, lanes: Any) -> list[str]:
     """Every batch fact that the bridge's per-lane decoders also expose.
 
     This is the equivalence gate for the vectorized layer: the control is
@@ -905,10 +876,7 @@ def compare_lane_facts(
                 checks = (
                     ("entity_kind", int(item["kind"])),
                     ("entity_side", int(item["owner"])),
-                    (
-                        "entity_row_vocab",
-                        int(seat0[schema.HEADER_INTS + slot * schema.ENTITY_INTS + schema.E_ROW]),
-                    ),
+                    ("entity_row_vocab", int(seat0[schema.HEADER_INTS + slot * schema.ENTITY_INTS + schema.E_ROW])),
                     ("entity_card_id", int(item["cardId"])),
                     ("entity_x", int(item["x"])),
                     ("entity_y", int(item["y"])),
@@ -963,10 +931,4 @@ class VocabularyView:
         return self.names_list
 
 
-__all__ = [
-    "TOWER_LAYOUT",
-    "VectorObservationBatch",
-    "VectorObservationEncoder",
-    "VocabularyView",
-    "compare_lane_facts",
-]
+__all__ = ["TOWER_LAYOUT", "VectorObservationBatch", "VectorObservationEncoder", "VocabularyView", "compare_lane_facts"]

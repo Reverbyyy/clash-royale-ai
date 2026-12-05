@@ -6,10 +6,7 @@ import pytest
 
 from native_runner.card_logic import build_static_card_logic_catalog
 from native_runner.contracts import ContractError
-from native_runner.projectile_catalog import (
-    NativeProjectileCatalogV1,
-    build_projectile_catalog,
-)
+from native_runner.projectile_catalog import NativeProjectileCatalogV1, build_projectile_catalog
 
 
 def _catalog() -> NativeProjectileCatalogV1:
@@ -42,10 +39,7 @@ def test_all_static_projectiles_have_exact_uint32_global_ids() -> None:
         assert 1 <= definition.projectile_global_id <= 0xFFFFFFFF
         if definition.projectile_name in registry["projectile_entries"]:
             assert definition.global_id_strategy == "explicit_oldformat_registry"
-            assert (
-                definition.projectile_global_id
-                == registry["projectile_entries"][definition.projectile_name]
-            )
+            assert definition.projectile_global_id == registry["projectile_entries"][definition.projectile_name]
         else:
             assert definition.global_id_strategy == "fnv1a_type_name"
 
@@ -60,9 +54,7 @@ def test_configured_homing_is_data_driven_and_not_live_active_state() -> None:
         "EliteArcherArrow_Chess": 10_000_087,
     }
     configured = {
-        item.projectile_name: item.projectile_global_id
-        for item in catalog.projectiles
-        if item.configured_homing
+        item.projectile_name: item.projectile_global_id for item in catalog.projectiles if item.configured_homing
     }
     assert configured == expected
     for name in expected:
@@ -70,17 +62,12 @@ def test_configured_homing_is_data_driven_and_not_live_active_state() -> None:
         assert definition.homing_time_ms == 100
         assert definition.homing_min_distance == 5000
 
-    runtime = catalog.resolve_runtime_projectile(
-        {"projectileDataGlobalId": expected["FishermanProjectile"]}
-    )
+    runtime = catalog.resolve_runtime_projectile({"projectileDataGlobalId": expected["FishermanProjectile"]})
     assert runtime["definitionStatus"] == "resolved"
     assert runtime["projectileName"] == "FishermanProjectile"
     assert runtime["configuredHoming"] is True
     assert runtime["activeHoming"] is None
-    assert (
-        runtime["provenance"]["activeHoming"]
-        == "unavailable_secondary_homing_target_not_exposed"
-    )
+    assert runtime["provenance"]["activeHoming"] == "unavailable_secondary_homing_target_not_exposed"
 
 
 def test_inherited_projectile_semantics_are_resolved_without_flattening_raw() -> None:
@@ -94,9 +81,7 @@ def test_inherited_projectile_semantics_are_resolved_without_flattening_raw() ->
 
 
 def test_runtime_projectile_unknown_identity_fails_closed() -> None:
-    runtime = _catalog().resolve_runtime_projectile(
-        {"projectileDataGlobalId": 4_000_000_000}
-    )
+    runtime = _catalog().resolve_runtime_projectile({"projectileDataGlobalId": 4_000_000_000})
     assert runtime["definitionStatus"] == "unresolved"
     assert runtime["activeHoming"] is None
     assert "configuredHoming" not in runtime

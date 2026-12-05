@@ -19,8 +19,8 @@ telemetry.  The 16.635.1 probe does not install that ring yet, so Dagger Duchess
 from __future__ import annotations
 
 import argparse
-from dataclasses import replace
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from .deck_pool import DeckPoolManifestV4, mark_focus_decks

@@ -1,6 +1,7 @@
 """Log decision-to-native-spawn timing without changing policy observations."""
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 
 class DeploymentTimingRecorder:

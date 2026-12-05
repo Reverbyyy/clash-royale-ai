@@ -21,10 +21,10 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from dataclasses import replace
-from pathlib import Path
 import sys
 import time
+from dataclasses import replace
+from pathlib import Path
 
 import torch
 
@@ -32,27 +32,27 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from native_runner.training.v4.async_cluster_self_play import (  # noqa: E402
-    AsyncResidentEngineSpecV4,
-    collect_async_cluster_wave_v4,
-)
-from contextlib import nullcontext  # noqa: E402
+from contextlib import nullcontext
 
-from native_runner.competitive_release import load_release, use_release  # noqa: E402
-from native_runner.training.v4.factory import build_production_model_v4  # noqa: E402
-from native_runner.training.v4.policy_session import (  # noqa: E402
+from profile_cluster_collection import _assignments, _start_worker_server
+
+from native_runner.competitive_release import load_release, use_release
+from native_runner.training.v4.async_cluster_self_play import AsyncResidentEngineSpecV4, collect_async_cluster_wave_v4
+from native_runner.training.v4.factory import build_production_model_v4
+from native_runner.training.v4.policy_session import (
     load_policy_v4,
     model_config_from_mapping,
     resolve_checkpoint_release,
 )
-from native_runner.training.v4.ppo_runtime import ppo_environment_config_v4  # noqa: E402
-from profile_cluster_collection import _assignments, _start_worker_server  # noqa: E402
+from native_runner.training.v4.ppo_runtime import ppo_environment_config_v4
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--deck-pool", type=Path, default=REPO_ROOT / "runs" / "deck-pool-a51.json")
-    parser.add_argument("--checkpoint", type=Path, default=REPO_ROOT / "checkpoints/General/checkpoint-step-00000460.pt")
+    parser.add_argument(
+        "--checkpoint", type=Path, default=REPO_ROOT / "checkpoints/General/checkpoint-step-00000460.pt"
+    )
     parser.add_argument("--engines", type=int, default=1)
     parser.add_argument("--engine-base-port", type=int, default=26_789)
     parser.add_argument("--worker-port", type=int, default=29_950)
@@ -63,18 +63,12 @@ def main() -> int:
     parser.add_argument("--deck-source", choices=("pool", "focus"), default="pool")
     parser.add_argument("--card-keys", help="8 comma-separated card keys; pins both decks")
     parser.add_argument(
-        "--seed",
-        type=int,
-        default=None,
-        help="torch RNG seed for reproducible sampled actions (default: unseeded)",
+        "--seed", type=int, default=None, help="torch RNG seed for reproducible sampled actions (default: unseeded)"
     )
     parser.add_argument("--timeout", type=float, default=180.0)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument(
-        "--segments",
-        type=int,
-        default=1,
-        help="collect N consecutive segments (exercises boundary bootstrap + resume)",
+        "--segments", type=int, default=1, help="collect N consecutive segments (exercises boundary bootstrap + resume)"
     )
     parser.add_argument(
         "--synthetic-model",

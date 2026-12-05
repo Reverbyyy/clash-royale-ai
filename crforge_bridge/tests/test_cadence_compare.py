@@ -32,13 +32,7 @@ def _artifact(*, policy: str, segments_per_wave: int, updates: list[tuple[int, s
     trace: list[dict[str, object]] = []
     for index, (segment, before, after) in enumerate(updates):
         if segment >= len(segments):
-            segments.append(
-                {
-                    "segment": segment,
-                    "rollout": {"policy_state_id": before},
-                    "updates": [],
-                }
-            )
+            segments.append({"segment": segment, "rollout": {"policy_state_id": before}, "updates": []})
         segments[segment]["updates"].append(  # type: ignore[index]
             {"policy_state_id_before": before, "policy_state_id_after": after}
         )
@@ -82,11 +76,7 @@ def test_classify_updates_marks_only_the_second_update_of_a_wave() -> None:
 
 
 def test_summarize_run_separates_on_policy_from_stale_updates() -> None:
-    artifact = _artifact(
-        policy="wave",
-        segments_per_wave=2,
-        updates=[(0, "A", "B"), (1, "A", "C")],
-    )
+    artifact = _artifact(policy="wave", segments_per_wave=2, updates=[(0, "A", "B"), (1, "A", "C")])
     summary = cadence_compare.summarize_run(artifact)
     assert summary["state_policy"] == "wave"
     assert summary["updates"] == 2

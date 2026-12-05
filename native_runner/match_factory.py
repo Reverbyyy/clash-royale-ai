@@ -7,12 +7,12 @@ a fresh match configuration rather than replaying the source fixture.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import json
 import os
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
-
+from typing import Any
 
 from .paths import PACKAGE_ROOT
 
@@ -187,7 +187,7 @@ class MatchConfig:
             raise ValueError("end_tick must be a positive signed 32-bit timeline bound")
 
     @classmethod
-    def from_decks(cls, deck0: Iterable[int], deck1: Iterable[int], **kwargs: Any) -> "MatchConfig":
+    def from_decks(cls, deck0: Iterable[int], deck1: Iterable[int], **kwargs: Any) -> MatchConfig:
         return cls(deck0=_deck(deck0, "deck0"), deck1=_deck(deck1, "deck1"), **kwargs)
 
     def to_replay_dict(self, template_path: str | Path = DEFAULT_TEMPLATE_PATH) -> dict[str, Any]:

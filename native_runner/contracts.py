@@ -13,19 +13,18 @@ uninterpreted public configuration in ``attributes`` for later schema upgrades.
 
 from __future__ import annotations
 
+import hashlib
+import json
+import math
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import MISSING, dataclass, field, fields, is_dataclass
 from enum import Enum
 from functools import cache
-import hashlib
-import json
-import math
 from types import MappingProxyType
 from typing import Any, ClassVar, TypeVar
 
 from .match_factory import NATIVE_MATCH_END_TICK
-
 
 OBSERVATION_VERSION = "observation.v1"
 ACTION_VERSION = "action.v1"
@@ -128,10 +127,10 @@ class FrozenMapping(Mapping[str, Any]):
             self._hash = hash(canonical_json(self))
         return self._hash
 
-    def __copy__(self) -> "FrozenMapping":
+    def __copy__(self) -> FrozenMapping:
         return self
 
-    def __deepcopy__(self, memo: dict[int, Any]) -> "FrozenMapping":
+    def __deepcopy__(self, memo: dict[int, Any]) -> FrozenMapping:
         # FrozenMapping recursively freezes every child at construction time,
         # so sharing it across an in-process snapshot is safe.  Returning the
         # same object also prevents copy.deepcopy from descending into the
@@ -179,12 +178,12 @@ class _LeanContractScope:
         self._enabled = enabled
         self._token: Any = None
 
-    def __enter__(self) -> "_LeanContractScope":
+    def __enter__(self) -> _LeanContractScope:
         if self._enabled:
             self._token = _LEAN_CONTRACTS.set(True)
         return self
 
-    def __exit__(self, *exc_info: Any) -> bool:
+    def __exit__(self, *exc_info: object) -> bool:
         if self._token is not None:
             _LEAN_CONTRACTS.reset(self._token)
             self._token = None
@@ -387,7 +386,7 @@ class RunnerAttestationV1(ContractMixin):
         return content_hash(self.identity_dict())
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "RunnerAttestationV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> RunnerAttestationV1:
         _version(value, RUNNER_ATTESTATION_VERSION)
         data = dict(value)
         data.pop("version", None)
@@ -479,7 +478,7 @@ class CrforgeAttestationV1(ContractMixin):
         return content_hash(self.identity_dict())
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "CrforgeAttestationV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> CrforgeAttestationV1:
         _version(value, CRFORGE_ATTESTATION_VERSION)
         data = dict(value)
         data.pop("version", None)
@@ -822,7 +821,7 @@ class TargetSchemaV1(ContractMixin):
             raise ContractError("min_range_tiles cannot exceed max_range_tiles")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "TargetSchemaV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> TargetSchemaV1:
         return cls(
             allowed=tuple(value.get("allowed", (TargetKind.GRID.value,))),
             placement_mask_key=str(value.get("placement_mask_key", "default")),
@@ -850,7 +849,7 @@ class MechanicOpV1(ContractMixin):
             raise ContractError("CustomOp mechanics require custom_op")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "MechanicOpV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> MechanicOpV1:
         return cls(
             trigger=str(value["trigger"]),
             effect=str(value["effect"]),
@@ -875,7 +874,7 @@ class EvolutionSpecV1(ContractMixin):
         _set_contracts(self, "effects", MechanicOpV1)
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "EvolutionSpecV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> EvolutionSpecV1:
         return cls(
             base_form_id=value.get("base_form_id"),
             evolution_form_id=value.get("evolution_form_id"),
@@ -920,7 +919,7 @@ class AbilitySpecV1(ContractMixin):
         object.__setattr__(self, "unknown_fields", tuple(sorted(set(str(item) for item in self.unknown_fields))))
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "AbilitySpecV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> AbilitySpecV1:
         _version(value, ABILITY_SPEC_VERSION)
         return cls(
             ability_id=str(value["ability_id"]),
@@ -1006,7 +1005,7 @@ class CardSpecV1(ContractMixin):
             raise ContractError("V1 unseen-card residuals must initialize to zero")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "CardSpecV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> CardSpecV1:
         _version(value, CARD_SPEC_VERSION)
         kwargs = dict(value)
         kwargs.pop("version", None)
@@ -1226,7 +1225,7 @@ class SemanticProvenanceV1(StrictContractMixin):
             )
 
     @classmethod
-    def unknown_all(cls, fields_required: Iterable[str]) -> "SemanticProvenanceV1":
+    def unknown_all(cls, fields_required: Iterable[str]) -> SemanticProvenanceV1:
         if not isinstance(fields_required, frozenset):
             fields_required = frozenset(str(name) for name in fields_required)
         return unknown_provenance(fields_required)
@@ -1238,9 +1237,7 @@ class SemanticProvenanceV1(StrictContractMixin):
 def unknown_provenance(fields_required: frozenset[str]) -> SemanticProvenanceV1:
     """Share one all-unknown provenance record per contract field universe."""
 
-    return SemanticProvenanceV1(
-        {name: SemanticEvidenceLevel.UNKNOWN for name in sorted(fields_required)}
-    )
+    return SemanticProvenanceV1({name: SemanticEvidenceLevel.UNKNOWN for name in sorted(fields_required)})
 
 
 def _semantic_provenance(
@@ -1574,7 +1571,7 @@ class CaptureRuntimeStateV1(ContractMixin):
         _set_provenance(self, "provenance", CAPTURE_RUNTIME_STATE_FIELDS, "capture runtime state")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "CaptureRuntimeStateV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> CaptureRuntimeStateV1:
         data = _strict_contract_mapping(
             value,
             expected_version=cls.VERSION,
@@ -1860,11 +1857,11 @@ class ActionV1(ContractMixin):
         object.__setattr__(self, "metadata", frozen_mapping(self.metadata))
 
     @classmethod
-    def wait(cls, owner: int, ticks: int = 1, **kwargs: Any) -> "ActionV1":
+    def wait(cls, owner: int, ticks: int = 1, **kwargs: Any) -> ActionV1:
         return cls(owner=owner, kind=ActionKind.WAIT, next_decision_ticks=ticks, **kwargs)
 
     @classmethod
-    def play(cls, owner: int, hand_slot: int, grid: tuple[int, int], **kwargs: Any) -> "ActionV1":
+    def play(cls, owner: int, hand_slot: int, grid: tuple[int, int], **kwargs: Any) -> ActionV1:
         return cls(
             owner=owner,
             kind=ActionKind.PLAY_CARD,
@@ -1875,7 +1872,7 @@ class ActionV1(ContractMixin):
         )
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "ActionV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> ActionV1:
         _version(value, ACTION_VERSION)
         target = value.get("target")
         target_grid = value.get("target_grid")
@@ -1922,7 +1919,7 @@ class TimeStateV1(ContractMixin):
             raise ContractError("elixir_multiplier must be positive")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any] | None, *, tick: int = 0) -> "TimeStateV1":
+    def from_mapping(cls, value: Mapping[str, Any] | None, *, tick: int = 0) -> TimeStateV1:
         data = value or {}
         tick_ms = int(data.get("tick_ms", DEFAULT_TICK_MS))
         return cls(
@@ -2005,7 +2002,7 @@ class PlayerStateV1(ContractMixin):
             raise ContractError("private_state_visible=false cannot carry exact ability/evolution runtime")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any], *, private_default: bool = False) -> "PlayerStateV1":
+    def from_mapping(cls, value: Mapping[str, Any], *, private_default: bool = False) -> PlayerStateV1:
         private = bool(value.get("private_state_visible", value.get("privateStateVisible", private_default)))
         raw_elixir = value.get("elixir_exact", value.get("elixirRaw"))
         if raw_elixir is not None and "elixirRaw" in value and float(raw_elixir) > 10:
@@ -2063,7 +2060,7 @@ class DaggerDuchessRuntimeStateV1(ContractMixin):
             raise ContractError("invalid Dagger Duchess charge runtime")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "DaggerDuchessRuntimeStateV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> DaggerDuchessRuntimeStateV1:
         _version(value, DAGGER_DUCHESS_RUNTIME_VERSION)
         return cls(
             charge_count=int(value["charge_count"]),
@@ -2105,7 +2102,7 @@ class RoyalChefRuntimeStateV1(ContractMixin):
             raise ContractError("invalid Royal Chef pending throw runtime")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "RoyalChefRuntimeStateV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> RoyalChefRuntimeStateV1:
         _version(value, ROYAL_CHEF_RUNTIME_VERSION)
         return cls(
             start_delay_remaining_ms=int(value["start_delay_remaining_ms"]),
@@ -2206,7 +2203,7 @@ class TowerStateV1(ContractMixin):
         )
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "TowerStateV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> TowerStateV1:
         return cls(
             entity_id=int(value.get("entity_id", value.get("id", 0))),
             owner=int(value["owner"]),
@@ -2287,7 +2284,7 @@ class CausalGroupRefV1(ContractMixin):
             raise ContractError("causal group parent_entity_id must be non-negative")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "CausalGroupRefV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> CausalGroupRefV1:
         _version(value, CAUSAL_GROUP_REF_VERSION)
         return cls(
             kind=value["kind"],
@@ -2481,7 +2478,7 @@ class EntityStateV1(ContractMixin):
         )
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "EntityStateV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> EntityStateV1:
         return cls(
             entity_id=int(value.get("entity_id", value.get("id", value.get("slot", 0)))),
             owner=value.get("owner"),
@@ -2559,7 +2556,7 @@ class EventV1(ContractMixin):
         )
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "EventV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> EventV1:
         return cls(
             tick=int(value["tick"]),
             event_type=str(value.get("event_type", value.get("type", "unknown"))),
@@ -2602,7 +2599,7 @@ class OpponentBeliefV1(ContractMixin):
         object.__setattr__(self, "ability_hypotheses", frozen_mapping(self.ability_hypotheses))
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "OpponentBeliefV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> OpponentBeliefV1:
         return cls(
             opponent_owner=int(value["opponent_owner"]),
             deck_probabilities=value.get("deck_probabilities", {}),
@@ -2639,7 +2636,7 @@ class ActionMaskV1(ContractMixin):
             raise ContractError("WAIT must always remain legal")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any] | None) -> "ActionMaskV1":
+    def from_mapping(cls, value: Mapping[str, Any] | None) -> ActionMaskV1:
         data = value or {}
         return cls(
             kinds=data.get("kinds", {ActionKind.WAIT.value: True}),
@@ -2733,7 +2730,7 @@ class RasterV2(ContractMixin):
         object.__setattr__(self, "metadata", frozen_mapping(self.metadata))
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "RasterV2":
+    def from_mapping(cls, value: Mapping[str, Any]) -> RasterV2:
         _version(value, RASTER_VERSION)
         allowed = {
             "version",
@@ -2784,7 +2781,7 @@ class PendingActionV1(ContractMixin):
             raise ContractError("pending action execution precedes request")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "PendingActionV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> PendingActionV1:
         return cls(
             action=ActionV1.from_mapping(value["action"]),
             requested_tick=int(value["requested_tick"]),
@@ -2823,7 +2820,7 @@ class TerminalV1(ContractMixin):
             raise ContractError("winner must have result +1")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any] | bool | None, *, tick: int = 0) -> "TerminalV1":
+    def from_mapping(cls, value: Mapping[str, Any] | bool | None, *, tick: int = 0) -> TerminalV1:
         if value is None or value is False:
             return cls()
         if value is True:
@@ -2867,7 +2864,7 @@ class ObservationV1(ContractMixin):
     VERSION: ClassVar[str] = OBSERVATION_VERSION
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "ObservationV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> ObservationV1:
         _version(value, OBSERVATION_VERSION)
         data = dict(value)
         data.pop("version", None)
@@ -2970,7 +2967,7 @@ class LatencyConfigV1(ContractMixin):
         object.__setattr__(self, "delay_bins_ms", bins)
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any] | None) -> "LatencyConfigV1":
+    def from_mapping(cls, value: Mapping[str, Any] | None) -> LatencyConfigV1:
         if value is None:
             return cls()
         data = dict(value or {})
@@ -3007,7 +3004,7 @@ class EnvironmentConfigV1(ContractMixin):
             raise ContractError("include_native_digest must be boolean")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any] | None) -> "EnvironmentConfigV1":
+    def from_mapping(cls, value: Mapping[str, Any] | None) -> EnvironmentConfigV1:
         if value is None:
             return cls()
         data = dict(value or {})
@@ -3063,7 +3060,7 @@ class EpisodeConfigV1(ContractMixin):
             raise ContractError("render_mode must be headless or native-render")
 
     @classmethod
-    def from_mapping(cls, value: Mapping[str, Any]) -> "EpisodeConfigV1":
+    def from_mapping(cls, value: Mapping[str, Any]) -> EpisodeConfigV1:
         _version(value, EPISODE_CONFIG_VERSION)
         data = dict(value)
         data.pop("version", None)

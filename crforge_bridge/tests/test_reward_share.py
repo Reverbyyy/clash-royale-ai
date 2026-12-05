@@ -21,9 +21,7 @@ def _row(seed: int, decisions: int, share: float, *, updates: int = 16, reached:
         "seed": seed,
         "decisions_per_segment": decisions,
         "updates_run": updates,
-        "updates_reward_share_at_least_threshold": (
-            sum(1 for _ in range(updates)) if reached is None else reached
-        ),
+        "updates_reward_share_at_least_threshold": (sum(1 for _ in range(updates)) if reached is None else reached),
         "reward_share_median": share,
         "reward_share_mean": share * 2.0,
         "reward_share_max": share * 10.0,
@@ -91,13 +89,7 @@ def _artifact() -> dict:
             "eligible_lane_decisions": 10,
             "collection_lane_decisions_per_s": 9.6,
         },
-        "training": {
-            "state_policy": "reset",
-            "segments_per_wave": 1,
-            "updates": 1,
-            "pass": True,
-            "trace": [trace],
-        },
+        "training": {"state_policy": "reset", "segments_per_wave": 1, "updates": 1, "pass": True, "trace": [trace]},
         "segments": [
             {
                 "eligible_act_rate": 0.1,
@@ -147,17 +139,11 @@ def test_aggregate_only_reports_a_missing_run_instead_of_collecting_it(tmp_path:
 def test_a_shape_qualifies_only_when_its_typical_update_reaches_the_threshold() -> None:
     # One seed's median share clears the bar but only 1/16 of its updates do; a
     # single terminal update must not turn the curve into a score.
-    runs = [
-        _row(1, 120, 0.6, reached=1),
-        _row(2, 120, 0.6, reached=1),
-    ]
+    runs = [_row(1, 120, 0.6, reached=1), _row(2, 120, 0.6, reached=1)]
     summary = {"120": reward_share._aggregate(runs, 120)}
     assert reward_share.build_comparison(summary, baseline=24)["rankable_at_decisions"] is None
 
-    runs = [
-        _row(1, 120, 0.6, reached=12),
-        _row(2, 120, 0.8, reached=14),
-    ]
+    runs = [_row(1, 120, 0.6, reached=12), _row(2, 120, 0.8, reached=14)]
     summary = {"120": reward_share._aggregate(runs, 120)}
     comparison = reward_share.build_comparison(summary, baseline=24)
     assert comparison["rankable_at_decisions"] == 120

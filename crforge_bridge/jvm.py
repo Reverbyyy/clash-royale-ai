@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import threading
+from pathlib import Path
 
 try:  # imported lazily so `--help` works without the optional dependency
     import jpype
@@ -13,9 +13,7 @@ except ImportError as error:  # pragma: no cover - environment dependent
 else:
     _IMPORT_ERROR = None
 
-DEFAULT_INSTALL = (
-    Path(__file__).resolve().parents[1] / ".resource" / "crforge" / "env" / "build" / "install" / "env"
-)
+DEFAULT_INSTALL = Path(__file__).resolve().parents[1] / ".resource" / "crforge" / "env" / "build" / "install" / "env"
 DEFAULT_TABLES = Path.home() / ".crforge" / "tables" / "16.635.8"
 
 _lock = threading.Lock()
@@ -48,16 +46,9 @@ def start(install: str | Path = DEFAULT_INSTALL, *, jvm_args: tuple[str, ...] = 
             if _started_with is None:
                 raise JvmError("the JVM was started outside crforge_bridge: its jars are unknown")
             if _started_with != folder:
-                raise JvmError(
-                    f"the JVM runs the jars of {_started_with}; it cannot be restarted with {folder}"
-                )
+                raise JvmError(f"the JVM runs the jars of {_started_with}; it cannot be restarted with {folder}")
             return
-        jpype.startJVM(
-            *jvm_args,
-            "-Djava.awt.headless=true",
-            classpath=jars(folder),
-            convertStrings=False,
-        )
+        jpype.startJVM(*jvm_args, "-Djava.awt.headless=true", classpath=jars(folder), convertStrings=False)
         _started_with = folder
 
 

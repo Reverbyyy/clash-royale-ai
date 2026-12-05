@@ -4,42 +4,15 @@ import struct
 
 import pytest
 
-from native_runner.training_capture import (
-    TrainingCaptureError,
-    decode_training_capture,
-)
-
+from native_runner.training_capture import TrainingCaptureError, decode_training_capture
 
 _NONE_I32 = -(2**31)
 _EMPTY_FACT = struct.pack("<II8i", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-_EMPTY_DEPLOYMENT = struct.pack(
-    "<B3xQiIIIiii",
-    0,
-    0,
-    -1,
-    0,
-    0,
-    0,
-    -1,
-    -1,
-    -1,
-)
+_EMPTY_DEPLOYMENT = struct.pack("<B3xQiIIIiii", 0, 0, -1, 0, 0, 0, -1, -1, -1)
 
 
 def _fact(*, native_id: int, owner: int, card_id: int) -> bytes:
-    return struct.pack(
-        "<II8i",
-        0b111,
-        native_id,
-        owner,
-        native_id,
-        -1,
-        card_id,
-        4,
-        9000,
-        16000,
-        0,
-    )
+    return struct.pack("<II8i", 0b111, native_id, owner, native_id, -1, card_id, 4, 9000, 16000, 0)
 
 
 def _event(
@@ -90,13 +63,7 @@ def _event(
 
 
 def _tower_object(
-    *,
-    slot: int,
-    native_id: int,
-    owner: int,
-    kind: int,
-    runtime_values: tuple[int, ...],
-    target_native_id: int = 0,
+    *, slot: int, native_id: int, owner: int, kind: int, runtime_values: tuple[int, ...], target_native_id: int = 0
 ) -> bytes:
     if len(runtime_values) != 9:
         raise ValueError("tower runtime fixture requires nine state values")
@@ -124,91 +91,24 @@ def _tower_object(
                 -1,
             ),
             struct.pack("<I", 15_900_000 + slot),
-            struct.pack(
-                "<B3x10iI",
-                kind,
-                41,
-                *runtime_values,
-                target_native_id,
-            ),
+            struct.pack("<B3x10iI", kind, 41, *runtime_values, target_native_id),
             struct.pack("<H", 0),
         )
     )
 
 
-def _capture(
-    combat_events: tuple[bytes, ...] = (),
-    *,
-    version: int = 4,
-    objects: tuple[bytes, ...] = (),
-) -> bytes:
-    payload = bytearray(
-        struct.pack(
-            "<4sHHQQQiiiiiHH",
-            b"CRTF",
-            version,
-            0,
-            7,
-            11,
-            3,
-            42,
-            -1,
-            0,
-            0,
-            0,
-            2,
-            len(objects),
-        )
-    )
+def _capture(combat_events: tuple[bytes, ...] = (), *, version: int = 4, objects: tuple[bytes, ...] = ()) -> bytes:
+    payload = bytearray(struct.pack("<4sHHQQQiiiiiHH", b"CRTF", version, 0, 7, 11, 3, 42, -1, 0, 0, 0, 2, len(objects)))
     for owner in range(2):
-        payload.extend(
-            struct.pack(
-                "<iiiIIH6Bi",
-                owner,
-                50_000,
-                0,
-                0,
-                owner + 1,
-                0b1101,
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-                -1,
-            )
-        )
+        payload.extend(struct.pack("<iiiIIH6Bi", owner, 50_000, 0, 0, owner + 1, 0b1101, 0, 0, 0, 0, 0, 0, -1))
     payload.extend(b"".join(objects))
     if version in (3, 4):
-        payload.extend(
-            struct.pack(
-                "<IQQQQQH",
-                0b111,
-                1,
-                1,
-                1 + len(combat_events),
-                0,
-                0,
-                len(combat_events),
-            )
-        )
+        payload.extend(struct.pack("<IQQQQQH", 0b111, 1, 1, 1 + len(combat_events), 0, 0, len(combat_events)))
         for event in combat_events:
             payload.extend(event)
     elif version != 1 or combat_events:
         raise ValueError("legacy capture fixture cannot contain combat events")
-    payload.extend(
-        struct.pack(
-            "<IQQQQQH",
-            0b111,
-            1,
-            1,
-            1,
-            0,
-            0,
-            0,
-        )
-    )
+    payload.extend(struct.pack("<IQQQQQH", 0b111, 1, 1, 1, 0, 0, 0))
     if version == 4:
         payload.extend(struct.pack("<IQ", 0b111, 0))
     return bytes(payload)
@@ -231,16 +131,8 @@ def test_decode_training_capture_builds_bound_snapshot() -> None:
     assert capture.snapshot.tower_troop_runtime.complete
 
 
-
-
 def test_decode_training_capture_preserves_both_tower_troop_runtimes() -> None:
-    dagger = _tower_object(
-        slot=0,
-        native_id=7001,
-        owner=0,
-        kind=1,
-        runtime_values=(3, 8, 450, 900, 0, 0, 0, 0, -1),
-    )
+    dagger = _tower_object(slot=0, native_id=7001, owner=0, kind=1, runtime_values=(3, 8, 450, 900, 0, 0, 0, 0, -1))
     chef = _tower_object(
         slot=1,
         native_id=7002,
@@ -263,11 +155,7 @@ def test_decode_training_capture_preserves_both_tower_troop_runtimes() -> None:
 
 def test_decode_training_capture_preserves_royal_chef_wasted_throw() -> None:
     chef = _tower_object(
-        slot=0,
-        native_id=7001,
-        owner=0,
-        kind=2,
-        runtime_values=(0, 0, 0, 0, 0, 7000, 460_460, 460_000, -50),
+        slot=0, native_id=7001, owner=0, kind=2, runtime_values=(0, 0, 0, 0, 0, 7000, 460_460, 460_000, -50)
     )
 
     capture = decode_training_capture(_capture(objects=(chef,)))
@@ -279,42 +167,19 @@ def test_decode_training_capture_preserves_royal_chef_wasted_throw() -> None:
 
 
 def test_decode_training_capture_keeps_legacy_v1_fail_closed_by_default() -> None:
-    with pytest.raises(
-        TrainingCaptureError,
-        match=r"unsupported training capture magic/version: b'CRTF'/1",
-    ):
+    with pytest.raises(TrainingCaptureError, match=r"unsupported training capture magic/version: b'CRTF'/1"):
         decode_training_capture(_capture(version=1))
-
-
 
 
 def test_decode_training_capture_preserves_reward_combat_facts() -> None:
     spell = _fact(native_id=17, owner=0, card_id=26000024)
     target = _fact(native_id=23, owner=1, card_id=26000042)
     card_parameter = (4 << 28) | (7 << 22)
-    deployment = struct.pack(
-        "<B3xQiIIIiii",
-        1,
-        9,
-        0,
-        26000024,
-        26000024,
-        card_parameter,
-        6,
-        4,
-        0,
-    )
+    deployment = struct.pack("<B3xQiIIIiii", 1, 9, 0, 26000024, 26000024, card_parameter, 6, 4, 0)
     capture = decode_training_capture(
         _capture(
             (
-                _event(
-                    sequence=1,
-                    kind=5,
-                    hook_offset=0xF25B8C,
-                    deployment=deployment,
-                    target=spell,
-                    projectile=spell,
-                ),
+                _event(sequence=1, kind=5, hook_offset=0xF25B8C, deployment=deployment, target=spell, projectile=spell),
                 _event(
                     sequence=2,
                     kind=1,
@@ -333,10 +198,7 @@ def test_decode_training_capture_preserves_reward_combat_facts() -> None:
     )
 
     events = capture.snapshot.combat_events.events
-    assert [event.kind for event in events] == [
-        "projectile_spawn",
-        "damage",
-    ]
+    assert [event.kind for event in events] == ["projectile_spawn", "damage"]
     assert events[0].deployment_context is not None
     assert events[0].deployment_context.played_card_global_id == 26000024
     assert events[1].source.native_object_id == 17
@@ -345,30 +207,10 @@ def test_decode_training_capture_preserves_reward_combat_facts() -> None:
 
 
 def test_decode_training_capture_accepts_exact_mirror_deployment() -> None:
-    deployment = struct.pack(
-        "<B3xQiIIIiii",
-        1,
-        9,
-        0,
-        28_000_006,
-        26_000_014,
-        (5 << 28) | (3 << 22),
-        2,
-        5,
-        0,
-    )
+    deployment = struct.pack("<B3xQiIIIiii", 1, 9, 0, 28_000_006, 26_000_014, (5 << 28) | (3 << 22), 2, 5, 0)
 
     capture = decode_training_capture(
-        _capture(
-            (
-                _event(
-                    sequence=1,
-                    kind=13,
-                    hook_offset=0xF38A68,
-                    deployment=deployment,
-                ),
-            )
-        )
+        _capture((_event(sequence=1, kind=13, hook_offset=0xF38A68, deployment=deployment),))
     )
 
     context = capture.snapshot.combat_events.events[0].deployment_context
@@ -379,39 +221,14 @@ def test_decode_training_capture_accepts_exact_mirror_deployment() -> None:
 
 
 def test_decode_training_capture_rejects_nonmirror_basic_identity_change() -> None:
-    deployment = struct.pack(
-        "<B3xQiIIIiii",
-        1,
-        9,
-        0,
-        28_000_005,
-        26_000_014,
-        (5 << 28) | (3 << 22),
-        2,
-        5,
-        0,
-    )
+    deployment = struct.pack("<B3xQiIIIiii", 1, 9, 0, 28_000_005, 26_000_014, (5 << 28) | (3 << 22), 2, 5, 0)
 
     with pytest.raises(TrainingCaptureError, match="descriptor is invalid"):
-        decode_training_capture(
-            _capture(
-                (
-                    _event(
-                        sequence=1,
-                        kind=13,
-                        hook_offset=0xF38A68,
-                        deployment=deployment,
-                    ),
-                )
-            )
-        )
+        decode_training_capture(_capture((_event(sequence=1, kind=13, hook_offset=0xF38A68, deployment=deployment),)))
 
 
 def test_decode_training_capture_rejects_combat_sequence_gap() -> None:
-    with pytest.raises(
-        TrainingCaptureError,
-        match=r"combat event\[1\] is invalid",
-    ):
+    with pytest.raises(TrainingCaptureError, match=r"combat event\[1\] is invalid"):
         decode_training_capture(
             _capture(
                 (
@@ -419,28 +236,13 @@ def test_decode_training_capture_rejects_combat_sequence_gap() -> None:
                         sequence=1,
                         kind=13,
                         hook_offset=0xF38A68,
-                        deployment=struct.pack(
-                            "<B3xQiIIIiii",
-                            1,
-                            1,
-                            0,
-                            26000004,
-                            26000004,
-                            (7 << 22),
-                            6,
-                            0,
-                            0,
-                        ),
+                        deployment=struct.pack("<B3xQiIIIiii", 1, 1, 0, 26000004, 26000004, (7 << 22), 6, 0, 0),
                     ),
                     _event(
                         sequence=3,
                         kind=12,
                         hook_offset=0xF28470,
-                        projectile=_fact(
-                            native_id=17,
-                            owner=0,
-                            card_id=26000004,
-                        ),
+                        projectile=_fact(native_id=17, owner=0, card_id=26000004),
                     ),
                 )
             )
@@ -448,10 +250,7 @@ def test_decode_training_capture_rejects_combat_sequence_gap() -> None:
 
 
 def test_decode_training_capture_rejects_trailing_bytes() -> None:
-    with pytest.raises(
-        TrainingCaptureError,
-        match="trailing bytes",
-    ):
+    with pytest.raises(TrainingCaptureError, match="trailing bytes"):
         decode_training_capture(_capture() + b"\0")
 
 

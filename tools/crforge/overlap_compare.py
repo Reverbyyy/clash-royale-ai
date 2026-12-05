@@ -56,12 +56,7 @@ def _run(command: list[str], log_path: Path) -> float:
     started = time.perf_counter()
     with log_path.open("w", encoding="utf-8") as handle:
         completed = subprocess.run(
-            command,
-            cwd=REPO_ROOT,
-            stdout=handle,
-            stderr=subprocess.STDOUT,
-            check=False,
-            env=dict(os.environ),
+            command, cwd=REPO_ROOT, stdout=handle, stderr=subprocess.STDOUT, check=False, env=dict(os.environ)
         )
     if completed.returncode != 0:
         raise SystemExit(f"producer failed ({completed.returncode}); see {log_path}")
@@ -101,12 +96,8 @@ def _aggregate(runs: list[dict[str, Any]], mode: str) -> dict[str, Any]:
         "update_wall_s_mean": _mean([float(run["update_wall_s"]) for run in rows]),
         "boundary_wall_s_mean": _mean([float(run["boundary_wall_s"]) for run in rows]),
         "serial_equivalent_wall_s_mean": _mean([float(run["serial_equivalent_wall_s"]) for run in rows]),
-        "speedup_vs_serial_equivalent_mean": _mean(
-            [float(run["speedup_vs_serial_equivalent"]) for run in rows]
-        ),
-        "collection_lane_decisions_per_s_mean": _mean(
-            [float(run["collection_lane_decisions_per_s"]) for run in rows]
-        ),
+        "speedup_vs_serial_equivalent_mean": _mean([float(run["speedup_vs_serial_equivalent"]) for run in rows]),
+        "collection_lane_decisions_per_s_mean": _mean([float(run["collection_lane_decisions_per_s"]) for run in rows]),
         "pipeline_lane_decisions_per_s_mean": _mean(
             [float(run["lane_decisions"]) / float(run["wall_s"]) if float(run["wall_s"]) else 0.0 for run in rows]
         ),
@@ -219,10 +210,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--checkpoint", type=Path, default=Path(".resource/RoyaleFish/models/B-general-v275.pt"))
     parser.add_argument(
-        "--run-dir",
-        type=Path,
-        default=Path("runs/crforge-c4/overlap"),
-        help="per-run producer artifacts and logs",
+        "--run-dir", type=Path, default=Path("runs/crforge-c4/overlap"), help="per-run producer artifacts and logs"
     )
     parser.add_argument("--reuse", action="store_true", help="load existing per-run artifacts instead of re-running")
     parser.add_argument("--output", type=Path, default=Path("runs/crforge-c4/overlap-compare.json"))

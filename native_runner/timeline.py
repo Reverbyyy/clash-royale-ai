@@ -7,17 +7,17 @@ This loader preserves those rows and maps the record index to the game's
 
 from __future__ import annotations
 
-from .paths import WORKSPACE_ROOT
-
 import csv
-from dataclasses import dataclass
-from functools import lru_cache
 import hashlib
 import io
 import math
-from pathlib import Path
 import re
-from typing import Iterable
+from collections.abc import Iterable
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+from .paths import WORKSPACE_ROOT
 
 try:  # Runtime CSV assets may retain Supercell compression containers.
     from sc_compression import decompress as _sc_decompress
@@ -360,8 +360,11 @@ def load_game_mode_timeline(game_mode_id: int, workspace_root: str | Path | None
         value["sections"] = tuple(TimelineSectionV1(**dict(item)) for item in value["sections"])
         value["elixir_rates"] = tuple(ElixirRateV1(**dict(item)) for item in value["elixir_rates"])
         return GameModeTimelineV1(
-            int(game_mode_id), mode_name, BattleTimelineV1(**value),
-            facts["game_modes_source"], facts["game_modes_sha256"],
+            int(game_mode_id),
+            mode_name,
+            BattleTimelineV1(**value),
+            facts["game_modes_source"],
+            facts["game_modes_sha256"],
         )
     # Discovery selects one complete source pair.  Keep both identity-bearing
     # files on that effective root even if workspace contents change mid-load.
